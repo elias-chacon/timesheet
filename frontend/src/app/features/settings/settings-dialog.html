@@ -27,21 +27,40 @@
             }
             <span class="hint">ou cole uma imagem copiada (Ctrl+V). PNG ou JPG até 2 MB; outros formatos viram PNG.</span>
           </div>
-          <div class="logo">
-            <label class="rotulo-logo" for="logo-fundo">Fundo da logo</label>
+          <div class="logo fundo" role="group" aria-labelledby="rotulo-fundo">
+            <span class="rotulo-logo" id="rotulo-fundo">Fundo da logo</span>
+            <div class="amostras">
+              @for (c of cores; track c.valor) {
+                <button
+                  type="button"
+                  class="amostra"
+                  [style.background]="c.valor"
+                  [class.marcada]="logoFundo() === c.valor"
+                  [attr.aria-pressed]="logoFundo() === c.valor"
+                  [attr.aria-label]="c.nome + ' ' + c.valor"
+                  [title]="c.nome"
+                  (click)="definirFundo(c.valor)"
+                ></button>
+              }
+            </div>
             <input
-              id="logo-fundo"
-              type="color"
-              class="cor"
+              class="hex mono"
+              aria-label="Cor de fundo em hexadecimal"
               data-testid="logo-fundo"
-              [value]="corDoSeletor()"
-              (input)="escolherFundo($event)"
+              maxlength="7"
+              placeholder="#RRGGBB"
+              autocomplete="off"
+              [value]="logoFundo()"
+              (change)="digitarFundo($event)"
+              (keydown.enter)="$event.preventDefault(); digitarFundo($event)"
             />
-            <span class="mono" data-testid="logo-fundo-valor">{{ logoFundo() || 'Sem cor' }}</span>
-            @if (logoFundo()) {
-              <button mat-button type="button" (click)="logoFundo.set('')">Sem cor</button>
+            @if (logo()) {
+              <button mat-button type="button" (click)="fundoDoCanto()">Cor do canto da logo</button>
             }
-            <span class="hint">Cor da célula da logo na planilha.</span>
+            <span class="valor-fundo mono" data-testid="logo-fundo-valor">{{ logoFundo() || 'Sem cor' }}</span>
+            @if (logoFundo()) {
+              <button mat-button type="button" (click)="definirFundo('')">Sem cor</button>
+            }
           </div>
 
           <form [formGroup]="form" class="grade" (ngSubmit)="salvar()" id="form-padrao">

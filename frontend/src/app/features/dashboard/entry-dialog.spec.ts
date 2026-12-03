@@ -63,11 +63,10 @@ describe('EntryDialogComponent', () => {
     api.previaHoras.mockResolvedValue({ horas: '', motivo: '', erroAjuste: 'ajuste inválido: use sinal' });
 
     comp.form.controls['ajuste'].setValue('1h');
-    await esperar(300);
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(el.textContent).toContain('ajuste inválido: use sinal');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.textContent).toContain('ajuste inválido: use sinal'); // depois do debounce da prévia
+    });
     expect(botao(el, 'Salvar').disabled).toBe(true);
   });
 

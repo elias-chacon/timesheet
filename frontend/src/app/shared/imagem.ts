@@ -61,3 +61,23 @@ async function redesenharEmPng(arquivo: Blob): Promise<Blob> {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Não foi possível converter a imagem.'))), 'image/png'),
   );
 }
+
+/** Cor (#RRGGBB) do pixel do canto superior esquerdo da imagem; transparente conta como branco. */
+export async function corDoCanto(dataUrl: string): Promise<string> {
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(await (await fetch(dataUrl)).blob());
+  } catch {
+    throw new Error('Não foi possível ler a cor da logo.');
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, 1, 1);
+  ctx.drawImage(bitmap, 0, 0, 1, 1, 0, 0, 1, 1);
+  bitmap.close();
+  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+  return '#' + [r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('').toUpperCase();
+}

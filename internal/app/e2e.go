@@ -17,3 +17,13 @@ func ArgumentosNavegadorE2E(getenv func(string) string) []string {
 	}
 	return []string{"--remote-debugging-port=" + strconv.Itoa(porta)}
 }
+
+// IdentificadorInstancia devolve o ID da instância única. Em teste e2e (porta
+// válida em TIMESHEET_E2E_CDP_PORT) usa um ID próprio por porta, para o app de
+// teste abrir mesmo com o Timesheet do usuário aberto (cada um com seu banco).
+func IdentificadorInstancia(base string, getenv func(string) string) string {
+	if len(ArgumentosNavegadorE2E(getenv)) == 0 {
+		return base
+	}
+	return base + ".e2e." + getenv(VariavelPortaE2E)
+}

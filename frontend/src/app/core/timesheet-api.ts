@@ -2,6 +2,8 @@ import { Injectable } from '@angular/core';
 
 import {
   ConfigPadrao as ConfigPadraoGo,
+  Destinatario,
+  DestinatarioService,
   DiaPainel,
   Linha,
   PadraoService,
@@ -21,6 +23,7 @@ export type {
   PreviaHoras,
   ResumoPlanilha,
   RotuloPadrao,
+  Destinatario,
 } from '../../../bindings/github.com/elias-chacon/timesheet/internal/app';
 
 /** Padrão da planilha com listas sempre presentes. */
@@ -101,6 +104,20 @@ export class TimesheetApi {
   /** Valida e grava o padrão e a lista juntos (RF11). */
   async salvarPadrao(config: ConfigPadrao): Promise<ConfigPadrao> {
     return padraoDoGo(await PadraoService.SalvarPadrao(config));
+  }
+
+  /** Destinatários, principais primeiro (RF07). */
+  async destinatarios(): Promise<Destinatario[]> {
+    return (await DestinatarioService.Destinatarios()) ?? [];
+  }
+
+  /** Insere (id 0) ou atualiza; e-mail inválido ou repetido é recusado pelo Go (RF08). */
+  salvarDestinatario(destinatario: Destinatario): Promise<Destinatario> {
+    return DestinatarioService.SalvarDestinatario(destinatario);
+  }
+
+  excluirDestinatario(id: number): Promise<void> {
+    return DestinatarioService.ExcluirDestinatario(id);
   }
 
   /** Grava só a lista de Projetos/Sistemas; devolve a lista normalizada. */

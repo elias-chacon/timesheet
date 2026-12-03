@@ -1,6 +1,7 @@
 @if (store.semPlanilha()) {
   <ts-empty-state titulo="Nenhuma planilha ainda" texto="Crie a planilha do período atual para começar a lançar.">
     <button mat-flat-button type="button" (click)="novaPlanilha()">Nova planilha</button>
+    <button mat-stroked-button type="button" (click)="destinatarios()">Destinatários</button>
     <button mat-stroked-button type="button" (click)="configuracoes()">Configurações</button>
   </ts-empty-state>
 } @else {
@@ -40,6 +41,7 @@
         (selecionar)="selecionar($event)"
       />
       <button mat-stroked-button type="button" (click)="novaPlanilha()">Nova planilha</button>
+      <button mat-stroked-button type="button" (click)="destinatarios()">Destinatários</button>
       <button mat-stroked-button type="button" (click)="configuracoes()">Configurações</button>
     </div>
 

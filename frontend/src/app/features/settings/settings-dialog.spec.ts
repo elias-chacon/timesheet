@@ -5,7 +5,7 @@ import { ConfigPadrao, TimesheetApi } from '../../core/timesheet-api';
 import { apiFalsa, configPadrao } from '../../testing/painel-fixture';
 import { PeriodStore } from '../dashboard/period-store';
 import { letraDaColuna } from './header-preview';
-import { SettingsDialogComponent } from './settings-dialog';
+import { SettingsDialogComponent, corHex } from './settings-dialog';
 
 const esperar = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
@@ -15,6 +15,7 @@ interface Acesso {
   projetos: { set(v: string[]): void };
   logo: { set(v: string): void; (): string };
   logoFundo: { (): string };
+  definirFundo(cor: string): void;
   escolherLogo(e: Event): void;
 }
 
@@ -143,21 +144,57 @@ describe('SettingsDialogComponent', () => {
     await vi.waitFor(() => expect(comp.logo()).toMatch(/^data:image\/png;base64,/));
   });
 
-  it('cor de fundo da logo vai para a prévia e para o Go; Sem cor limpa', async () => {
+  it('amostra e cor digitada vão para a prévia e para o Go; cor inválida é recusada na tela', async () => {
     const { fixture, el, comp, api, salvar } = await montar();
-    const seletor = el.querySelector<HTMLInputElement>('[data-testid="logo-fundo"]')!;
-    expect(seletor.value).toBe('#ffffff');
     expect(el.querySelector('[data-testid="logo-fundo-valor"]')!.textContent).toContain('Sem cor');
 
-    seletor.value = '#f58220';
-    seletor.dispatchEvent(new Event('input'));
+    el.querySelector<HTMLButtonElement>('button[aria-label="Laranja #F58220"]')!.click();
     fixture.detectChanges();
     expect(comp.logoFundo()).toBe('#F58220');
+    expect(el.querySelector('button[aria-label="Laranja #F58220"]')!.getAttribute('aria-pressed')).toBe('true');
     expect(el.querySelector<HTMLElement>('[data-testid="previa-logo"]')!.style.background).toBe('rgb(245, 130, 32)');
+
+    const hex = el.querySelector<HTMLInputElement>('[data-testid="logo-fundo"]')!;
+    hex.value = 'zzz';
+    hex.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('use #RRGGBB');
+    expect(comp.logoFundo()).toBe('#F58220');
+    expect(hex.value).toBe('#F58220');
+
+    hex.value = '0b1641';
+    hex.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(comp.logoFundo()).toBe('#0B1641');
+    expect(el.querySelector('[role="alert"]')).toBeNull();
 
     salvar().click();
     await vi.waitFor(() => expect(api.salvarPadrao).toHaveBeenCalled());
-    expect((api.salvarPadrao.mock.calls[0][0] as ConfigPadrao).logoFundo).toBe('#F58220');
+    expect((api.salvarPadrao.mock.calls[0][0] as ConfigPadrao).logoFundo).toBe('#0B1641');
+  });
+
+  it('corHex aceita com ou sem # e recusa o resto', () => {
+    expect(corHex(' #f58220 ')).toBe('#F58220');
+    expect(corHex('F58220')).toBe('#F58220');
+    expect(corHex('#FFF')).toBeNull();
+    expect(corHex('#F5822G')).toBeNull();
+    expect(corHex('')).toBeNull();
+  });
+
+  it('cor do canto sem decodificador de imagem vira erro na tela', async () => {
+    const { fixture, el, comp } = await montar(
+      (() => {
+        const api = apiFalsa();
+        api.padrao.mockResolvedValue(configPadrao({ logo: 'data:image/png;base64,AAAA' }));
+        return api;
+      })(),
+    );
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Cor do canto da logo')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain('Não foi possível ler a cor da logo');
+    });
+    expect(comp.logoFundo()).toBe('');
   });
 
   it('Sem cor remove o fundo escolhido', async () => {
@@ -173,6 +210,13 @@ describe('SettingsDialogComponent', () => {
     fixture.detectChanges();
     expect(comp.logoFundo()).toBe('');
     expect(el.querySelector<HTMLElement>('[data-testid="previa-logo"]')!.style.background).toBe('');
+
+    // Campo hexadecimal apagado também volta para sem cor.
+    comp.definirFundo('#000000');
+    const hex = el.querySelector<HTMLInputElement>('[data-testid="logo-fundo"]')!;
+    hex.value = '  ';
+    hex.dispatchEvent(new Event('change'));
+    expect(comp.logoFundo()).toBe('');
   });
 
   it('nomeia colunas além do Z', () => {

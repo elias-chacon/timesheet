@@ -53,7 +53,7 @@ class Execucao {
     const limite = Date.now() + 30_000;
     while (!this.browser) {
       if (saiu) {
-        throw new Error('O Timesheet encerrou ao abrir. Outra instância aberta? Feche o Timesheet e rode de novo.');
+        throw new Error('O Timesheet de teste encerrou ao abrir (o app do usuário aberto não atrapalha: ID de instância próprio no e2e).');
       }
       if (Date.now() > limite) {
         throw new Error(`Porta de depuração ${porta} não abriu em 30 s`);

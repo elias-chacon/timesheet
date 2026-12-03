@@ -37,12 +37,13 @@ func main() {
 			application.NewService(app.NewSistemaService(version)),
 			application.NewService(app.NewPlanilhaService(banco, time.Now)),
 			application.NewService(app.NewPadraoService(banco)),
+			application.NewService(app.NewDestinatarioService(banco)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 		},
 		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID: uniqueID,
+			UniqueID: app.IdentificadorInstancia(uniqueID, os.Getenv), // e2e convive com o app aberto
 			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
 				application.InvokeSync(func() {
 					janela.Show()

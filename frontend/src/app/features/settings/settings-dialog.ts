@@ -9,13 +9,36 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTabsModule } from '@angular/material/tabs';
 
 import { ConfigPadrao, RotuloPadrao, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
-import { imagemDaAreaDeTransferencia, logoComoDataUrl } from '../../shared/imagem';
+import { corDoCanto, imagemDaAreaDeTransferencia, logoComoDataUrl } from '../../shared/imagem';
 import { TsListEditorComponent } from '../../shared/ui/ts-list-editor';
 import { PeriodStore } from '../dashboard/period-store';
 import { HeaderPreviewComponent } from './header-preview';
 
-/** Cor mostrada no seletor quando a logo não tem fundo. */
-const BRANCO = '#FFFFFF';
+/** Amostras do fundo da logo: tokens do app e cores comuns de marca. */
+const CORES = [
+  { nome: 'Branco', valor: '#FFFFFF' },
+  { nome: 'Cinza claro', valor: '#EEF0F3' },
+  { nome: 'Navy', valor: '#0B1641' },
+  { nome: 'Azul', valor: '#0068CC' },
+  { nome: 'Azul claro', valor: '#DCECFA' },
+  { nome: 'Laranja', valor: '#F58220' },
+  { nome: 'Verde', valor: '#1F6E3A' },
+  { nome: 'Vermelho', valor: '#B42318' },
+  { nome: 'Amarelo', valor: '#FFF4CC' },
+  { nome: 'Preto', valor: '#000000' },
+] as const;
+
+/** #RRGGBB em maiúsculas, ou null se o texto não for uma cor (sem regex, Diretriz 1.6). */
+export function corHex(texto: string): string | null {
+  let cor = texto.trim().toUpperCase();
+  if (cor && !cor.startsWith('#')) {
+    cor = '#' + cor;
+  }
+  if (cor.length !== 7) {
+    return null;
+  }
+  return [...cor.slice(1)].every((c) => '0123456789ABCDEF'.includes(c)) ? cor : null;
+}
 
 /**
  * Editar > Configurações (Design do Dashboard): por enquanto a aba Padrão da
@@ -60,7 +83,7 @@ export class SettingsDialogComponent {
   protected readonly logo = signal('');
   /** Cor de fundo da célula da logo (#RRGGBB); vazio = sem cor. */
   protected readonly logoFundo = signal('');
-  protected readonly corDoSeletor = computed(() => this.logoFundo() || BRANCO);
+  protected readonly cores = CORES;
   protected readonly projetos = signal<string[]>([]);
   protected readonly carregando = signal(true);
   protected readonly ocupado = signal(false);
@@ -112,8 +135,35 @@ export class SettingsDialogComponent {
     void this.usarImagem(imagem);
   }
 
-  protected escolherFundo(evento: Event): void {
-    this.logoFundo.set((evento.target as HTMLInputElement).value.toUpperCase());
+  protected definirFundo(cor: string): void {
+    this.logoFundo.set(cor);
+    this.erro.set('');
+  }
+
+  /** Cor digitada (#RRGGBB ou RRGGBB); vazio = sem cor; inválida mostra o erro e mantém a anterior. */
+  protected digitarFundo(evento: Event): void {
+    const campo = evento.target as HTMLInputElement;
+    if (!campo.value.trim()) {
+      this.definirFundo('');
+      return;
+    }
+    const cor = corHex(campo.value);
+    if (cor) {
+      this.definirFundo(cor);
+      campo.value = cor;
+    } else {
+      this.erro.set('Cor de fundo inválida: use #RRGGBB (ex.: #F58220).');
+      campo.value = this.logoFundo();
+    }
+  }
+
+  /** Usa a cor do pixel do canto superior esquerdo da logo, para a célula emendar com ela. */
+  protected async fundoDoCanto(): Promise<void> {
+    try {
+      this.definirFundo(await corDoCanto(this.logo()));
+    } catch (e) {
+      this.erro.set(mensagemDeErro(e));
+    }
   }
 
   private async usarImagem(arquivo: Blob): Promise<void> {

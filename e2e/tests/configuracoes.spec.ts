@@ -124,6 +124,15 @@ test('tela de edição do dia cadastra, renomeia e remove Projetos/Sistemas', as
   await expect(celula(linhaDaData(page, data), COL.projeto)).toContainText('ABC');
 });
 
+/** Soma das diferenças de R, G e B entre duas cores #RRGGBB (texto inválido = infinito). */
+function distanciaDe(esperada: string, obtida: string): number {
+  if (!/^#[0-9A-F]{6}$/.test(obtida)) {
+    return Infinity;
+  }
+  const canal = (cor: string, i: number) => parseInt(cor.slice(1 + 2 * i, 3 + 2 * i), 16);
+  return [0, 1, 2].reduce((soma, i) => soma + Math.abs(canal(esperada, i) - canal(obtida, i)), 0);
+}
+
 /** Cola uma imagem gerada no canvas, como o Ctrl+V de um print ou de um navegador. */
 async function colarImagem(page: Page, largura: number, altura: number, tipo: string): Promise<void> {
   await page.evaluate(
@@ -168,7 +177,20 @@ test('logo colada com Ctrl+V, célula do tamanho da logo e cor de fundo na plani
   await campos(dialogo).getByLabel(/^Projeto\W*$/).fill('P');
   await campos(dialogo).getByLabel('Perfil').fill('Dev');
 
-  await dialogo.getByTestId('logo-fundo').fill('#0068cc');
+  // Fundo: cor do canto da logo colada (laranja), amostra clicada e cor digitada.
+  // A última logo colada é WebP (com perda): o canto fica perto do laranja #F58220.
+  await dialogo.getByRole('button', { name: 'Cor do canto da logo' }).click();
+  await expect
+    .poll(async () => distanciaDe('#F58220', await dialogo.getByTestId('logo-fundo-valor').innerText()))
+    .toBeLessThanOrEqual(6);
+  await dialogo.getByRole('button', { name: 'Navy #0B1641' }).click();
+  await expect(dialogo.getByRole('button', { name: 'Navy #0B1641' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(celulaLogo).toHaveCSS('background-color', 'rgb(11, 22, 65)');
+  const hex = dialogo.getByTestId('logo-fundo');
+  await hex.fill('0068cc');
+  await hex.press('Enter');
+  await expect(hex).toHaveValue('#0068CC');
+  await expect(dialogo).toBeVisible(); // Enter no campo da cor não envia o formulário
   await expect(dialogo.getByTestId('logo-fundo-valor')).toHaveText('#0068CC');
   await expect(celulaLogo).toHaveCSS('background-color', 'rgb(0, 104, 204)');
   await dialogo.getByRole('button', { name: 'Salvar', exact: true }).click();

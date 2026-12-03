@@ -20,3 +20,15 @@ func TestArgumentosNavegadorE2E(t *testing.T) {
 		}
 	}
 }
+
+func TestIdentificadorInstancia(t *testing.T) {
+	if got := IdentificadorInstancia("app", func(string) string { return "" }); got != "app" {
+		t.Errorf("sem e2e = %q", got)
+	}
+	if got := IdentificadorInstancia("app", func(string) string { return "80" }); got != "app" {
+		t.Errorf("porta inválida = %q", got)
+	}
+	if got := IdentificadorInstancia("app", func(string) string { return "9333" }); got != "app.e2e.9333" {
+		t.Errorf("e2e = %q", got)
+	}
+}

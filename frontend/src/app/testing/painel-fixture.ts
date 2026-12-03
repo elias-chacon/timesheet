@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 
-import { ConfigPadrao, Linha, Painel, ResumoPlanilha, TimesheetApi } from '../core/timesheet-api';
+import { ConfigPadrao, Destinatario, Linha, Painel, ResumoPlanilha, TimesheetApi } from '../core/timesheet-api';
 
 /** Linha de teste com os campos que a tela usa. */
 export function linha(parcial: Partial<Linha>): Linha {
@@ -111,5 +111,8 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
     padrao: vi.fn().mockResolvedValue(configPadrao()),
     salvarPadrao: vi.fn().mockImplementation(async (c: ConfigPadrao) => c),
     salvarProjetosSistemas: vi.fn().mockImplementation(async (nomes: string[]) => nomes),
+    destinatarios: vi.fn().mockResolvedValue([] as Destinatario[]),
+    salvarDestinatario: vi.fn().mockImplementation(async (d: Destinatario) => ({ ...d, id: d.id || 99 })),
+    excluirDestinatario: vi.fn().mockResolvedValue(undefined),
   } satisfies Record<keyof TimesheetApi, unknown>;
 }

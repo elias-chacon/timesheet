@@ -8,6 +8,7 @@ import { DateBrPipe, dataBr } from '../../shared/ui/date-br.pipe';
 import { TsCellDef, TsCellSave, TsColumn, TsDataTableComponent } from '../../shared/ui/ts-data-table';
 import { TsEmptyStateComponent } from '../../shared/ui/ts-empty-state';
 import { TsStatusChipComponent } from '../../shared/ui/ts-status-chip';
+import { DestinatariosDialogComponent } from '../destinatarios/destinatarios-dialog';
 import { SettingsDialogComponent } from '../settings/settings-dialog';
 import { EntryDialogComponent, ResultadoEdicao } from './entry-dialog';
 import { PeriodHeaderComponent } from './period-header';
@@ -97,6 +98,15 @@ export class DashboardPage {
       if (resultado) {
         this.avisos.open(avisos[resultado], undefined, { duration: 3000 });
       }
+    });
+  }
+
+  /** Editar > Destinatários (RF07), até existir o menu nativo. */
+  protected destinatarios(): void {
+    this.dialog.open(DestinatariosDialogComponent, {
+      width: '820px',
+      maxWidth: 'calc(100vw - 32px)',
+      maxHeight: 'calc(100vh - 32px)',
     });
   }
 
