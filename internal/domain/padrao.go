@@ -30,6 +30,8 @@ var (
 	ErrProjetoRepetido = errors.New("Projeto/Sistema repetido")
 	// ErrLogoInvalida indica logo que não é PNG nem JPG ou passa de MaxLogoBytes.
 	ErrLogoInvalida = errors.New("logo deve ser PNG ou JPG de até 2 MB")
+	// ErrCorInvalida indica cor de fundo da logo fora do formato #RRGGBB.
+	ErrCorInvalida = errors.New("cor de fundo da logo inválida: use #RRGGBB")
 )
 
 // Rotulo é um texto da planilha que o padrão pode trocar (RF11): rótulos das
@@ -120,7 +122,29 @@ func PrepararPadrao(p Padrao) (Padrao, error) {
 		}
 		p.Logo.Mime = mime
 	}
+	cor, err := NormalizarCor(p.LogoFundo)
+	if err != nil {
+		return Padrao{}, err
+	}
+	p.LogoFundo = cor
 	return p, nil
+}
+
+// NormalizarCor aceita vazio (sem cor) ou #RRGGBB e devolve em maiúsculas.
+func NormalizarCor(cor string) (string, error) {
+	cor = strings.ToUpper(strings.TrimSpace(cor))
+	if cor == "" {
+		return "", nil
+	}
+	if len(cor) != 7 || cor[0] != '#' {
+		return "", ErrCorInvalida
+	}
+	for _, c := range cor[1:] {
+		if !strings.ContainsRune("0123456789ABCDEF", c) {
+			return "", ErrCorInvalida
+		}
+	}
+	return cor, nil
 }
 
 func rotuloOriginal(chave string) (string, bool) {

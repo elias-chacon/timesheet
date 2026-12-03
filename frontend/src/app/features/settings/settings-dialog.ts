@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -9,12 +9,13 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTabsModule } from '@angular/material/tabs';
 
 import { ConfigPadrao, RotuloPadrao, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
+import { imagemDaAreaDeTransferencia, logoComoDataUrl } from '../../shared/imagem';
 import { TsListEditorComponent } from '../../shared/ui/ts-list-editor';
 import { PeriodStore } from '../dashboard/period-store';
 import { HeaderPreviewComponent } from './header-preview';
 
-/** Tamanho máximo da logo, conferido também no Go. */
-const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+/** Cor mostrada no seletor quando a logo não tem fundo. */
+const BRANCO = '#FFFFFF';
 
 /**
  * Editar > Configurações (Design do Dashboard): por enquanto a aba Padrão da
@@ -57,6 +58,9 @@ export class SettingsDialogComponent {
 
   protected readonly rotulos = signal<RotuloPadrao[]>([]);
   protected readonly logo = signal('');
+  /** Cor de fundo da célula da logo (#RRGGBB); vazio = sem cor. */
+  protected readonly logoFundo = signal('');
+  protected readonly corDoSeletor = computed(() => this.logoFundo() || BRANCO);
   protected readonly projetos = signal<string[]>([]);
   protected readonly carregando = signal(true);
   protected readonly ocupado = signal(false);
@@ -92,19 +96,33 @@ export class SettingsDialogComponent {
     const campo = evento.target as HTMLInputElement;
     const arquivo = campo.files?.[0];
     campo.value = '';
-    if (!arquivo) {
+    if (arquivo) {
+      void this.usarImagem(arquivo);
+    }
+  }
+
+  /** Ctrl+V com uma imagem copiada de qualquer origem; texto colado segue para o campo. */
+  @HostListener('document:paste', ['$event'])
+  protected colar(evento: ClipboardEvent): void {
+    const imagem = imagemDaAreaDeTransferencia(evento.clipboardData);
+    if (!imagem || this.carregando()) {
       return;
     }
-    if (!['image/png', 'image/jpeg'].includes(arquivo.type) || arquivo.size > MAX_LOGO_BYTES) {
-      this.erro.set('A logo deve ser PNG ou JPG de até 2 MB.');
-      return;
-    }
-    const leitor = new FileReader();
-    leitor.onload = () => {
-      this.logo.set(String(leitor.result));
+    evento.preventDefault();
+    void this.usarImagem(imagem);
+  }
+
+  protected escolherFundo(evento: Event): void {
+    this.logoFundo.set((evento.target as HTMLInputElement).value.toUpperCase());
+  }
+
+  private async usarImagem(arquivo: Blob): Promise<void> {
+    try {
+      this.logo.set(await logoComoDataUrl(arquivo));
       this.erro.set('');
-    };
-    leitor.readAsDataURL(arquivo);
+    } catch (e) {
+      this.erro.set(mensagemDeErro(e));
+    }
   }
 
   protected async salvar(): Promise<void> {
@@ -120,6 +138,7 @@ export class SettingsDialogComponent {
       const config: ConfigPadrao = {
         ...this.form.getRawValue(),
         logo: this.logo(),
+        logoFundo: this.logoFundo(),
         rotulos: this.rotulos().map((r) => ({ ...r, valor: valoresRotulos[r.chave] ?? '' })),
         projetosSistemas: this.projetos(),
       };
@@ -147,6 +166,7 @@ export class SettingsDialogComponent {
     }
     this.rotulos.set(config.rotulos);
     this.logo.set(config.logo);
+    this.logoFundo.set(config.logoFundo);
     this.projetos.set(config.projetosSistemas);
   }
 }

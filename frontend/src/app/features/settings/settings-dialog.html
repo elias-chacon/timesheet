@@ -12,6 +12,7 @@
           <h3 id="sec-cabecalho">Cabeçalho</h3>
           <app-header-preview
             [logo]="logo()"
+            [logoFundo]="logoFundo()"
             [titulo]="tituloPrevia()"
             [colunaInicial]="colunaPrevia()"
             [linhas]="linhasPrevia()"
@@ -19,12 +20,28 @@
 
           <div class="logo">
             <span class="rotulo-logo">Logo</span>
-            <input #arquivo hidden type="file" accept="image/png,image/jpeg" data-testid="arquivo-logo" (change)="escolherLogo($event)" />
+            <input #arquivo hidden type="file" accept="image/*" data-testid="arquivo-logo" (change)="escolherLogo($event)" />
             <button mat-stroked-button type="button" (click)="arquivo.click()">Escolher imagem</button>
             @if (logo()) {
               <button mat-button type="button" (click)="logo.set('')">Remover logo</button>
             }
-            <span class="hint">PNG ou JPG, até 2 MB</span>
+            <span class="hint">ou cole uma imagem copiada (Ctrl+V). PNG ou JPG até 2 MB; outros formatos viram PNG.</span>
+          </div>
+          <div class="logo">
+            <label class="rotulo-logo" for="logo-fundo">Fundo da logo</label>
+            <input
+              id="logo-fundo"
+              type="color"
+              class="cor"
+              data-testid="logo-fundo"
+              [value]="corDoSeletor()"
+              (input)="escolherFundo($event)"
+            />
+            <span class="mono" data-testid="logo-fundo-valor">{{ logoFundo() || 'Sem cor' }}</span>
+            @if (logoFundo()) {
+              <button mat-button type="button" (click)="logoFundo.set('')">Sem cor</button>
+            }
+            <span class="hint">Cor da célula da logo na planilha.</span>
           </div>
 
           <form [formGroup]="form" class="grade" (ngSubmit)="salvar()" id="form-padrao">

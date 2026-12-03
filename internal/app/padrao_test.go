@@ -47,7 +47,7 @@ func TestSalvarPadrao(t *testing.T) {
 	ctx := context.Background()
 	c, _ := s.Padrao(ctx)
 	c.Colaborador, c.Projeto, c.Perfil, c.ColunaInicial, c.Jornada = "Fulano", "ABC", "Dev", "c", "07:30"
-	c.Logo = pngMinimo
+	c.Logo, c.LogoFundo = pngMinimo, "#f58220"
 	c.Rotulos[0].Valor = "Nome"
 	c.ProjetosSistemas = []string{" ABC ", "XYZ"}
 
@@ -55,7 +55,8 @@ func TestSalvarPadrao(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if salvo.ColunaInicial != "C" || salvo.Jornada != "07:30" || salvo.Logo != pngMinimo || salvo.Rotulos[0].Valor != "Nome" ||
+	if salvo.ColunaInicial != "C" || salvo.Jornada != "07:30" || salvo.Logo != pngMinimo || salvo.LogoFundo != "#F58220" ||
+		salvo.Rotulos[0].Valor != "Nome" ||
 		strings.Join(salvo.ProjetosSistemas, ",") != "ABC,XYZ" {
 		t.Fatalf("salvo = %+v", salvo)
 	}
@@ -65,7 +66,7 @@ func TestSalvarPadrao(t *testing.T) {
 		t.Fatal(err)
 	}
 	painel := painelDe(t, planilhas, nova.ID)
-	if painel.Cabecalho.Colaborador != "Fulano" || painel.Logo != pngMinimo {
+	if painel.Cabecalho.Colaborador != "Fulano" || painel.Logo != pngMinimo || painel.LogoFundo != "#F58220" {
 		t.Fatalf("painel = %+v", painel.Cabecalho)
 	}
 	if nomes, _ := planilhas.ProjetosSistemas(ctx); strings.Join(nomes, ",") != "ABC,XYZ" {
@@ -98,6 +99,7 @@ func TestSalvarPadraoRecusa(t *testing.T) {
 			c.Logo = "data:image/gif;base64," + base64.StdEncoding.EncodeToString([]byte("GIF89a"))
 		}, domain.ErrLogoInvalida},
 		{"perfil vazio", func(c *ConfigPadrao) { c.Perfil = " " }, domain.ErrCampoObrigatorio},
+		{"cor de fundo", func(c *ConfigPadrao) { c.LogoFundo = "laranja" }, domain.ErrCorInvalida},
 		{"projeto repetido", func(c *ConfigPadrao) { c.ProjetosSistemas = []string{"ABC", "abc"} }, domain.ErrProjetoRepetido},
 	}
 	for _, caso := range casos {

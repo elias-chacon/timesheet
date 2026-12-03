@@ -76,7 +76,8 @@ type DiaPainel struct {
 type Painel struct {
 	Planilha    ResumoPlanilha    `json:"planilha"`
 	Cabecalho   Cabecalho         `json:"cabecalho"`
-	Logo        string            `json:"logo"` // data URL; vazio sem logo
+	Logo        string            `json:"logo"`      // data URL; vazio sem logo
+	LogoFundo   string            `json:"logoFundo"` // #RRGGBB da planilha (RN05); vazio sem cor
 	Indicadores IndicadoresPainel `json:"indicadores"`
 	Dias        []DiaPainel       `json:"dias"`
 	Linhas      []Linha           `json:"linhas"`
@@ -174,6 +175,7 @@ func (s *PlanilhaService) painel(ctx context.Context, st *store.Store, planilhaI
 		Planilha: resumo(p),
 		Cabecalho: Cabecalho{Titulo: p.Cabecalho.Titulo, Colaborador: p.Cabecalho.Colaborador,
 			Projeto: p.Cabecalho.Projeto, Perfil: p.Cabecalho.Perfil},
+		LogoFundo:   p.LogoFundo,
 		Indicadores: paraIndicadores(ind),
 		Linhas:      make([]Linha, 0, len(lancamentos)),
 	}

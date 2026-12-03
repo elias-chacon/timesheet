@@ -20,12 +20,13 @@ func TestPrepararPadrao(t *testing.T) {
 	p := padraoValido()
 	p.Rotulos = map[string]string{"colaborador": " Nome ", "data": "Data", "ajuste": "  "}
 	p.Logo = &Logo{Conteudo: png, Mime: "qualquer"}
+	p.LogoFundo = " #f58220 "
 
 	ok, err := PrepararPadrao(p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok.Titulo != "Timesheet" || ok.ColunaInicial != "B" || ok.Logo.Mime != "image/png" {
+	if ok.Titulo != "Timesheet" || ok.ColunaInicial != "B" || ok.Logo.Mime != "image/png" || ok.LogoFundo != "#F58220" {
 		t.Fatalf("normalizado = %+v", ok)
 	}
 	if len(ok.Rotulos) != 1 || ok.Rotulos["colaborador"] != "Nome" {
@@ -52,6 +53,9 @@ func TestPrepararPadraoRecusa(t *testing.T) {
 		{"jornada acima de 24h", func(p *Padrao) { p.JornadaMin = 24*60 + 1 }, ErrJornadaInvalida, ""},
 		{"rótulo longo", func(p *Padrao) { p.Rotulos = map[string]string{"tarefa": strings.Repeat("x", 41)} }, ErrTextoLongo, "Tarefa"},
 		{"logo gif", func(p *Padrao) { p.Logo = &Logo{Conteudo: []byte("GIF89a")} }, ErrLogoInvalida, ""},
+		{"cor sem #", func(p *Padrao) { p.LogoFundo = "F58220" }, ErrCorInvalida, ""},
+		{"cor curta", func(p *Padrao) { p.LogoFundo = "#FFF" }, ErrCorInvalida, ""},
+		{"cor com letra inválida", func(p *Padrao) { p.LogoFundo = "#F5822G" }, ErrCorInvalida, ""},
 		{"logo grande", func(p *Padrao) { p.Logo = &Logo{Conteudo: append(png, make([]byte, MaxLogoBytes)...)} }, ErrLogoInvalida, ""},
 	}
 	for _, c := range casos {
@@ -66,6 +70,15 @@ func TestPrepararPadraoRecusa(t *testing.T) {
 	p.Rotulos = map[string]string{"inexistente": "x"}
 	if _, err := PrepararPadrao(p); err == nil {
 		t.Error("rótulo desconhecido deveria falhar")
+	}
+}
+
+func TestNormalizarCor(t *testing.T) {
+	if cor, err := NormalizarCor("  "); err != nil || cor != "" {
+		t.Fatalf("vazio = %q, %v", cor, err)
+	}
+	if cor, err := NormalizarCor("#0b1641"); err != nil || cor != "#0B1641" {
+		t.Fatalf("minúsculas = %q, %v", cor, err)
 	}
 }
 

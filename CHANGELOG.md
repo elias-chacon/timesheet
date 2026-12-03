@@ -6,6 +6,9 @@ Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de ne
 
 - Configurações > Padrão da planilha (RF11): cabeçalho com pré-visualização e posição pela coluna inicial (RN06), logo PNG/JPG, jornada diária, rótulos do cabeçalho e das colunas, lista de Projetos/Sistemas; tudo validado no Go e gravado numa transação.
 - Projetos/Sistemas também pela tela de edição do dia ("Editar lista"): incluir, renomear, ordenar e remover; lançamentos gravados mantêm o nome antigo.
+- Logo do padrão: colar com Ctrl+V imagem copiada de qualquer origem (formatos fora de PNG/JPG viram PNG), cor de fundo da célula e célula da pré-visualização no tamanho da logo.
+- Ícone do app conforme o layout (quadrado navy com "T").
+- Correção: combobox de períodos não sobrepõe mais o botão Nova planilha.
 
 ## 1.5.6
 

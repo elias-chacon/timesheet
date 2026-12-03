@@ -27,8 +27,9 @@ import { ResumoPlanilha } from '../../core/timesheet-api';
     </mat-select>
   `,
   styles: `
-    :host { display: block; width: 230px; }
+    :host { display: block; flex: none; width: 240px; }
     mat-select {
+      box-sizing: border-box; /* padding e borda dentro dos 240 px: não invade o botão ao lado */
       padding: 6px 12px;
       border: 1px solid var(--ts-border);
       border-radius: var(--ts-radius-sm);

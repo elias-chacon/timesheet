@@ -36,7 +36,18 @@ section + section {
 }
 
 .rotulo-logo {
+  min-width: 104px;
   font-weight: 600;
+}
+
+.cor {
+  width: 40px;
+  height: 32px;
+  padding: 2px;
+  border: 1px solid var(--ts-border);
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface);
+  cursor: pointer;
 }
 
 .hint {

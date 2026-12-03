@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -42,8 +43,10 @@ func planilha(inicio, fim string) domain.Planilha {
 
 func TestAbrirMigraUmaVezEReabre(t *testing.T) {
 	s, caminho := abrir(t)
+	arquivos, _ := fs.Glob(migracoes, "migracoes/*.sql")
+	total := len(arquivos)
 	var versoes int
-	if err := s.db.QueryRow(`SELECT count(*) FROM schema_migracao`).Scan(&versoes); err != nil || versoes != 1 {
+	if err := s.db.QueryRow(`SELECT count(*) FROM schema_migracao`).Scan(&versoes); err != nil || versoes != total {
 		t.Fatalf("versões = %d, %v", versoes, err)
 	}
 	s.Fechar()
@@ -53,7 +56,7 @@ func TestAbrirMigraUmaVezEReabre(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s2.Fechar()
-	if err := s2.db.QueryRow(`SELECT count(*) FROM schema_migracao`).Scan(&versoes); err != nil || versoes != 1 {
+	if err := s2.db.QueryRow(`SELECT count(*) FROM schema_migracao`).Scan(&versoes); err != nil || versoes != total {
 		t.Fatalf("reabrir aplicou de novo: %d, %v", versoes, err)
 	}
 	var fk int
@@ -70,7 +73,9 @@ func TestPlanilhaComLancamentos(t *testing.T) {
 		{Data: dia("2026-10-16"), Ordem: 1, Ticket: "PROJ-1", Ajuste: "+1h", ProjetoSistema: "ABC",
 			ElementoPEP: "PEP", Atividade: "SR-1 - Algo", Tarefa: "Fiz"},
 	}
-	id, err := s.CriarPlanilha(ctx, planilha("2026-10-16", "2026-11-15"), linhas)
+	nova := planilha("2026-10-16", "2026-11-15")
+	nova.LogoFundo = "#0B1641"
+	id, err := s.CriarPlanilha(ctx, nova, linhas)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +85,7 @@ func TestPlanilhaComLancamentos(t *testing.T) {
 		t.Fatal(err)
 	}
 	if p.Titulo != "2026-10-16 a 2026-11-15" || p.Cabecalho.Colaborador != "Fulano" || p.Origem != domain.OrigemApp ||
-		!p.Inicio.Equal(dia("2026-10-16")) || p.LogoID != 0 {
+		!p.Inicio.Equal(dia("2026-10-16")) || p.LogoID != 0 || p.LogoFundo != "#0B1641" {
 		t.Fatalf("planilha = %+v", p)
 	}
 
@@ -250,7 +255,7 @@ func TestPadraoComLogo(t *testing.T) {
 		t.Fatalf("padrão inicial = %+v", p)
 	}
 
-	p.Colaborador, p.Rotulos = "Fulano", map[string]string{"perfil": "Função"}
+	p.Colaborador, p.Rotulos, p.LogoFundo = "Fulano", map[string]string{"perfil": "Função"}, "#F58220"
 	p.Logo = &domain.Logo{Conteudo: []byte("png"), Mime: "image/png"}
 	if err := s.SalvarPadrao(ctx, p); err != nil {
 		t.Fatal(err)
@@ -262,7 +267,8 @@ func TestPadraoComLogo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if lido.Colaborador != "Fulano" || lido.Rotulos["perfil"] != "Função" || lido.Logo == nil || string(lido.Logo.Conteudo) != "png" {
+	if lido.Colaborador != "Fulano" || lido.Rotulos["perfil"] != "Função" || lido.Logo == nil || string(lido.Logo.Conteudo) != "png" ||
+		lido.LogoFundo != "#F58220" {
 		t.Fatalf("padrão salvo = %+v", lido)
 	}
 	var logos int

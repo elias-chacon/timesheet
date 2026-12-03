@@ -12,7 +12,7 @@ import { PeriodStripComponent } from './period-strip';
   template: `
     <div class="identidade">
       @if (painel().logo) {
-        <img [src]="painel().logo" alt="Logomarca" />
+        <img [src]="painel().logo" alt="Logomarca" [style.background]="painel().logoFundo || null" />
       }
       <div>
         <h1>{{ painel().cabecalho.titulo }}</h1>

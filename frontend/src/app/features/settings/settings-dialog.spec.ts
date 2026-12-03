@@ -14,8 +14,19 @@ interface Acesso {
   rotulosForm: { controls: Record<string, { setValue(v: string): void }> };
   projetos: { set(v: string[]): void };
   logo: { set(v: string): void; (): string };
+  logoFundo: { (): string };
   escolherLogo(e: Event): void;
 }
+
+/** Evento de colar com os itens dados (jsdom não tem DataTransfer). */
+function colar(itens: { kind: string; type: string; getAsFile(): File | null }[]): ClipboardEvent {
+  const evento = new Event('paste', { cancelable: true }) as ClipboardEvent;
+  Object.defineProperty(evento, 'clipboardData', { value: { items: itens } });
+  document.dispatchEvent(evento);
+  return evento;
+}
+
+const PNG = () => new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'logo.png', { type: 'image/png' });
 
 async function montar(api = apiFalsa()) {
   const ref = { close: vi.fn() };
@@ -91,20 +102,77 @@ describe('SettingsDialogComponent', () => {
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('Corrija os campos destacados');
   });
 
-  it('recusa logo que não é PNG/JPG antes de ler o arquivo', async () => {
+  it('recusa arquivo que não é imagem', async () => {
     const { fixture, el, comp } = await montar();
-    const arquivo = new File(['GIF89a'], 'logo.gif', { type: 'image/gif' });
+    const arquivo = new File(['texto'], 'logo.txt', { type: 'text/plain' });
     comp.escolherLogo({ target: { files: [arquivo], value: 'x' } } as unknown as Event);
-    fixture.detectChanges();
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain('PNG ou JPG');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain('não é uma imagem');
+    });
+    expect(comp.logo()).toBe('');
+  });
+
+  it('formato que o navegador não decodifica vira erro, sem trocar a logo', async () => {
+    const { fixture, el, comp } = await montar();
+    comp.escolherLogo({ target: { files: [new File(['x'], 'a.tif', { type: 'image/tiff' })], value: 'x' } } as unknown as Event);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain('Formato de imagem não reconhecido');
+    });
     expect(comp.logo()).toBe('');
   });
 
   it('lê PNG como data URL', async () => {
     const { comp } = await montar();
-    const arquivo = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'logo.png', { type: 'image/png' });
-    comp.escolherLogo({ target: { files: [arquivo], value: 'x' } } as unknown as Event);
+    comp.escolherLogo({ target: { files: [PNG()], value: 'x' } } as unknown as Event);
     await vi.waitFor(() => expect(comp.logo()).toMatch(/^data:image\/png;base64,/));
+  });
+
+  it('Ctrl+V com imagem copiada vira a logo; texto colado segue para o campo', async () => {
+    const { comp } = await montar();
+    const texto = colar([{ kind: 'string', type: 'text/plain', getAsFile: () => null }]);
+    expect(texto.defaultPrevented).toBe(false);
+    expect(comp.logo()).toBe('');
+
+    const imagem = colar([
+      { kind: 'string', type: 'text/html', getAsFile: () => null },
+      { kind: 'file', type: 'image/png', getAsFile: PNG },
+    ]);
+    expect(imagem.defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(comp.logo()).toMatch(/^data:image\/png;base64,/));
+  });
+
+  it('cor de fundo da logo vai para a prévia e para o Go; Sem cor limpa', async () => {
+    const { fixture, el, comp, api, salvar } = await montar();
+    const seletor = el.querySelector<HTMLInputElement>('[data-testid="logo-fundo"]')!;
+    expect(seletor.value).toBe('#ffffff');
+    expect(el.querySelector('[data-testid="logo-fundo-valor"]')!.textContent).toContain('Sem cor');
+
+    seletor.value = '#f58220';
+    seletor.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(comp.logoFundo()).toBe('#F58220');
+    expect(el.querySelector<HTMLElement>('[data-testid="previa-logo"]')!.style.background).toBe('rgb(245, 130, 32)');
+
+    salvar().click();
+    await vi.waitFor(() => expect(api.salvarPadrao).toHaveBeenCalled());
+    expect((api.salvarPadrao.mock.calls[0][0] as ConfigPadrao).logoFundo).toBe('#F58220');
+  });
+
+  it('Sem cor remove o fundo escolhido', async () => {
+    const { fixture, el, comp } = await montar(
+      (() => {
+        const api = apiFalsa();
+        api.padrao.mockResolvedValue(configPadrao({ logoFundo: '#0B1641' }));
+        return api;
+      })(),
+    );
+    expect(el.querySelector('[data-testid="logo-fundo-valor"]')!.textContent).toContain('#0B1641');
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Sem cor')!.click();
+    fixture.detectChanges();
+    expect(comp.logoFundo()).toBe('');
+    expect(el.querySelector<HTMLElement>('[data-testid="previa-logo"]')!.style.background).toBe('');
   });
 
   it('nomeia colunas além do Z', () => {

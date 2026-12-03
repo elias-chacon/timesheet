@@ -24,8 +24,9 @@ type ConfigPadrao struct {
 	Projeto          string         `json:"projeto"`
 	Perfil           string         `json:"perfil"`
 	ColunaInicial    string         `json:"colunaInicial"`
-	Jornada          string         `json:"jornada"` // HH:MM
-	Logo             string         `json:"logo"`    // data URL; vazio = sem logo
+	Jornada          string         `json:"jornada"`   // HH:MM
+	Logo             string         `json:"logo"`      // data URL; vazio = sem logo
+	LogoFundo        string         `json:"logoFundo"` // #RRGGBB; vazio = sem cor
 	Rotulos          []RotuloPadrao `json:"rotulos"`
 	ProjetosSistemas []string       `json:"projetosSistemas"`
 }
@@ -57,6 +58,7 @@ func (s *PadraoService) Padrao(ctx context.Context) (ConfigPadrao, error) {
 	c := ConfigPadrao{
 		Titulo: p.Titulo, Colaborador: p.Colaborador, Projeto: p.Projeto, Perfil: p.Perfil,
 		ColunaInicial:    p.ColunaInicial,
+		LogoFundo:        p.LogoFundo,
 		Jornada:          domain.FormatarHoras(jornada(p)),
 		Rotulos:          make([]RotuloPadrao, 0, len(domain.Rotulos)),
 		ProjetosSistemas: append([]string{}, nomes...),
@@ -90,6 +92,7 @@ func (s *PadraoService) SalvarPadrao(ctx context.Context, c ConfigPadrao) (Confi
 		ColunaInicial: c.ColunaInicial,
 		JornadaMin:    min,
 		DirExportacao: atual.DirExportacao,
+		LogoFundo:     c.LogoFundo,
 		Rotulos:       map[string]string{},
 	}
 	for _, r := range c.Rotulos {

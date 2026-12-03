@@ -44,6 +44,7 @@ export function painel(parcial: Partial<Painel> = {}): Painel {
     planilha: planilhaOutubro,
     cabecalho: { titulo: 'Timesheet', colaborador: 'Fulano de Tal', projeto: 'XYZ', perfil: 'Dev' },
     logo: '',
+    logoFundo: '',
     indicadores: {
       horasLancadas: '08:00',
       horasPrevistas: '16:00',
@@ -81,6 +82,7 @@ export function configPadrao(parcial: Partial<ConfigPadrao> = {}): ConfigPadrao 
     colunaInicial: 'B',
     jornada: '08:00',
     logo: '',
+    logoFundo: '',
     rotulos: [
       { chave: 'colaborador', grupo: 'cabecalho', padrao: 'Colaborador', valor: 'Colaborador' },
       { chave: 'projeto', grupo: 'cabecalho', padrao: 'Projeto', valor: 'Projeto' },

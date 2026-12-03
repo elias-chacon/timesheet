@@ -71,6 +71,7 @@ func NovaPlanilha(ultimo *Periodo, hoje, agora time.Time, padrao Padrao) (Planil
 		Titulo:        periodo.Titulo(),
 		Cabecalho:     padrao.Cabecalho,
 		ColunaInicial: padrao.ColunaInicial,
+		LogoFundo:     padrao.LogoFundo,
 		Origem:        OrigemApp,
 		CriadaEm:      agora.UTC(),
 	}

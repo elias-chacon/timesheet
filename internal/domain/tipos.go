@@ -42,6 +42,7 @@ type Padrao struct {
 	JornadaMin    int
 	DirExportacao string
 	Logo          *Logo
+	LogoFundo     string // cor de fundo da célula da logo, #RRGGBB; vazio = sem cor
 }
 
 // Planilha é o timesheet de um período (16 → 15).
@@ -52,7 +53,8 @@ type Planilha struct {
 	Titulo        string
 	Cabecalho     Cabecalho
 	ColunaInicial string
-	LogoID        int64 // 0 = sem logo
+	LogoID        int64  // 0 = sem logo
+	LogoFundo     string // cópia de Padrao.LogoFundo (RN05)
 	Origem        Origem
 	CriadaEm      time.Time
 }

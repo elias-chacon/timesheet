@@ -123,3 +123,70 @@ test('tela de edição do dia cadastra, renomeia e remove Projetos/Sistemas', as
   await edicao.getByRole('button', { name: 'Cancelar' }).click();
   await expect(celula(linhaDaData(page, data), COL.projeto)).toContainText('ABC');
 });
+
+/** Cola uma imagem gerada no canvas, como o Ctrl+V de um print ou de um navegador. */
+async function colarImagem(page: Page, largura: number, altura: number, tipo: string): Promise<void> {
+  await page.evaluate(
+    async ({ largura, altura, tipo }) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = largura;
+      canvas.height = altura;
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#F58220';
+      ctx.fillRect(0, 0, largura, altura);
+      const blob = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), tipo));
+      const dados = new DataTransfer();
+      dados.setData('text/html', '<img src="logo">');
+      dados.items.add(new File([blob], 'colada', { type: blob.type }));
+      document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dados, bubbles: true, cancelable: true }));
+    },
+    { largura, altura, tipo },
+  );
+}
+
+test('logo colada com Ctrl+V, célula do tamanho da logo e cor de fundo na planilha', async ({ app }) => {
+  const { page } = app;
+  const dialogo = await abrirConfiguracoes(page);
+  const celulaLogo = dialogo.getByTestId('previa-logo');
+  const imagem = celulaLogo.locator('img');
+
+  // PNG 200×100: a célula cresce até a logo.
+  await colarImagem(page, 200, 100, 'image/png');
+  await expect(imagem).toHaveAttribute('src', /^data:image\/png;base64,/);
+  await expect.poll(async () => (await imagem.boundingBox())?.width).toBe(200);
+  expect((await celulaLogo.boundingBox())!.width).toBeGreaterThanOrEqual(200);
+  expect((await celulaLogo.boundingBox())!.height).toBeGreaterThanOrEqual(100);
+
+  // WebP grande: vira PNG e a exibição fica em até 300×150, proporcional.
+  await colarImagem(page, 900, 300, 'image/webp');
+  await expect.poll(async () => (await imagem.boundingBox())?.width).toBe(300);
+  await expect(imagem).toHaveAttribute('src', /^data:image\/png;base64,/);
+  expect(Math.round((await imagem.boundingBox())!.height)).toBe(100);
+
+  // Texto colado num campo continua sendo texto.
+  await campos(dialogo).getByLabel('Colaborador').fill('Fulano');
+  await campos(dialogo).getByLabel(/^Projeto\W*$/).fill('P');
+  await campos(dialogo).getByLabel('Perfil').fill('Dev');
+
+  await dialogo.getByTestId('logo-fundo').fill('#0068cc');
+  await expect(dialogo.getByTestId('logo-fundo-valor')).toHaveText('#0068CC');
+  await expect(celulaLogo).toHaveCSS('background-color', 'rgb(0, 104, 204)');
+  await dialogo.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(dialogo).toHaveCount(0);
+
+  await criarPrimeiraPlanilha(page);
+  await expect(page.locator('app-period-header img')).toHaveCSS('background-color', 'rgb(0, 104, 204)');
+
+  const deNovo = await abrirConfiguracoes(page);
+  await expect(deNovo.getByTestId('logo-fundo-valor')).toHaveText('#0068CC');
+  await deNovo.getByRole('button', { name: 'Sem cor' }).click();
+  await expect(deNovo.getByTestId('logo-fundo-valor')).toHaveText('Sem cor');
+});
+
+test('combobox de períodos não sobrepõe o botão Nova planilha', async ({ app }) => {
+  const { page } = app;
+  await criarPrimeiraPlanilha(page);
+  const combo = await page.locator('app-period-select mat-select').boundingBox();
+  const botao = await page.getByRole('button', { name: 'Nova planilha' }).boundingBox();
+  expect(combo!.x + combo!.width).toBeLessThanOrEqual(botao!.x);
+});

@@ -10,7 +10,7 @@ import (
 )
 
 const colunasPlanilha = `id, inicio, fim, titulo, cab_titulo, cab_colaborador, cab_projeto, cab_perfil,
-	coluna_inicial, logo_id, origem, criada_em`
+	coluna_inicial, logo_id, logo_fundo, origem, criada_em`
 
 const colunasLancamento = `id, planilha_id, data, ordem, ajuste, projeto_sistema, ticket, elemento_pep, atividade, tarefa`
 
@@ -20,10 +20,10 @@ func (s *Store) CriarPlanilha(ctx context.Context, p domain.Planilha, linhas []d
 	var id int64
 	err := s.emTransacao(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `INSERT INTO planilha (inicio, fim, titulo, cab_titulo, cab_colaborador,
-			cab_projeto, cab_perfil, coluna_inicial, logo_id, origem, criada_em)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			cab_projeto, cab_perfil, coluna_inicial, logo_id, logo_fundo, origem, criada_em)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			formatarData(p.Inicio), formatarData(p.Fim), p.Titulo, p.Cabecalho.Titulo, p.Cabecalho.Colaborador,
-			p.Cabecalho.Projeto, p.Cabecalho.Perfil, p.ColunaInicial, idOuNulo(p.LogoID), string(p.Origem),
+			p.Cabecalho.Projeto, p.Cabecalho.Perfil, p.ColunaInicial, idOuNulo(p.LogoID), p.LogoFundo, string(p.Origem),
 			p.CriadaEm.UTC().Format(time.RFC3339))
 		if err != nil {
 			return traduzir(err)
@@ -156,7 +156,7 @@ func lerPlanilha(r linhaSQL) (domain.Planilha, error) {
 	var inicio, fim, origem, criada string
 	var logo sql.NullInt64
 	if err := r.Scan(&p.ID, &inicio, &fim, &p.Titulo, &p.Cabecalho.Titulo, &p.Cabecalho.Colaborador,
-		&p.Cabecalho.Projeto, &p.Cabecalho.Perfil, &p.ColunaInicial, &logo, &origem, &criada); err != nil {
+		&p.Cabecalho.Projeto, &p.Cabecalho.Perfil, &p.ColunaInicial, &logo, &p.LogoFundo, &origem, &criada); err != nil {
 		return domain.Planilha{}, err
 	}
 	var err error
