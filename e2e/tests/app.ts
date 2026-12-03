@@ -1,6 +1,6 @@
 import { Browser, Page, chromium, test as base } from '@playwright/test';
 import { ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -35,7 +35,12 @@ class Execucao {
   private processo?: ChildProcess;
   private browser?: Browser;
 
-  constructor(readonly dados: string) {}
+  readonly exportacoes: string;
+
+  constructor(readonly dados: string) {
+    this.exportacoes = join(dados, 'exportados');
+    mkdirSync(this.exportacoes);
+  }
 
   async abrir(): Promise<Page> {
     if (!existsSync(EXE)) {
@@ -43,7 +48,12 @@ class Execucao {
     }
     const porta = await portaLivre();
     const processo = spawn(EXE, [], {
-      env: { ...process.env, APPDATA: this.dados, TIMESHEET_E2E_CDP_PORT: String(porta) },
+      env: {
+        ...process.env,
+        APPDATA: this.dados,
+        TIMESHEET_E2E_CDP_PORT: String(porta),
+        TIMESHEET_E2E_EXPORT_DIR: this.exportacoes,
+      },
       stdio: 'ignore',
     });
     this.processo = processo;
@@ -104,6 +114,7 @@ export const test = base.extend<{ app: AppEmExecucao }>({
     const app: AppEmExecucao = {
       page: await execucao.abrir(),
       dados: execucao.dados,
+      exportacoes: execucao.exportacoes,
       reabrir: async () => {
         await execucao.fechar();
         app.page = await execucao.abrir();

@@ -38,6 +38,18 @@ func main() {
 			application.NewService(app.NewPlanilhaService(banco, time.Now)),
 			application.NewService(app.NewPadraoService(banco)),
 			application.NewService(app.NewDestinatarioService(banco)),
+			application.NewService(app.NewExportacaoService(banco,
+				app.EscolhaDeArquivo(os.Getenv, func(nome, dir string) (string, error) {
+					return application.Get().Dialog.SaveFile().
+						SetFilename(nome).
+						SetDirectory(dir).
+						AddFilter("Planilha do Excel (*.xlsx)", "*.xlsx").
+						CanCreateDirectories(true).
+						AttachToWindow(janela).
+						PromptForSingleSelection()
+				}),
+				func(caminho string) error { return application.Get().Env.OpenFileManager(caminho, true) },
+				os.Hostname)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

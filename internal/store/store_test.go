@@ -357,3 +357,13 @@ func TestSalvarPadraoEProjetos(t *testing.T) {
 		t.Fatalf("padrão gravado mesmo com a lista recusada: %+v", lido)
 	}
 }
+
+func TestSalvarDirExportacao(t *testing.T) {
+	s, _ := abrir(t)
+	if err := s.SalvarDirExportacao(ctx, `C:\Planilhas`); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := s.Padrao(ctx); p.DirExportacao != `C:\Planilhas` {
+		t.Fatalf("dir = %q", p.DirExportacao)
+	}
+}

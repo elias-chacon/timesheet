@@ -11,6 +11,9 @@ Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de ne
 - Correção: combobox de períodos não sobrepõe mais o botão Nova planilha.
 - e2e roda com o Timesheet do usuário aberto (ID de instância único próprio no teste).
 - Destinatários (RF07, RF08): lista paginada, inserir, editar e excluir com confirmação; e-mail validado no Go (formato e repetido) com o erro no campo; aviso quando não há principal (RN07).
+- Exportar xlsx (RF09): botão na barra da tabela grava o período selecionado no diálogo "Salvar como" do sistema (última pasta lembrada; Documentos na primeira vez), com aviso e "Mostrar na pasta". Uma aba, cabeçalho mesclado com logo e cor de fundo, fórmulas de Dia e Horas com o valor calculado no Go já em cache, formatação condicional, lista de Projetos/Sistemas e comentário como no padrão; arquivo aberto no Excel dá erro claro.
+- Barra da tabela quebra linha em janela estreita (as ações não sobrepõem o título).
+- RN08: Nome do arquivo exportado: timesheet-<aaaa>-<mm-dd>-ate-<mm-dd>-<colaborador>-<computador>.xlsx
 
 ## 1.5.6
 

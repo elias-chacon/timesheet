@@ -103,4 +103,36 @@ describe('DashboardPage', () => {
     await fixture.whenStable();
     expect(api.painel).toHaveBeenLastCalledWith(2);
   });
+
+  it('exporta o período selecionado e mostra o arquivo na pasta', async () => {
+    const { fixture, api, el } = await montar();
+    const botao = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Exportar xlsx'))!;
+    botao.click();
+    await fixture.whenStable();
+    await esperar(0);
+
+    expect(api.exportarPlanilha).toHaveBeenCalledWith(1);
+    expect(document.body.textContent).toContain('Planilha exportada: timesheet-2026-10-16-ate-11-15-fulano-de-tal-PC-01.xlsx');
+    const mostrar = Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.includes('Mostrar na pasta'))!;
+    mostrar.click();
+    await esperar(0);
+    expect(api.mostrarNaPasta).toHaveBeenCalledWith('C:/Docs/timesheet-2026-10-16-ate-11-15-fulano-de-tal-PC-01.xlsx');
+  });
+
+  it('não avisa quando a exportação é cancelada e mostra o erro do Go', async () => {
+    const api = apiFalsa();
+    api.exportarPlanilha.mockResolvedValueOnce({ cancelado: true, caminho: '', arquivo: '' });
+    const { fixture } = await montar(api);
+    const pagina = fixture.componentInstance as unknown as { exportar(): Promise<void>; exportando(): boolean };
+
+    await pagina.exportar();
+    expect(document.body.textContent).not.toContain('Planilha exportada');
+    expect(pagina.exportando()).toBe(false);
+
+    api.exportarPlanilha.mockRejectedValueOnce(new Error('o arquivo está aberto em outro programa'));
+    await pagina.exportar();
+    await esperar(0);
+    expect(document.body.textContent).toContain('o arquivo está aberto em outro programa');
+    expect(pagina.exportando()).toBe(false);
+  });
 });

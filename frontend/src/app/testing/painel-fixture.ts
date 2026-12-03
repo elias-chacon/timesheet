@@ -114,5 +114,11 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
     destinatarios: vi.fn().mockResolvedValue([] as Destinatario[]),
     salvarDestinatario: vi.fn().mockImplementation(async (d: Destinatario) => ({ ...d, id: d.id || 99 })),
     excluirDestinatario: vi.fn().mockResolvedValue(undefined),
+    exportarPlanilha: vi.fn().mockResolvedValue({
+      cancelado: false,
+      caminho: 'C:/Docs/timesheet-2026-10-16-ate-11-15-fulano-de-tal-PC-01.xlsx',
+      arquivo: 'timesheet-2026-10-16-ate-11-15-fulano-de-tal-PC-01.xlsx',
+    }),
+    mostrarNaPasta: vi.fn().mockResolvedValue(undefined),
   } satisfies Record<keyof TimesheetApi, unknown>;
 }

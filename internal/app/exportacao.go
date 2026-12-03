@@ -1,0 +1,158 @@
+package app
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/elias-chacon/timesheet/internal/domain"
+	"github.com/elias-chacon/timesheet/internal/xlsx"
+)
+
+// VariavelDirExportacaoE2E grava a exportação nessa pasta sem abrir o diálogo
+// "Salvar como", que o Playwright não alcança (DT-14). Só para o e2e.
+const VariavelDirExportacaoE2E = "TIMESHEET_E2E_EXPORT_DIR"
+
+// ErrArquivoEmUso indica que o xlsx de destino está aberto em outro programa.
+var ErrArquivoEmUso = errors.New("o arquivo está aberto em outro programa (feche no Excel e exporte de novo)")
+
+// EscolherArquivo pergunta onde gravar, sugerindo nome e pasta; "" = cancelado.
+type EscolherArquivo func(nome, dir string) (string, error)
+
+// MostrarArquivo abre o gerenciador de arquivos com o arquivo selecionado.
+type MostrarArquivo func(caminho string) error
+
+// ResultadoExportacao diz onde a planilha foi gravada.
+type ResultadoExportacao struct {
+	Cancelado bool   `json:"cancelado"`
+	Caminho   string `json:"caminho"`
+	Arquivo   string `json:"arquivo"` // só o nome, para o aviso
+}
+
+// ExportacaoService grava o xlsx do período (RF09, RN08).
+type ExportacaoService struct {
+	banco      *Banco
+	escolher   EscolherArquivo
+	mostrar    MostrarArquivo
+	computador func() (string, error)
+	documentos func() string
+}
+
+// NewExportacaoService cria o serviço; produção passa o diálogo do Wails,
+// o gerenciador de arquivos e os.Hostname.
+func NewExportacaoService(banco *Banco, escolher EscolherArquivo, mostrar MostrarArquivo, computador func() (string, error)) *ExportacaoService {
+	return &ExportacaoService{banco: banco, escolher: escolher, mostrar: mostrar, computador: computador, documentos: pastaDocumentos}
+}
+
+// EscolhaDeArquivo devolve o diálogo; no e2e (variável com pasta), grava direto nela.
+func EscolhaDeArquivo(getenv func(string) string, dialogo EscolherArquivo) EscolherArquivo {
+	dir := getenv(VariavelDirExportacaoE2E)
+	if dir == "" {
+		return dialogo
+	}
+	return func(nome, _ string) (string, error) { return filepath.Join(dir, nome), nil }
+}
+
+// ExportarPlanilha pergunta onde gravar (último diretório lembrado, nome da
+// RN08) e grava o xlsx da planilha. Cancelar não é erro.
+func (s *ExportacaoService) ExportarPlanilha(ctx context.Context, planilhaID int64) (ResultadoExportacao, error) {
+	st, err := s.banco.store()
+	if err != nil {
+		return ResultadoExportacao{}, err
+	}
+	p, err := st.Planilha(ctx, planilhaID)
+	if err != nil {
+		return ResultadoExportacao{}, err
+	}
+	padrao, err := st.Padrao(ctx)
+	if err != nil {
+		return ResultadoExportacao{}, err
+	}
+	dados := xlsx.Dados{Planilha: p, Padrao: padrao}
+	if dados.Lancamentos, err = st.Lancamentos(ctx, planilhaID); err != nil {
+		return ResultadoExportacao{}, err
+	}
+	if dados.ProjetosSistemas, err = st.ProjetosSistemas(ctx); err != nil {
+		return ResultadoExportacao{}, err
+	}
+	if p.LogoID != 0 {
+		logo, err := st.Logo(ctx, p.LogoID)
+		if err != nil {
+			return ResultadoExportacao{}, err
+		}
+		dados.Logo = &logo
+	}
+	// Gera antes de perguntar: erro de dados aparece sem o usuário escolher pasta.
+	var conteudo bytes.Buffer
+	if err := xlsx.Exportar(&conteudo, dados); err != nil {
+		return ResultadoExportacao{}, err
+	}
+
+	computador, _ := s.computador() // sem nome do computador, o arquivo só não o leva
+	nome := domain.NomeDoArquivo(p, computador)
+	dir := padrao.DirExportacao
+	if dir == "" {
+		dir = s.documentos()
+	}
+	caminho, err := s.escolher(nome, dir)
+	if err != nil {
+		return ResultadoExportacao{}, err
+	}
+	if caminho == "" {
+		return ResultadoExportacao{Cancelado: true}, nil
+	}
+	if !strings.EqualFold(filepath.Ext(caminho), ".xlsx") {
+		caminho += ".xlsx"
+	}
+	if err := gravarArquivo(caminho, conteudo.Bytes()); err != nil {
+		return ResultadoExportacao{}, err
+	}
+	if err := st.SalvarDirExportacao(ctx, filepath.Dir(caminho)); err != nil {
+		return ResultadoExportacao{}, err
+	}
+	return ResultadoExportacao{Caminho: caminho, Arquivo: filepath.Base(caminho)}, nil
+}
+
+// MostrarNaPasta abre o gerenciador de arquivos com o xlsx exportado selecionado.
+func (s *ExportacaoService) MostrarNaPasta(caminho string) error {
+	if _, err := os.Stat(caminho); err != nil {
+		return fmt.Errorf("arquivo não encontrado: %s", caminho)
+	}
+	return s.mostrar(caminho)
+}
+
+// gravarArquivo grava num temporário da mesma pasta e troca no fim, para não
+// deixar xlsx pela metade; destino aberto no Excel vira ErrArquivoEmUso.
+func gravarArquivo(caminho string, conteudo []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(caminho), ".timesheet-*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(conteudo); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp.Name(), caminho); err != nil {
+		if errors.Is(err, os.ErrPermission) || strings.Contains(strings.ToLower(err.Error()), "used by another process") {
+			return ErrArquivoEmUso
+		}
+		return err
+	}
+	return nil
+}
+
+func pastaDocumentos() string {
+	casa, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(casa, "Documents")
+}

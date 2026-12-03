@@ -205,10 +205,29 @@ test('logo colada com Ctrl+V, célula do tamanho da logo e cor de fundo na plani
   await expect(deNovo.getByTestId('logo-fundo-valor')).toHaveText('Sem cor');
 });
 
-test('combobox de períodos não sobrepõe o botão Nova planilha', async ({ app }) => {
+test('barra da tabela: combobox, botões e título não se sobrepõem, nem na largura mínima', async ({ app }) => {
   const { page } = app;
   await criarPrimeiraPlanilha(page);
   const combo = await page.locator('app-period-select mat-select').boundingBox();
-  const botao = await page.getByRole('button', { name: 'Nova planilha' }).boundingBox();
+  const botao = await page.getByRole('button', { name: 'Exportar xlsx' }).boundingBox();
   expect(combo!.x + combo!.width).toBeLessThanOrEqual(botao!.x);
+
+  for (const largura of [1366, 1024]) {
+    await page.setViewportSize({ width: largura, height: 700 });
+    const itens = [
+      page.getByTestId('titulo-planilha'),
+      page.locator('app-period-select mat-select'),
+      ...['Exportar xlsx', 'Nova planilha', 'Destinatários', 'Configurações'].map((nome) =>
+        page.locator('ts-data-table').getByRole('button', { name: nome }),
+      ),
+    ];
+    const caixas = await Promise.all(itens.map(async (item) => (await item.boundingBox())!));
+    for (let i = 0; i < caixas.length; i++) {
+      for (let j = i + 1; j < caixas.length; j++) {
+        const [a, b] = [caixas[i], caixas[j]];
+        const sobrepoe = a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+        expect(sobrepoe, `itens ${i} e ${j} em ${largura} px`).toBe(false);
+      }
+    }
+  }
 });

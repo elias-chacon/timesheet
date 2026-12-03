@@ -16,8 +16,16 @@
   padding: 12px 20px;
 }
 
+// Em janela estreita as ações descem para a linha de baixo, à direita, sem sobrepor o título.
 .barra {
+  flex-wrap: wrap;
   border-bottom: 1px solid var(--ts-border);
+}
+
+.barra .acoes {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
 }
 
 .titulo,

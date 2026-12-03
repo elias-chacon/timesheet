@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
-import { Linha, mensagemDeErro } from '../../core/timesheet-api';
+import { Linha, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
 import { DateBrPipe, dataBr } from '../../shared/ui/date-br.pipe';
 import { TsCellDef, TsCellSave, TsColumn, TsDataTableComponent } from '../../shared/ui/ts-data-table';
 import { TsEmptyStateComponent } from '../../shared/ui/ts-empty-state';
@@ -34,6 +34,7 @@ import { CampoInline, PeriodStore } from './period-store';
 })
 export class DashboardPage {
   protected readonly store = inject(PeriodStore);
+  private readonly api = inject(TimesheetApi);
   private readonly avisos = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
   private readonly tabela = viewChild(TsDataTableComponent);
@@ -56,6 +57,8 @@ export class DashboardPage {
   protected readonly chaveLinha = (l: Linha): number => l.id;
   protected readonly classeLinha = (l: Linha): string =>
     [l.fimDeSemana ? 'ts-row-muted' : '', l.data === this.hoje() ? 'ts-row-marked' : ''].join(' ');
+
+  protected readonly exportando = signal(false);
 
   private readonly hoje = computed(() => this.store.painel()?.dias.find((d) => d.hoje)?.data ?? '');
   protected readonly pendencias = computed(() => this.store.painel()?.indicadores.pendencias ?? 0);
@@ -99,6 +102,31 @@ export class DashboardPage {
         this.avisos.open(avisos[resultado], undefined, { duration: 3000 });
       }
     });
+  }
+
+  /**
+   * Editar > Exportar xlsx (RF09): grava o período do combobox onde o usuário
+   * escolher (nome RN08) e oferece mostrar o arquivo na pasta.
+   */
+  protected async exportar(): Promise<void> {
+    const id = this.store.selecionadaId();
+    if (id === null || this.exportando()) {
+      return;
+    }
+    this.exportando.set(true);
+    try {
+      const resultado = await this.api.exportarPlanilha(id);
+      if (!resultado.cancelado) {
+        this.avisos
+          .open(`Planilha exportada: ${resultado.arquivo}`, 'Mostrar na pasta', { duration: 10000 })
+          .onAction()
+          .subscribe(() => this.executar(() => this.api.mostrarNaPasta(resultado.caminho)));
+      }
+    } catch (erro) {
+      this.avisos.open(mensagemDeErro(erro), 'Fechar', { duration: 8000 });
+    } finally {
+      this.exportando.set(false);
+    }
   }
 
   /** Editar > Destinatários (RF07), até existir o menu nativo. */

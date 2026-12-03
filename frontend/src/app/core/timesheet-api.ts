@@ -5,18 +5,21 @@ import {
   Destinatario,
   DestinatarioService,
   DiaPainel,
+  ExportacaoService,
   Linha,
   PadraoService,
   Painel as PainelGo,
   PlanilhaService,
   RotuloPadrao,
   PreviaHoras,
+  ResultadoExportacao,
   ResumoPlanilha,
   SistemaService,
 } from '../../../bindings/github.com/elias-chacon/timesheet/internal/app';
 
 export type {
   Cabecalho,
+  ResultadoExportacao,
   DiaPainel,
   IndicadoresPainel,
   Linha,
@@ -118,6 +121,16 @@ export class TimesheetApi {
 
   excluirDestinatario(id: number): Promise<void> {
     return DestinatarioService.ExcluirDestinatario(id);
+  }
+
+  /** Pergunta onde gravar e exporta o xlsx do período (RF09, RN08); cancelar não é erro. */
+  exportarPlanilha(planilhaId: number): Promise<ResultadoExportacao> {
+    return ExportacaoService.ExportarPlanilha(planilhaId);
+  }
+
+  /** Abre o gerenciador de arquivos com o xlsx exportado selecionado. */
+  mostrarNaPasta(caminho: string): Promise<void> {
+    return ExportacaoService.MostrarNaPasta(caminho);
   }
 
   /** Grava só a lista de Projetos/Sistemas; devolve a lista normalizada. */

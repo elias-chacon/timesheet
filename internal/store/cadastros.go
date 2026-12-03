@@ -203,3 +203,9 @@ func (s *Store) SalvarPreferencias(ctx context.Context, p domain.Preferencias) e
 		bool01(p.MostrarBandeja), bool01(p.MinimizarParaBandeja), bool01(p.JiraAtivo), p.JiraURL, p.JiraEmail, p.JiraJQL)
 	return traduzir(err)
 }
+
+// SalvarDirExportacao lembra o último diretório usado na exportação (RF09).
+func (s *Store) SalvarDirExportacao(ctx context.Context, dir string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE padrao SET dir_exportacao = ? WHERE id = 1`, dir)
+	return err
+}

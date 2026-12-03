@@ -40,6 +40,9 @@
         [selecionada]="store.selecionadaId()"
         (selecionar)="selecionar($event)"
       />
+      <button mat-flat-button type="button" [disabled]="exportando() || !store.painel()" (click)="exportar()">
+        {{ exportando() ? 'Exportando…' : 'Exportar xlsx' }}
+      </button>
       <button mat-stroked-button type="button" (click)="novaPlanilha()">Nova planilha</button>
       <button mat-stroked-button type="button" (click)="destinatarios()">Destinatários</button>
       <button mat-stroked-button type="button" (click)="configuracoes()">Configurações</button>
