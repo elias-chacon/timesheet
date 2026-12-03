@@ -1,0 +1,92 @@
+version: '3'
+
+# Pacotes da release (RNF09–RNF11, DT-12, DT-13). Compila sem CGO para todos os
+# sistemas a partir de qualquer host. Pressupõe frontend/dist e frontend/bindings
+# já gerados (pipeline: jobs anteriores; local: depois de `wails3 task build`).
+# VERSION vem do Taskfile raiz (.version) ou da linha de comando (pipeline: tag).
+
+vars:
+  DIST: dist
+  LDFLAGS: -w -s -X main.version={{.VERSION}}
+
+tasks:
+  all:
+    summary: Gera os pacotes Windows, Linux (.tar.gz, .deb, .rpm) e macOS em dist/
+    cmds:
+      - go run ./tools/version sync {{.VERSION}}
+      - task: windows
+      - task: linux
+      - task: macos
+
+  windows:
+    summary: dist/timesheet-VERSAO-windows-amd64.zip
+    cmds:
+      - task: windows:binario
+      - go run ./tools/pacote zip {{.DIST}}/timesheet-{{.VERSION}}-windows-amd64.zip {{.DIST}}/windows/timesheet.exe build/release/windows/LEIA-ME.txt
+
+  windows:binario:
+    internal: true
+    cmds:
+      - wails3 generate syso -arch amd64 -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out wails_windows_amd64.syso
+      - defer: '{{if eq OS "windows"}}powershell Remove-Item wails_windows_amd64.syso{{else}}rm -f wails_windows_amd64.syso{{end}}'
+      - go build -tags production -trimpath -buildvcs=false -ldflags="{{.LDFLAGS}} -H windowsgui" -o {{.DIST}}/windows/timesheet.exe
+    env:
+      GOOS: windows
+      GOARCH: amd64
+      CGO_ENABLED: '0'
+
+  linux:
+    summary: dist/ com .tar.gz, .deb e .rpm para linux/amd64
+    cmds:
+      - task: linux:binario
+      - >-
+        go run ./tools/pacote targz -exec timesheet {{.DIST}}/timesheet-{{.VERSION}}-linux-amd64.tar.gz
+        {{.DIST}}/linux/timesheet=timesheet build/linux/desktop=timesheet.desktop
+        build/appicon.png=timesheet.png build/release/linux/LEIA-ME.txt
+      # -name é o nome do arquivo gerado; nome e versão do pacote vêm do nfpm.yaml.
+      - wails3 tool package -name timesheet_{{.VERSION}}_amd64 -format deb -config ./build/linux/nfpm/nfpm.yaml -out {{.DIST}}
+      - wails3 tool package -name timesheet-{{.VERSION}}.x86_64 -format rpm -config ./build/linux/nfpm/nfpm.yaml -out {{.DIST}}
+      - go run ./tools/pacote sha256 {{.DIST}}/timesheet_{{.VERSION}}_amd64.deb {{.DIST}}/timesheet-{{.VERSION}}.x86_64.rpm
+    env:
+      VERSION: '{{.VERSION}}'
+      GOARCH: amd64
+
+  linux:binario:
+    internal: true
+    cmds:
+      - go build -tags production,purego -trimpath -buildvcs=false -ldflags="{{.LDFLAGS}}" -o {{.DIST}}/linux/timesheet
+    env:
+      GOOS: linux
+      GOARCH: amd64
+      CGO_ENABLED: '0'
+
+  macos:
+    summary: dist/timesheet-VERSAO-macos-arm64.zip e -amd64.zip (Timesheet.app sem assinatura)
+    cmds:
+      - for: [arm64, amd64]
+        task: macos:arquitetura
+        vars:
+          ARCH: '{{.ITEM}}'
+
+  macos:arquitetura:
+    internal: true
+    cmds:
+      - task: macos:binario
+        vars:
+          ARCH: '{{.ARCH}}'
+      - >-
+        go run ./tools/pacote zip -exec timesheet {{.DIST}}/timesheet-{{.VERSION}}-macos-{{.ARCH}}.zip
+        {{.DIST}}/macos-{{.ARCH}}/timesheet=Timesheet.app/Contents/MacOS/timesheet
+        build/darwin/Info.plist=Timesheet.app/Contents/Info.plist
+        build/darwin/icons.icns=Timesheet.app/Contents/Resources/icons.icns
+        build/darwin/Assets.car=Timesheet.app/Contents/Resources/Assets.car
+        build/release/macos/LEIA-ME.txt
+
+  macos:binario:
+    internal: true
+    cmds:
+      - go build -tags production,purego -trimpath -buildvcs=false -ldflags="{{.LDFLAGS}}" -o {{.DIST}}/macos-{{.ARCH}}/timesheet
+    env:
+      GOOS: darwin
+      GOARCH: '{{.ARCH}}'
+      CGO_ENABLED: '0'

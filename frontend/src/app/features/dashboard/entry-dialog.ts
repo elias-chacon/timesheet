@@ -1,0 +1,173 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { debounceTime, from, map, merge, startWith, switchMap } from 'rxjs';
+
+import { Linha, PreviaHoras, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
+import { dataBr } from '../../shared/ui/date-br.pipe';
+import { confirmar } from '../../shared/ui/ts-confirm-dialog';
+import { PeriodStore } from './period-store';
+
+/** Como o diálogo terminou; undefined = cancelado. */
+export type ResultadoEdicao = 'salvo' | 'dividido' | 'excluido';
+
+/** Atraso para pedir a prévia de horas enquanto digita. */
+const ATRASO_PREVIA_MS = 250;
+
+/**
+ * Tela detalhada da linha (RF06): todos os campos, horas calculadas com o
+ * motivo (vindas do Go, DT-05), Dividir dia e Excluir linha (RN25).
+ */
+@Component({
+  selector: 'app-entry-dialog',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule],
+  templateUrl: './entry-dialog.html',
+  styleUrl: './entry-dialog.scss',
+})
+export class EntryDialogComponent {
+  protected readonly linha = inject<Linha>(MAT_DIALOG_DATA);
+  protected readonly store = inject(PeriodStore);
+  private readonly api = inject(TimesheetApi);
+  private readonly ref = inject<MatDialogRef<EntryDialogComponent, ResultadoEdicao>>(MatDialogRef);
+  private readonly dialog = inject(MatDialog);
+
+  protected readonly form = inject(FormBuilder).nonNullable.group({
+    ajuste: [this.linha.ajuste],
+    projetoSistema: [this.linha.projetoSistema],
+    ticket: [this.linha.ticket, Validators.maxLength(50)],
+    elementoPep: [this.linha.elementoPep],
+    ausencia: [this.linha.ausencia ? this.linha.atividade : ''],
+    atividade: [this.linha.atividade],
+    tarefa: [this.linha.tarefa, Validators.maxLength(2000)],
+  });
+
+  protected readonly previa = signal<PreviaHoras | null>(null);
+  protected readonly ocupado = signal(false);
+  protected readonly erro = signal('');
+
+  protected readonly data = dataBr(this.linha.data);
+  protected readonly subtitulo = computed(() => {
+    const doDia = (this.store.painel()?.linhas ?? []).filter((l) => l.data === this.linha.data);
+    const posicao = doDia.findIndex((l) => l.id === this.linha.id) + 1;
+    const base = `${this.linha.dia}, ${this.data}`;
+    return doDia.length > 1 && posicao > 0 ? `${base} · linha ${posicao} de ${doDia.length}` : base;
+  });
+  /** Projeto/Sistema atual continua na lista mesmo se saiu do cadastro. */
+  protected readonly projetos = computed(() => {
+    const lista = this.store.projetosSistemas();
+    const atual = this.linha.projetoSistema;
+    return atual && !lista.includes(atual) ? [atual, ...lista] : lista;
+  });
+
+  constructor() {
+    const { ticket, ajuste, ausencia, atividade } = this.form.controls;
+
+    merge(ticket.valueChanges, ajuste.valueChanges)
+      .pipe(
+        debounceTime(ATRASO_PREVIA_MS),
+        startWith(null),
+        map(() => this.linhaDoFormulario()),
+        switchMap((linha) => from(this.api.previaHoras(linha))),
+        takeUntilDestroyed(),
+      )
+      .subscribe({
+        next: (previa) => this.aplicarPrevia(previa),
+        error: (e: unknown) => this.erro.set(mensagemDeErro(e)),
+      });
+
+    // Escolher uma ausência preenche a Atividade; "Nenhuma" limpa uma ausência anterior.
+    ausencia.valueChanges.pipe(takeUntilDestroyed()).subscribe((valor) => {
+      if (valor) {
+        atividade.setValue(valor, { emitEvent: false });
+      } else if (this.ehAusencia(atividade.value)) {
+        atividade.setValue('', { emitEvent: false });
+      }
+    });
+    atividade.valueChanges.pipe(takeUntilDestroyed()).subscribe((valor) => {
+      const ausenciaDigitada = this.store.ausencias().find((a) => a.toLowerCase() === valor.trim().toLowerCase());
+      ausencia.setValue(ausenciaDigitada ?? '', { emitEvent: false });
+    });
+  }
+
+  protected salvarEFechar(): void {
+    this.executar(async () => {
+      await this.salvar();
+      this.ref.close('salvo');
+    });
+  }
+
+  /** Salva o que mudou e inclui uma linha vazia na mesma data (RF06). */
+  protected dividirDia(): void {
+    this.executar(async () => {
+      if (this.form.dirty) {
+        await this.salvar();
+      }
+      await this.store.dividirDia(this.linha.id);
+      this.ref.close('dividido');
+    });
+  }
+
+  protected excluir(): void {
+    this.executar(async () => {
+      const ok = await confirmar(this.dialog, {
+        titulo: 'Excluir linha',
+        mensagem: `Excluir esta linha de ${this.data}? Não dá para desfazer.`,
+        confirmar: 'Excluir',
+        perigo: true,
+      });
+      if (ok) {
+        await this.store.excluirLinha(this.linha.id);
+        this.ref.close('excluido');
+      }
+    });
+  }
+
+  protected readonly podeSalvar = computed(() => !this.ocupado() && !this.previa()?.erroAjuste);
+
+  private async salvar(): Promise<void> {
+    if (this.form.invalid || this.previa()?.erroAjuste) {
+      this.form.markAllAsTouched();
+      throw new Error('Corrija os campos destacados.');
+    }
+    await this.store.salvarLinha(this.linhaDoFormulario());
+    this.form.markAsPristine();
+  }
+
+  private async executar(acao: () => Promise<void>): Promise<void> {
+    this.ocupado.set(true);
+    this.erro.set('');
+    try {
+      await acao();
+    } catch (e) {
+      this.erro.set(mensagemDeErro(e));
+    } finally {
+      this.ocupado.set(false);
+    }
+  }
+
+  private aplicarPrevia(previa: PreviaHoras): void {
+    this.previa.set(previa);
+    const ajuste = this.form.controls.ajuste;
+    if (previa.erroAjuste) {
+      ajuste.setErrors({ servidor: previa.erroAjuste });
+      ajuste.markAsTouched();
+    } else if (ajuste.hasError('servidor')) {
+      ajuste.setErrors(null);
+    }
+  }
+
+  private linhaDoFormulario(): Linha {
+    const { ausencia: _ausencia, ...campos } = this.form.getRawValue();
+    return { ...this.linha, ...campos };
+  }
+
+  private ehAusencia(texto: string): boolean {
+    return this.store.ausencias().some((a) => a.toLowerCase() === texto.trim().toLowerCase());
+  }
+}

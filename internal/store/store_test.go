@@ -1,0 +1,326 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/elias-chacon/timesheet/internal/domain"
+)
+
+var ctx = context.Background()
+
+func abrir(t *testing.T) (*Store, string) {
+	t.Helper()
+	caminho := filepath.Join(t.TempDir(), "sub", "timesheet.db")
+	s, err := Abrir(ctx, caminho)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Fechar() })
+	return s, caminho
+}
+
+func dia(texto string) time.Time {
+	d, err := time.Parse(domain.FormatoData, texto)
+	if err != nil {
+		panic(err)
+	}
+	return d
+}
+
+func planilha(inicio, fim string) domain.Planilha {
+	return domain.Planilha{
+		Inicio: dia(inicio), Fim: dia(fim), Titulo: inicio + " a " + fim,
+		Cabecalho:     domain.Cabecalho{Titulo: "Timesheet", Colaborador: "Fulano", Projeto: "ABC", Perfil: "Dev"},
+		ColunaInicial: "B", Origem: domain.OrigemApp, CriadaEm: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
+	}
+}
+
+func TestAbrirMigraUmaVezEReabre(t *testing.T) {
+	s, caminho := abrir(t)
+	var versoes int
+	if err := s.db.QueryRow(`SELECT count(*) FROM schema_migracao`).Scan(&versoes); err != nil || versoes != 1 {
+		t.Fatalf("versões = %d, %v", versoes, err)
+	}
+	s.Fechar()
+
+	s2, err := Abrir(ctx, caminho)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Fechar()
+	if err := s2.db.QueryRow(`SELECT count(*) FROM schema_migracao`).Scan(&versoes); err != nil || versoes != 1 {
+		t.Fatalf("reabrir aplicou de novo: %d, %v", versoes, err)
+	}
+	var fk int
+	if err := s2.db.QueryRow(`PRAGMA foreign_keys`).Scan(&fk); err != nil || fk != 1 {
+		t.Fatalf("foreign_keys = %d, %v", fk, err)
+	}
+}
+
+func TestPlanilhaComLancamentos(t *testing.T) {
+	s, _ := abrir(t)
+	linhas := []domain.Lancamento{
+		{Data: dia("2026-10-17"), Ordem: 1},
+		{Data: dia("2026-10-16"), Ordem: 2, Ticket: "PROJ-2"},
+		{Data: dia("2026-10-16"), Ordem: 1, Ticket: "PROJ-1", Ajuste: "+1h", ProjetoSistema: "ABC",
+			ElementoPEP: "PEP", Atividade: "SR-1 - Algo", Tarefa: "Fiz"},
+	}
+	id, err := s.CriarPlanilha(ctx, planilha("2026-10-16", "2026-11-15"), linhas)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	p, err := s.Planilha(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Titulo != "2026-10-16 a 2026-11-15" || p.Cabecalho.Colaborador != "Fulano" || p.Origem != domain.OrigemApp ||
+		!p.Inicio.Equal(dia("2026-10-16")) || p.LogoID != 0 {
+		t.Fatalf("planilha = %+v", p)
+	}
+
+	lista, err := s.Lancamentos(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lista) != 3 || lista[0].Ticket != "PROJ-1" || lista[1].Ticket != "PROJ-2" || !lista[2].Data.Equal(dia("2026-10-17")) {
+		t.Fatalf("ordem por data e ordem errada: %+v", lista)
+	}
+	if l := lista[0]; l.Ajuste != "+1h" || l.ProjetoSistema != "ABC" || l.ElementoPEP != "PEP" || l.Atividade != "SR-1 - Algo" || l.Tarefa != "Fiz" {
+		t.Fatalf("campos = %+v", l)
+	}
+}
+
+func TestPeriodoDuplicadoEInvalido(t *testing.T) {
+	s, _ := abrir(t)
+	if _, err := s.CriarPlanilha(ctx, planilha("2026-10-16", "2026-11-15"), nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CriarPlanilha(ctx, planilha("2026-10-16", "2026-11-15"), nil); !errors.Is(err, ErrDuplicado) {
+		t.Fatalf("período repetido: %v", err)
+	}
+	if _, err := s.CriarPlanilha(ctx, planilha("2026-12-16", "2026-11-15"), nil); !errors.Is(err, ErrInvalido) {
+		t.Fatalf("fim antes do início: %v", err)
+	}
+	ruim := []domain.Lancamento{{Data: dia("2027-01-16"), Ordem: 0}}
+	if _, err := s.CriarPlanilha(ctx, planilha("2027-01-16", "2027-02-15"), ruim); !errors.Is(err, ErrInvalido) {
+		t.Fatalf("ordem 0: %v", err)
+	}
+	lista, _ := s.Planilhas(ctx)
+	if len(lista) != 1 {
+		t.Fatalf("transação não desfez a planilha com linha inválida: %d planilhas", len(lista))
+	}
+}
+
+func TestPlanilhasMaisRecentePrimeiro(t *testing.T) {
+	s, _ := abrir(t)
+	for _, inicio := range []string{"2026-09-16", "2026-11-16", "2026-10-16"} {
+		if _, err := s.CriarPlanilha(ctx, planilha(inicio, "2027-12-31"), nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lista, err := s.Planilhas(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ordem []string
+	for _, p := range lista {
+		ordem = append(ordem, p.Inicio.Format(domain.FormatoData))
+	}
+	if strings.Join(ordem, ",") != "2026-11-16,2026-10-16,2026-09-16" {
+		t.Fatalf("ordem = %v", ordem)
+	}
+	if _, err := s.Planilha(ctx, 999); !errors.Is(err, ErrNaoEncontrado) {
+		t.Fatalf("inexistente: %v", err)
+	}
+}
+
+func TestSalvarEExcluirLancamento(t *testing.T) {
+	s, _ := abrir(t)
+	pid, _ := s.CriarPlanilha(ctx, planilha("2026-10-16", "2026-11-15"), nil)
+
+	id, err := s.SalvarLancamento(ctx, domain.Lancamento{PlanilhaID: pid, Data: dia("2026-10-19"), Ordem: 1, Ticket: "A"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SalvarLancamento(ctx, domain.Lancamento{ID: id, PlanilhaID: pid, Data: dia("2026-10-19"), Ordem: 1, Ticket: "B"}); err != nil {
+		t.Fatal(err)
+	}
+	lista, _ := s.Lancamentos(ctx, pid)
+	if len(lista) != 1 || lista[0].Ticket != "B" {
+		t.Fatalf("atualização: %+v", lista)
+	}
+	if l, err := s.Lancamento(ctx, id); err != nil || l.Ticket != "B" || !l.Data.Equal(dia("2026-10-19")) {
+		t.Fatalf("Lancamento = %+v, %v", l, err)
+	}
+	if _, err := s.SalvarLancamento(ctx, domain.Lancamento{ID: id, PlanilhaID: pid, Data: dia("2026-10-19"), Ordem: 1, Ticket: strings.Repeat("x", 51)}); !errors.Is(err, ErrInvalido) {
+		t.Fatalf("ticket longo: %v", err)
+	}
+	if _, err := s.SalvarLancamento(ctx, domain.Lancamento{PlanilhaID: pid, Data: dia("2026-10-19"), Ordem: 1}); !errors.Is(err, ErrDuplicado) {
+		t.Fatalf("mesma data e ordem: %v", err)
+	}
+	if _, err := s.SalvarLancamento(ctx, domain.Lancamento{PlanilhaID: 999, Data: dia("2026-10-19"), Ordem: 1}); !errors.Is(err, ErrInvalido) {
+		t.Fatalf("planilha inexistente: %v", err)
+	}
+	if _, err := s.SalvarLancamento(ctx, domain.Lancamento{ID: 999, PlanilhaID: pid, Data: dia("2026-10-19"), Ordem: 2}); !errors.Is(err, ErrNaoEncontrado) {
+		t.Fatalf("atualizar inexistente: %v", err)
+	}
+	if err := s.ExcluirLancamento(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ExcluirLancamento(ctx, id); !errors.Is(err, ErrNaoEncontrado) {
+		t.Fatalf("excluir de novo: %v", err)
+	}
+	if _, err := s.Lancamento(ctx, id); !errors.Is(err, ErrNaoEncontrado) {
+		t.Fatalf("Lancamento excluído: %v", err)
+	}
+}
+
+func TestDestinatarios(t *testing.T) {
+	s, _ := abrir(t)
+	idB, err := s.SalvarDestinatario(ctx, domain.Destinatario{Nome: "beto", Email: "b@x.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SalvarDestinatario(ctx, domain.Destinatario{Nome: "Ana", Email: "a@x.com", Principal: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SalvarDestinatario(ctx, domain.Destinatario{Nome: "Outro", Email: "A@X.COM"}); !errors.Is(err, ErrDuplicado) {
+		t.Fatalf("e-mail repetido sem diferenciar maiúsculas: %v", err)
+	}
+	if _, err := s.SalvarDestinatario(ctx, domain.Destinatario{Nome: " ", Email: "c@x.com"}); !errors.Is(err, ErrInvalido) {
+		t.Fatalf("nome vazio: %v", err)
+	}
+	if _, err := s.SalvarDestinatario(ctx, domain.Destinatario{ID: idB, Nome: "Beto", Email: "b@x.com", Principal: true}); err != nil {
+		t.Fatal(err)
+	}
+	lista, err := s.Destinatarios(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lista) != 2 || lista[0].Nome != "Ana" || lista[1].Nome != "Beto" || !lista[1].Principal {
+		t.Fatalf("lista = %+v", lista)
+	}
+	if _, err := s.SalvarDestinatario(ctx, domain.Destinatario{ID: 999, Nome: "X", Email: "x@x.com"}); !errors.Is(err, ErrNaoEncontrado) {
+		t.Fatalf("atualizar inexistente: %v", err)
+	}
+	if err := s.ExcluirDestinatario(ctx, idB); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ExcluirDestinatario(ctx, idB); !errors.Is(err, ErrNaoEncontrado) {
+		t.Fatalf("excluir de novo: %v", err)
+	}
+}
+
+func TestProjetosSistemas(t *testing.T) {
+	s, _ := abrir(t)
+	nomes, err := s.ProjetosSistemas(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(nomes) != 0 {
+		t.Fatalf("lista nova deveria vir vazia: %v", nomes)
+	}
+	if err := s.SalvarProjetosSistemas(ctx, []string{"QRS", "ABC"}); err != nil {
+		t.Fatal(err)
+	}
+	if nomes, _ = s.ProjetosSistemas(ctx); strings.Join(nomes, ",") != "QRS,ABC" {
+		t.Fatalf("após salvar = %v", nomes)
+	}
+	if err := s.SalvarProjetosSistemas(ctx, []string{"A", "A"}); !errors.Is(err, ErrDuplicado) {
+		t.Fatalf("repetido: %v", err)
+	}
+	if nomes, _ = s.ProjetosSistemas(ctx); strings.Join(nomes, ",") != "QRS,ABC" {
+		t.Fatalf("transação não desfeita: %v", nomes)
+	}
+}
+
+func TestPadraoComLogo(t *testing.T) {
+	s, _ := abrir(t)
+	p, err := s.Padrao(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Titulo != "Timesheet" || p.ColunaInicial != "B" || p.JornadaMin != 480 || p.Logo != nil || len(p.Rotulos) != 0 {
+		t.Fatalf("padrão inicial = %+v", p)
+	}
+
+	p.Colaborador, p.Rotulos = "Fulano", map[string]string{"perfil": "Função"}
+	p.Logo = &domain.Logo{Conteudo: []byte("png"), Mime: "image/png"}
+	if err := s.SalvarPadrao(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SalvarPadrao(ctx, p); err != nil { // mesma logo: reaproveita
+		t.Fatal(err)
+	}
+	lido, err := s.Padrao(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lido.Colaborador != "Fulano" || lido.Rotulos["perfil"] != "Função" || lido.Logo == nil || string(lido.Logo.Conteudo) != "png" {
+		t.Fatalf("padrão salvo = %+v", lido)
+	}
+	var logos int
+	s.db.QueryRow(`SELECT count(*) FROM logo`).Scan(&logos)
+	if logos != 1 {
+		t.Fatalf("logo duplicada: %d", logos)
+	}
+
+	lido.Logo, lido.Rotulos = nil, nil
+	if err := s.SalvarPadrao(ctx, lido); err != nil {
+		t.Fatal(err)
+	}
+	if sem, _ := s.Padrao(ctx); sem.Logo != nil {
+		t.Fatal("logo deveria ter saído do padrão")
+	}
+	lido.ColunaInicial = "AA"
+	if err := s.SalvarPadrao(ctx, lido); !errors.Is(err, ErrInvalido) {
+		t.Fatalf("coluna inválida: %v", err)
+	}
+	if _, err := s.Logo(ctx, 999); !errors.Is(err, ErrNaoEncontrado) {
+		t.Fatalf("logo inexistente: %v", err)
+	}
+}
+
+func TestPreferencias(t *testing.T) {
+	s, _ := abrir(t)
+	p, err := s.Preferencias(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.LembreteModo != domain.LembreteDesligado || p.LembreteAdiarMin != 30 || p.IniciarComSistema || !p.MostrarBandeja ||
+		!p.MinimizarParaBandeja || p.JiraAtivo || p.JiraURL != "" ||
+		!strings.Contains(p.JiraJQL, "updated >= -30d") {
+		t.Fatalf("padrões = %+v", p)
+	}
+	p.LembreteModo, p.LembreteHorario, p.JiraAtivo, p.MostrarBandeja = domain.LembreteHorario, "09:30", true, false
+	if err := s.SalvarPreferencias(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	if lido, _ := s.Preferencias(ctx); lido != p {
+		t.Fatalf("lido = %+v, esperado %+v", lido, p)
+	}
+	p.LembreteModo = "sempre"
+	if err := s.SalvarPreferencias(ctx, p); !errors.Is(err, ErrInvalido) {
+		t.Fatalf("modo inválido: %v", err)
+	}
+}
+
+func TestCaminhoPadraoETraduzir(t *testing.T) {
+	caminho, err := CaminhoPadrao()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Base(caminho) != "timesheet.db" || filepath.Base(filepath.Dir(caminho)) != "Timesheet" {
+		t.Fatalf("caminho = %s", caminho)
+	}
+	outro := errors.New("outro")
+	if traduzir(outro) != outro {
+		t.Fatal("erro que não é do SQLite deve passar igual")
+	}
+}

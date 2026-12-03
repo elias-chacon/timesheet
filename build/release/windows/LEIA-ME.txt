@@ -1,0 +1,14 @@
+Timesheet para Windows
+======================
+
+1. Descompacte o arquivo .zip em uma pasta de sua preferência.
+2. Execute timesheet.exe.
+
+Requisitos: Windows 10 ou 11 (64 bits) com WebView2 Runtime, que já vem
+instalado no Windows 11. No Windows 10, se a janela não abrir, instale o
+"Microsoft Edge WebView2 Runtime".
+
+O executável não tem assinatura digital: o Windows SmartScreen pode pedir
+confirmação na primeira execução ("Mais informações" > "Executar assim mesmo").
+
+Os dados ficam em %APPDATA%\Timesheet.

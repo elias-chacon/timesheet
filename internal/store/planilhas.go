@@ -1,0 +1,193 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+
+	"github.com/elias-chacon/timesheet/internal/domain"
+)
+
+const colunasPlanilha = `id, inicio, fim, titulo, cab_titulo, cab_colaborador, cab_projeto, cab_perfil,
+	coluna_inicial, logo_id, origem, criada_em`
+
+const colunasLancamento = `id, planilha_id, data, ordem, ajuste, projeto_sistema, ticket, elemento_pep, atividade, tarefa`
+
+// CriarPlanilha grava a planilha e suas linhas numa transação. Período já
+// existente devolve ErrDuplicado (RF03).
+func (s *Store) CriarPlanilha(ctx context.Context, p domain.Planilha, linhas []domain.Lancamento) (int64, error) {
+	var id int64
+	err := s.emTransacao(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `INSERT INTO planilha (inicio, fim, titulo, cab_titulo, cab_colaborador,
+			cab_projeto, cab_perfil, coluna_inicial, logo_id, origem, criada_em)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			formatarData(p.Inicio), formatarData(p.Fim), p.Titulo, p.Cabecalho.Titulo, p.Cabecalho.Colaborador,
+			p.Cabecalho.Projeto, p.Cabecalho.Perfil, p.ColunaInicial, idOuNulo(p.LogoID), string(p.Origem),
+			p.CriadaEm.UTC().Format(time.RFC3339))
+		if err != nil {
+			return traduzir(err)
+		}
+		if id, err = res.LastInsertId(); err != nil {
+			return err
+		}
+		for _, l := range linhas {
+			l.PlanilhaID = id
+			if _, err := inserirLancamento(ctx, tx, l); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return id, err
+}
+
+// Planilhas lista todas, da mais recente para a mais antiga (RF05).
+func (s *Store) Planilhas(ctx context.Context) ([]domain.Planilha, error) {
+	linhas, err := s.db.QueryContext(ctx, `SELECT `+colunasPlanilha+` FROM planilha ORDER BY inicio DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer linhas.Close()
+	var lista []domain.Planilha
+	for linhas.Next() {
+		p, err := lerPlanilha(linhas)
+		if err != nil {
+			return nil, err
+		}
+		lista = append(lista, p)
+	}
+	return lista, linhas.Err()
+}
+
+// Planilha busca uma planilha pelo ID.
+func (s *Store) Planilha(ctx context.Context, id int64) (domain.Planilha, error) {
+	p, err := lerPlanilha(s.db.QueryRowContext(ctx, `SELECT `+colunasPlanilha+` FROM planilha WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.Planilha{}, ErrNaoEncontrado
+	}
+	return p, err
+}
+
+// Lancamentos lista as linhas da planilha por data e ordem.
+func (s *Store) Lancamentos(ctx context.Context, planilhaID int64) ([]domain.Lancamento, error) {
+	linhas, err := s.db.QueryContext(ctx, `SELECT `+colunasLancamento+` FROM lancamento
+		WHERE planilha_id = ? ORDER BY data, ordem`, planilhaID)
+	if err != nil {
+		return nil, err
+	}
+	defer linhas.Close()
+	var lista []domain.Lancamento
+	for linhas.Next() {
+		var l domain.Lancamento
+		var data string
+		if err := linhas.Scan(&l.ID, &l.PlanilhaID, &data, &l.Ordem, &l.Ajuste, &l.ProjetoSistema,
+			&l.Ticket, &l.ElementoPEP, &l.Atividade, &l.Tarefa); err != nil {
+			return nil, err
+		}
+		if l.Data, err = lerData(data); err != nil {
+			return nil, err
+		}
+		lista = append(lista, l)
+	}
+	return lista, linhas.Err()
+}
+
+// Lancamento busca uma linha pelo ID.
+func (s *Store) Lancamento(ctx context.Context, id int64) (domain.Lancamento, error) {
+	var l domain.Lancamento
+	var data string
+	err := s.db.QueryRowContext(ctx, `SELECT `+colunasLancamento+` FROM lancamento WHERE id = ?`, id).Scan(
+		&l.ID, &l.PlanilhaID, &data, &l.Ordem, &l.Ajuste, &l.ProjetoSistema, &l.Ticket, &l.ElementoPEP, &l.Atividade, &l.Tarefa)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.Lancamento{}, ErrNaoEncontrado
+	}
+	if err != nil {
+		return domain.Lancamento{}, err
+	}
+	l.Data, err = lerData(data)
+	return l, err
+}
+
+// SalvarLancamento insere (ID 0) ou atualiza a linha e devolve o ID.
+func (s *Store) SalvarLancamento(ctx context.Context, l domain.Lancamento) (int64, error) {
+	if l.ID == 0 {
+		return inserirLancamento(ctx, s.db, l)
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE lancamento SET data = ?, ordem = ?, ajuste = ?, projeto_sistema = ?,
+		ticket = ?, elemento_pep = ?, atividade = ?, tarefa = ? WHERE id = ?`,
+		formatarData(l.Data), l.Ordem, l.Ajuste, l.ProjetoSistema, l.Ticket, l.ElementoPEP, l.Atividade, l.Tarefa, l.ID)
+	if err != nil {
+		return 0, traduzir(err)
+	}
+	return l.ID, exigirAlteracao(res)
+}
+
+// ExcluirLancamento remove a linha.
+func (s *Store) ExcluirLancamento(ctx context.Context, id int64) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM lancamento WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	return exigirAlteracao(res)
+}
+
+type executor interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+func inserirLancamento(ctx context.Context, ex executor, l domain.Lancamento) (int64, error) {
+	res, err := ex.ExecContext(ctx, `INSERT INTO lancamento (planilha_id, data, ordem, ajuste, projeto_sistema,
+		ticket, elemento_pep, atividade, tarefa) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		l.PlanilhaID, formatarData(l.Data), l.Ordem, l.Ajuste, l.ProjetoSistema, l.Ticket, l.ElementoPEP,
+		l.Atividade, l.Tarefa)
+	if err != nil {
+		return 0, traduzir(err)
+	}
+	return res.LastInsertId()
+}
+
+type linhaSQL interface {
+	Scan(dest ...any) error
+}
+
+func lerPlanilha(r linhaSQL) (domain.Planilha, error) {
+	var p domain.Planilha
+	var inicio, fim, origem, criada string
+	var logo sql.NullInt64
+	if err := r.Scan(&p.ID, &inicio, &fim, &p.Titulo, &p.Cabecalho.Titulo, &p.Cabecalho.Colaborador,
+		&p.Cabecalho.Projeto, &p.Cabecalho.Perfil, &p.ColunaInicial, &logo, &origem, &criada); err != nil {
+		return domain.Planilha{}, err
+	}
+	var err error
+	if p.Inicio, err = lerData(inicio); err != nil {
+		return domain.Planilha{}, err
+	}
+	if p.Fim, err = lerData(fim); err != nil {
+		return domain.Planilha{}, err
+	}
+	if p.CriadaEm, err = time.Parse(time.RFC3339, criada); err != nil {
+		return domain.Planilha{}, err
+	}
+	p.LogoID = logo.Int64
+	p.Origem = domain.Origem(origem)
+	return p, nil
+}
+
+func idOuNulo(id int64) any {
+	if id == 0 {
+		return nil
+	}
+	return id
+}
+
+func exigirAlteracao(res sql.Result) error {
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNaoEncontrado
+	}
+	return nil
+}

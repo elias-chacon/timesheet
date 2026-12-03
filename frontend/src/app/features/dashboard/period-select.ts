@@ -1,0 +1,50 @@
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { MatSelectModule } from '@angular/material/select';
+
+import { ResumoPlanilha } from '../../core/timesheet-api';
+
+/** Combobox de planilhas (RF05); a mais recente vem marcada. */
+@Component({
+  selector: 'app-period-select',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatSelectModule],
+  template: `
+    <mat-select
+      [value]="selecionada()"
+      (selectionChange)="selecionar.emit($event.value)"
+      aria-label="Período da planilha"
+      panelWidth="auto"
+    >
+      <mat-select-trigger>{{ tituloSelecionado() }}</mat-select-trigger>
+      @for (p of planilhas(); track p.id; let primeira = $first) {
+        <mat-option [value]="p.id">
+          {{ p.titulo }}
+          @if (primeira) {
+            <span class="recente">mais recente</span>
+          }
+        </mat-option>
+      }
+    </mat-select>
+  `,
+  styles: `
+    :host { display: block; width: 230px; }
+    mat-select {
+      padding: 6px 12px;
+      border: 1px solid var(--ts-border);
+      border-radius: var(--ts-radius-sm);
+      background: var(--ts-surface);
+      font-variant-numeric: tabular-nums;
+    }
+    .recente { margin-left: 8px; color: var(--ts-blue-600); font-size: 12px; }
+  `,
+})
+export class PeriodSelectComponent {
+  readonly planilhas = input.required<readonly ResumoPlanilha[]>();
+  readonly selecionada = input<number | null>(null);
+  readonly selecionar = output<number>();
+
+  /** Gatilho mostra só o período, sem o selo "mais recente" da lista. */
+  protected readonly tituloSelecionado = computed(
+    () => this.planilhas().find((p) => p.id === this.selecionada())?.titulo ?? '',
+  );
+}

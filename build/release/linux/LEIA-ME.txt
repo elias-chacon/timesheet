@@ -1,0 +1,19 @@
+Timesheet para Linux
+====================
+
+Escolha um formato:
+
+- .deb (Debian 12+, Ubuntu 24.04+, Mint):  sudo apt install ./timesheet_*_amd64.deb
+- .rpm (Fedora, RHEL e derivados, openSUSE): sudo dnf install ./timesheet-*.x86_64.rpm
+- .tar.gz (este pacote): instale as dependências e execute ./timesheet.
+
+Dependências do .tar.gz (GTK 4.8+ e WebKitGTK 6.0):
+- Debian/Ubuntu: sudo apt install libgtk-4-1 libwebkitgtk-6.0-4
+- Fedora:        sudo dnf install gtk4 webkitgtk6.0
+
+Atalho no menu (opcional): copie timesheet.desktop para
+~/.local/share/applications/ e ajuste a linha Exec= para o caminho do
+executável; copie timesheet.png para ~/.local/share/icons/.
+
+Ícone na bandeja: no GNOME depende da extensão AppIndicator.
+Os dados ficam em ~/.config/Timesheet.

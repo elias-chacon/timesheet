@@ -1,0 +1,125 @@
+version: '3'
+
+vars:
+  APP_NAME: "timesheet"
+  BIN_DIR: "bin"
+  PACKAGE_MANAGER: '{{.PACKAGE_MANAGER | default "npm"}}'
+  VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
+  # Target OS for build/package/run. Defaults to the host OS, and is overridden
+  # by `wails3 build GOOS=...` (or the GOOS env var) for cross-compilation. The
+  # tasks below dispatch to the matching platform Taskfile via this variable.
+  GOOS: '{{.GOOS | default OS}}'
+  # Versão 1.MINOR.BUILD (RNF08, DT-11). Padrão: a de .version; o CI passa VERSION=<tag>.
+  VERSION:
+    sh: go run ./tools/version show
+
+includes:
+  common: ./build/Taskfile.yml
+  windows: ./build/windows/Taskfile.yml
+  darwin: ./build/darwin/Taskfile.yml
+  linux: ./build/linux/Taskfile.yml
+  ci: ./build/ci/Taskfile.yml
+
+tasks:
+  build:
+    summary: Builds the application (BUILD +1 em .version; DEV=true não incrementa)
+    vars:
+      NEXT_VERSION:
+        sh: '{{if eq .DEV "true"}}echo dev{{else}}go run ./tools/version next-build{{end}}'
+    cmds:
+      # Metadados antes (o .syso do Windows lê build/windows/info.json);
+      # .version só muda depois de um build bem-sucedido.
+      - go run ./tools/version sync {{.NEXT_VERSION}}
+      - task: "{{.GOOS}}:build"
+        vars:
+          VERSION: '{{.NEXT_VERSION}}'
+      - go run ./tools/version commit-build {{.NEXT_VERSION}}
+
+  tag:
+    summary: Fecha o CHANGELOG da versão atual, faz commit e envia a tag = .version (dispara a release, DT-12)
+    preconditions:
+      - sh: git diff --quiet && git diff --cached --quiet
+        msg: "Há alterações não commitadas; faça commit antes da tag."
+    cmds:
+      - go run ./tools/version release {{.VERSION}}
+      - git add CHANGELOG.md
+      - git diff --cached --quiet || git commit -m "Release {{.VERSION}}"
+      - go run ./tools/version check-tag {{.VERSION}}
+      # Notas da versão na mensagem da tag: o GitLab 8.13 mostra na página de tags;
+      # o GitHub Actions usa as mesmas notas na Release.
+      - go run ./tools/version tag-message {{.VERSION}} > .git/TIMESHEET_TAG_MSG
+      - git tag -a {{.VERSION}} -F .git/TIMESHEET_TAG_MSG
+      # Envia para todos os remotes (ex.: origin no GitLab e github): cada um roda o próprio pipeline.
+      - for r in $(git remote); do git push "$r" HEAD {{.VERSION}}; done
+
+  e2e:
+    summary: Testes e2e (Playwright por CDP) no bin/timesheet.exe; rode "wails3 task build" antes se o código mudou (DT-14)
+    dir: e2e
+    platforms: [windows]
+    preconditions:
+      - sh: test -f ../bin/timesheet.exe
+        msg: 'bin/timesheet.exe não existe: rode "wails3 task build" antes.'
+      - sh: 'node -e "process.exit(Number(process.versions.node.split(''.'')[0]) >= 22 ? 0 : 1)"'
+        msg: "Node 22+ necessário. Coloque C:\\Dev\\Tools\\node\\node-v22.23.5-win-x64 no início do PATH da sessão."
+    cmds:
+      - task: e2e:deps
+      # Um cenário só: cd e2e; npx playwright test --grep "<trecho do nome>" (wails3 task não repassa "-- args").
+      - npx playwright test
+
+  e2e:deps:
+    internal: true
+    dir: e2e
+    sources:
+      - package.json
+      - package-lock.json
+    generates:
+      - node_modules/.package-lock.json
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" # conecta ao WebView2 do app; não baixa navegadores
+    cmds:
+      - npm ci --prefer-offline
+
+  package:
+    summary: Packages a production build of the application
+    cmds:
+      - task: "{{.GOOS}}:package"
+
+  run:
+    summary: Runs the application
+    cmds:
+      - task: "{{.GOOS}}:run"
+
+  dev:
+    summary: Runs the application in development mode
+    cmds:
+      - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
+
+  install:msix:tools:
+    summary: Installs tools required for Windows MSIX packaging
+    cmds:
+      - task: windows:install:msix:tools
+
+  setup:docker:
+    summary: Builds Docker image for cross-compilation (~800MB download)
+    cmds:
+      - task: common:setup:docker
+
+  build:server:
+    summary: Builds the application in server mode (no GUI, HTTP server only)
+    cmds:
+      - task: common:build:server
+
+  run:server:
+    summary: Runs the application in server mode
+    cmds:
+      - task: common:run:server
+
+  build:docker:
+    summary: Builds a Docker image for server mode deployment
+    cmds:
+      - task: common:build:docker
+
+  run:docker:
+    summary: Builds and runs the Docker image
+    cmds:
+      - task: common:run:docker

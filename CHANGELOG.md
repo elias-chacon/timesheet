@@ -1,0 +1,29 @@
+# Changelog
+
+Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de negócio (`RN##`) concluída; BUILD sobe a cada build e não zera. A seção da versão marcada em tag vira a descrição da Release no GitLab.
+
+## Não publicado
+
+- Código aberto sob GPL-3.0 no GitHub (`github.com/elias-chacon/timesheet`), mantido também no GitLab: módulo Go e identificador do app neutros, banco novo sem listas de cliente (Projetos/Sistemas vazio, URL do Jira em branco), branch `main`.
+- GitHub Actions: CI (Go, Angular, e2e no Windows, badges de cobertura) e Release por tag com os mesmos pacotes do GitLab; `tools/pipeline` e o runner do GitLab descobrem o servidor pelo remote (`GITLAB_TOKEN`, `GITLAB_URL`).
+- `tools/pipeline`: confere o pipeline de um commit pela API v3 do GitLab e mostra o fim do log dos jobs com falha.
+- Domínio: período 16→15 e nova planilha (RN01, RF02), horas da linha com divisão do dia e ajuste (RN02, RN03), ausências com grafia canônica (RN04).
+- Persistência SQLite: esquema inicial (planilhas, lançamentos, destinatários, projetos/sistemas, padrão com logo, preferências, cache do Jira) e repositórios.
+- Dashboard: cabeçalho com indicadores (horas lançadas, dias úteis com lançamento, pendências) e faixa de dias; tabela paginada com edição inline de Projeto/Sistema, Ticket e Atividade; combobox de períodos; Nova planilha (RF01, RF02, RF04, RF05).
+- Build exige Node 22 (o npm do Node 14 rebaixava o `package-lock.json`).
+- Testes e2e: Playwright conectado por CDP ao executável real, banco temporário por teste, cenários do dashboard e da tela detalhada (`wails3 task e2e`, só Windows).
+- Tela detalhada da linha por duplo clique ou Enter (RF06): todos os campos, horas calculadas com o motivo, Dividir dia e Excluir linha com confirmação.
+- RN02: Horas da linha (divisão do dia e ajuste) exibidas no dashboard e recalculadas ao salvar
+- RN04: Ausências gravadas com grafia canônica e mostradas como chip no dashboard
+- RN05: Cabeçalho e logo do padrão copiados na Nova planilha e mostrados no dashboard
+- RN03: Ajuste de horas validado na tela detalhada, com o cálculo e o motivo vindos do Go
+- RN25: Exclusão de linha recusada quando é a única do dia, com o motivo na tela detalhada
+
+## 1.0.1
+
+- Versão automática no build: `tools/version` incrementa BUILD em `.version` e sincroniza as propriedades do executável.
+- Pipeline do GitLab (CE 8.13): testes e pacotes Windows, Linux (.deb, .rpm, .tar.gz) e macOS como artefatos; notas na tag.
+
+## 1.0.0
+
+- Esqueleto do projeto: Wails v3.1.0 (Go 1.26) + Angular 22, janela única, instância única e versão exibida na tela.

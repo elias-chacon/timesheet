@@ -1,0 +1,84 @@
+<header class="topo">
+  <div>
+    <h2 mat-dialog-title>Lançamento</h2>
+    <p class="sub" data-testid="subtitulo">{{ subtitulo() }}</p>
+  </div>
+  <button mat-icon-button type="button" class="fechar" mat-dialog-close aria-label="Fechar">✕</button>
+</header>
+
+<form [formGroup]="form" (ngSubmit)="salvarEFechar()" id="form-lancamento">
+  <mat-dialog-content class="corpo">
+    <mat-form-field appearance="outline">
+      <mat-label>Data</mat-label>
+      <input matInput [value]="data" readonly />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Ajuste de horas</mat-label>
+      <input matInput formControlName="ajuste" class="mono" autocomplete="off" />
+      <mat-hint>Ex.: +1h, -30m. Vazio = sem ajuste</mat-hint>
+      @if (form.controls.ajuste.hasError('servidor')) {
+        <mat-error>{{ form.controls.ajuste.getError('servidor') }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Projeto/Sistema</mat-label>
+      <mat-select formControlName="projetoSistema">
+        <mat-option value="">—</mat-option>
+        @for (p of projetos(); track p) {
+          <mat-option [value]="p">{{ p }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Ticket</mat-label>
+      <input matInput formControlName="ticket" class="mono" maxlength="50" autocomplete="off" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Elemento PEP</mat-label>
+      <input matInput formControlName="elementoPep" placeholder="Opcional" autocomplete="off" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Ausência</mat-label>
+      <mat-select formControlName="ausencia">
+        <mat-option value="">Nenhuma</mat-option>
+        @for (a of store.ausencias(); track a) {
+          <mat-option [value]="a">{{ a }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="inteira">
+      <mat-label>Atividade</mat-label>
+      <input matInput formControlName="atividade" autocomplete="off" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="inteira">
+      <mat-label>Tarefa</mat-label>
+      <textarea matInput formControlName="tarefa" rows="4" maxlength="2000"></textarea>
+      <mat-hint align="end">{{ form.controls.tarefa.value.length }} / 2000</mat-hint>
+    </mat-form-field>
+
+    <div class="calculo inteira" aria-live="polite" data-testid="horas-calculadas">
+      <span>Horas calculadas</span>
+      <b>{{ previa()?.horas || '—' }}</b>
+      <span>{{ previa()?.erroAjuste ? 'ajuste inválido bloqueia Salvar' : previa()?.motivo }}</span>
+    </div>
+
+    @if (erro()) {
+      <p class="erro inteira" role="alert">{{ erro() }}</p>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions class="acoes">
+    <button mat-button type="button" class="excluir" [disabled]="ocupado()" (click)="excluir()">Excluir linha</button>
+    <button mat-stroked-button type="button" [disabled]="ocupado()" (click)="dividirDia()">Dividir dia</button>
+    <span class="espaco"></span>
+    <button mat-button type="button" mat-dialog-close>Cancelar</button>
+    <button mat-flat-button type="submit" [disabled]="!podeSalvar()">Salvar</button>
+  </mat-dialog-actions>
+</form>

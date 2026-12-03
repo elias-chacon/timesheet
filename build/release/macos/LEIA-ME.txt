@@ -1,0 +1,14 @@
+Timesheet para macOS
+====================
+
+Use o pacote da arquitetura do seu Mac:
+- macos-arm64: Apple Silicon (M1, M2, M3...)
+- macos-amd64: Intel
+
+1. Descompacte o .zip e mova Timesheet.app para a pasta Aplicativos.
+2. Na primeira vez, clique com o botão direito em Timesheet.app e escolha
+   "Abrir" (o aplicativo não tem assinatura da Apple). Se o macOS ainda
+   bloquear, rode no Terminal:
+       xattr -d com.apple.quarantine /Applications/Timesheet.app
+
+Os dados ficam em ~/Library/Application Support/Timesheet.

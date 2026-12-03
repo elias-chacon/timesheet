@@ -1,0 +1,30 @@
+// Tokens de cor, tipografia e forma do Timesheet
+// (Design do Dashboard no vault; DT-08). Um acento só: --ts-blue-600.
+:root {
+  --ts-navy-900: #0b1641;
+  --ts-navy-800: #0d1a4a;
+  --ts-blue-600: #0068cc;
+  --ts-blue-500: #3b5bff;
+  --ts-blue-50: #dcecfa;
+  --ts-canvas: #f5f7fa;
+  --ts-surface: #ffffff;
+  --ts-text: #3c3c3e;
+  --ts-text-muted: #5f6168;
+  --ts-border: #e0e0e1;
+
+  // Estados do dia (contraste >= 4,5:1).
+  --ts-absence: #1f7a45;
+  --ts-absence-bg: #e3f5ea;
+  --ts-absence-fg: #1f6e3a;
+  --ts-weekend-bg: #eef0f3;
+  --ts-today: #ffd25e;
+  --ts-today-bar: #e0a800;
+  --ts-idle-bg: #fdecec;
+  --ts-idle-fg: #9b2c2c;
+
+  --ts-font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --ts-font-mono: 'Cascadia Mono', Consolas, monospace;
+  --ts-radius-sm: 6px;
+  --ts-radius-md: 10px;
+  --ts-shadow: 0 8px 24px rgb(11 22 65 / 10%);
+}

@@ -1,0 +1,106 @@
+import { TestBed } from '@angular/core/testing';
+
+import { TimesheetApi } from '../../core/timesheet-api';
+import { apiFalsa, linha, painel } from '../../testing/painel-fixture';
+import { DashboardPage } from './dashboard-page';
+
+const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function montar(api = apiFalsa()) {
+  TestBed.configureTestingModule({
+    imports: [DashboardPage],
+    providers: [{ provide: TimesheetApi, useValue: api }],
+  });
+  const fixture = TestBed.createComponent(DashboardPage);
+  await fixture.whenStable();
+  fixture.detectChanges();
+  return { fixture, api, el: fixture.nativeElement as HTMLElement };
+}
+
+describe('DashboardPage', () => {
+  it('mostra título, selo de pendências, indicadores e linhas da planilha mais recente', async () => {
+    const { el, api } = await montar();
+
+    expect(api.painel).toHaveBeenCalledWith(1);
+    expect(el.querySelector('[data-testid="titulo-planilha"]')?.textContent).toContain('16-10-2026 a 15-11-2026');
+    expect(el.textContent).toContain('1 pendência');
+    expect(el.textContent).toContain('Horas lançadas');
+    expect(el.textContent).toContain('de 16:00');
+    expect(el.querySelectorAll('tr.mat-mdc-row').length).toBe(4);
+    expect(el.textContent).toContain('16/10/2026');
+    expect(el.textContent).toContain('PROJ-7');
+    expect(el.textContent).toContain('Feriado');
+    expect(el.textContent).toContain('Fim de semana');
+    expect(el.textContent).toContain('Sem lançamento');
+    expect(el.querySelector('tr.ts-row-muted')).not.toBeNull();
+    expect(el.querySelector('tr.ts-row-marked')).not.toBeNull();
+  });
+
+  it('mostra estado vazio sem planilhas e cria a primeira', async () => {
+    const api = apiFalsa([]);
+    const { fixture, el } = await montar(api);
+    expect(el.textContent).toContain('Nenhuma planilha ainda');
+
+    api.planilhas.mockResolvedValue([{ id: 2, titulo: '16-11-2026 a 15-12-2026', inicio: '', fim: '' }]);
+    (el.querySelector('ts-empty-state button') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(api.novaPlanilha).toHaveBeenCalled();
+    expect(api.painel).toHaveBeenCalledWith(2);
+    expect(el.textContent).not.toContain('Nenhuma planilha ainda');
+  });
+
+  it('edita o ticket inline e grava a linha', async () => {
+    const api = apiFalsa();
+    api.salvarLinha.mockResolvedValue(
+      painel({ linhas: [linha({ id: 4, data: '2026-10-20', ticket: 'PROJ-9', horas: '08:00' })] }),
+    );
+    const { fixture, el } = await montar(api);
+
+    const celulaTicket = el.querySelectorAll('tr.mat-mdc-row')[3].querySelectorAll('td')[4] as HTMLElement;
+    celulaTicket.click();
+    await esperar(300);
+    fixture.detectChanges();
+
+    const campo = el.querySelector('ts-inline-edit-cell input') as HTMLInputElement;
+    expect(campo).not.toBeNull();
+    campo.value = ' PROJ-9 ';
+    campo.dispatchEvent(new Event('input'));
+    campo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(api.salvarLinha).toHaveBeenCalledWith(expect.objectContaining({ id: 4, ticket: ' PROJ-9 ' }));
+    expect(el.textContent).toContain('PROJ-9');
+    expect(el.querySelector('ts-inline-edit-cell')).toBeNull();
+  });
+
+  it('mostra o erro do backend sem perder a tela', async () => {
+    const api = apiFalsa();
+    api.salvarLinha.mockRejectedValue(new Error('ajuste inválido'));
+    const { fixture, el } = await montar(api);
+
+    const celula = el.querySelectorAll('tr.mat-mdc-row')[3].querySelectorAll('td')[5] as HTMLElement;
+    celula.click();
+    await esperar(300);
+    fixture.detectChanges();
+    const campo = el.querySelector('ts-inline-edit-cell input') as HTMLInputElement;
+    campo.value = 'x';
+    campo.dispatchEvent(new Event('input'));
+    (el.querySelector('ts-inline-edit-cell button.ok') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    await esperar(0);
+
+    expect(document.body.textContent).toContain('ajuste inválido');
+    expect(el.querySelectorAll('tr.mat-mdc-row').length).toBe(4);
+  });
+
+  it('troca de período pelo combobox', async () => {
+    const { fixture, api } = await montar();
+    const pagina = fixture.componentInstance as unknown as { selecionar(id: number): void };
+    pagina.selecionar(2);
+    await fixture.whenStable();
+    expect(api.painel).toHaveBeenLastCalledWith(2);
+  });
+});

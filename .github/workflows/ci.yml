@@ -1,0 +1,133 @@
+# CI do Timesheet no GitHub: o mesmo fluxo do .gitlab-ci.yml (bindings, testes Go
+# e Angular com build do frontend) mais os testes e2e no Windows. Em push no main
+# grava os badges de cobertura no branch "badges" (JSON do shields.io).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  WAILS_VERSION: v3.1.0
+  # Sem CGO: o Wails no Linux sem CGO exige a tag purego.
+  CGO_ENABLED: '0'
+
+jobs:
+  go:
+    name: Go
+    runs-on: ubuntu-latest
+    outputs:
+      cobertura: ${{ steps.cobertura.outputs.total }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      # main.go embute frontend/dist; para compilar basta a pasta existir.
+      - run: mkdir -p frontend/dist && touch frontend/dist/.keep
+      - run: go vet -tags purego ./...
+      - run: go test -tags purego -coverprofile=coverage.out ./...
+      - id: cobertura
+        run: |
+          total="$(go tool cover -func=coverage.out | tail -1 | awk '{print $NF}' | tr -d '%')"
+          echo "Cobertura Go: $total%" >> "$GITHUB_STEP_SUMMARY"
+          echo "total=$total" >> "$GITHUB_OUTPUT"
+
+  angular:
+    name: Angular
+    runs-on: ubuntu-latest
+    outputs:
+      cobertura: ${{ steps.cobertura.outputs.total }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: go install github.com/wailsapp/wails/v3/cmd/wails3@$WAILS_VERSION
+      - name: Bindings
+        run: |
+          mkdir -p frontend/dist && touch frontend/dist/.keep
+          wails3 generate bindings -f '-tags production,purego' -clean=true -ts -i
+      - run: npm ci
+        working-directory: frontend
+      - run: npx ng test --watch=false --coverage --coverage-reporters=json-summary --coverage-reporters=text-summary
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - id: cobertura
+        run: |
+          total="$(jq '.total.lines.pct' frontend/coverage/frontend/coverage-summary.json)"
+          echo "Cobertura Angular: $total%" >> "$GITHUB_STEP_SUMMARY"
+          echo "total=$total" >> "$GITHUB_OUTPUT"
+
+  e2e:
+    name: E2E (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            e2e/package-lock.json
+      - run: go install github.com/wailsapp/wails/v3/cmd/wails3@$env:WAILS_VERSION
+      - run: wails3 task build
+      - run: wails3 task e2e
+      - if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: e2e-relatorio
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 7
+
+  badges:
+    name: Badges de cobertura
+    needs: [go, angular]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Grava go.json e angular.json no branch badges
+        env:
+          GO: ${{ needs.go.outputs.cobertura }}
+          ANGULAR: ${{ needs.angular.outputs.cobertura }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cor() {
+            awk -v p="$1" 'BEGIN {
+              if (p >= 90) print "brightgreen"; else if (p >= 80) print "green";
+              else if (p >= 70) print "yellowgreen"; else if (p >= 60) print "yellow"; else print "red" }'
+          }
+          badge() { # arquivo rótulo porcentagem
+            printf '{"schemaVersion":1,"label":"%s","message":"%.1f%%","color":"%s"}\n' "$2" "$3" "$(cor "$3")" > "$1"
+          }
+          mkdir badges && cd badges
+          git init -q -b badges
+          badge go.json "cobertura Go" "$GO"
+          badge angular.json "cobertura Angular" "$ANGULAR"
+          git add .
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Cobertura de ${GITHUB_SHA::7}: Go $GO%, Angular $ANGULAR%"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges

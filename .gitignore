@@ -1,0 +1,12 @@
+.task
+.wails
+bin
+frontend/dist
+frontend/node_modules
+frontend/bindings
+frontend/.angular
+coverage.out
+frontend/coverage
+.scannerwork
+coverage
+dist

@@ -1,0 +1,120 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: var(--ts-radius-md);
+  background: var(--ts-surface);
+  box-shadow: var(--ts-shadow);
+}
+
+.barra,
+.rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 20px;
+}
+
+.barra {
+  border-bottom: 1px solid var(--ts-border);
+}
+
+.titulo,
+.acoes {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rodape {
+  padding-block: 0;
+  border-top: 1px solid var(--ts-border);
+}
+
+.total {
+  color: var(--ts-text-muted);
+  font-size: 13px;
+}
+
+.rolagem {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+th.mat-mdc-header-cell {
+  color: var(--ts-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+td.mat-mdc-cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.direita {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+td.editavel {
+  cursor: text;
+}
+
+td.editavel:hover {
+  background: var(--ts-blue-50);
+}
+
+tr.mat-mdc-row {
+  cursor: default;
+}
+
+tr.mat-mdc-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.vazio {
+  margin: 0;
+  padding: 32px 20px;
+  color: var(--ts-text-muted);
+  text-align: center;
+}
+
+.esqueleto {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 20px;
+}
+
+.esqueleto span {
+  height: 28px;
+  border-radius: var(--ts-radius-sm);
+  background: linear-gradient(90deg, var(--ts-weekend-bg), #f7f8fa, var(--ts-weekend-bg));
+  background-size: 200% 100%;
+  animation: brilho 1.2s linear infinite;
+}
+
+@keyframes brilho {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+// Estados genéricos de linha, aplicados por classeLinha.
+tr.ts-row-muted td.mat-mdc-cell {
+  background: var(--ts-weekend-bg);
+}
+
+tr.ts-row-marked td.mat-mdc-cell:first-child {
+  box-shadow: inset 4px 0 var(--ts-today-bar);
+}

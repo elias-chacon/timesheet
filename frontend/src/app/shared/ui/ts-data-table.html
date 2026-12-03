@@ -1,0 +1,78 @@
+<div class="barra">
+  <div class="titulo"><ng-content select="[tsTableTitle]" /></div>
+  <div class="acoes"><ng-content select="[tsTableActions]" /></div>
+</div>
+
+@if (carregando()) {
+  <div class="esqueleto" aria-busy="true" aria-label="Carregando">
+    @for (i of esqueleto; track i) {
+      <span></span>
+    }
+  </div>
+} @else if (dados().length === 0) {
+  <p class="vazio">{{ textoVazio() }}</p>
+} @else {
+  <div class="rolagem">
+    <table mat-table [dataSource]="visiveis()">
+      @for (coluna of colunas(); track coluna.chave) {
+        <ng-container [matColumnDef]="coluna.chave">
+          <th
+            mat-header-cell
+            *matHeaderCellDef
+            [style.width]="coluna.largura"
+            [class.direita]="coluna.alinhamento === 'direita'"
+          >
+            {{ coluna.rotulo }}
+          </th>
+          <td
+            mat-cell
+            *matCellDef="let linha"
+            [class]="coluna.classe ?? ''"
+            [class.direita]="coluna.alinhamento === 'direita'"
+            [class.editavel]="!!coluna.editavel"
+            (click)="clicar(linha, coluna)"
+          >
+            @if (emEdicao(linha, coluna)) {
+              <ts-inline-edit-cell
+                [tipo]="coluna.editavel ?? 'texto'"
+                [valor]="texto(linha, coluna)"
+                [opcoes]="coluna.opcoes ?? []"
+                [rotulo]="coluna.rotulo"
+                [maximo]="coluna.maximo ?? null"
+                (salvar)="salvar(linha, coluna, $event)"
+                (cancelar)="cancelar()"
+                (click)="$event.stopPropagation()"
+                (dblclick)="$event.stopPropagation()"
+              />
+            } @else if (template(coluna.chave); as tpl) {
+              <ng-container *ngTemplateOutlet="tpl; context: { $implicit: linha }" />
+            } @else {
+              {{ texto(linha, coluna) }}
+            }
+          </td>
+        </ng-container>
+      }
+      <tr mat-header-row *matHeaderRowDef="chaves(); sticky: true"></tr>
+      <tr
+        mat-row
+        *matRowDef="let linha; columns: chaves()"
+        tabindex="0"
+        [class]="classeLinha()(linha)"
+        (dblclick)="ativar(linha)"
+        (keydown.enter)="teclaNaLinha($event, linha)"
+      ></tr>
+    </table>
+  </div>
+}
+
+<div class="rodape">
+  <span class="total">{{ rotuloTotal() }}</span>
+  <mat-paginator
+    [length]="dados().length"
+    [pageSize]="tamanho()"
+    [pageIndex]="pagina()"
+    [pageSizeOptions]="tamanhos()"
+    (page)="mudarPagina($event)"
+    showFirstLastButtons
+  />
+</div>

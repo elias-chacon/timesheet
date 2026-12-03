@@ -1,0 +1,140 @@
+# Pipeline do Timesheet para GitLab CE 8.13+ (o mesmo fluxo do GitHub Actions em
+# .github/workflows): sem workflow/rules/needs/extends/coverage; variáveis
+# CI_BUILD_*; sem APIs de pacotes e de Release (só API v3).
+#
+# - main: gera bindings, testa Go e Angular (com build do frontend); sem pacotes.
+# - tag igual ao .version (ex.: 1.3.58): confere a tag, testa e gera os pacotes
+#   (job pacotes-release, artefatos sem prazo). Notas da
+#   versão na mensagem da tag anotada (`wails3 task tag`). Se a variável secreta
+#   GITLAB_RELEASE_TOKEN existir, o job `release` grava as notas e o link dos
+#   pacotes na release da tag (API v3).
+
+stages:
+  - conferir
+  - preparar
+  - testar
+  - compilar
+  - release
+
+variables:
+  WAILS_VERSION: v3.1.0
+
+# Modelos (chaves ocultas + âncoras YAML, suportadas no 8.x).
+.go: &go
+  image: golang:1.26
+  before_script:
+    # Sem CGO em tudo: o runner (WSL, executor shell) não tem gcc/pkg-config, e o
+    # Wails no Linux sem CGO exige a tag purego (DT-13). Caches do Go fora da
+    # pasta do projeto: o runner limpa a pasta (git clean) a cada job e o cache
+    # de módulos é somente leitura.
+    - export GOPATH="$HOME/.cache/timesheet-ci/go" GOCACHE="$HOME/.cache/timesheet-ci/go-build" CGO_ENABLED=0
+    - export PATH="$GOPATH/bin:$PATH"
+    - export VERSION="${CI_BUILD_TAG:-$(go run ./tools/version show)}"
+
+.wails: &wails
+  <<: *go
+  before_script:
+    # Sem CGO em tudo: o runner (WSL, executor shell) não tem gcc/pkg-config, e o
+    # Wails no Linux sem CGO exige a tag purego (DT-13). Caches do Go fora da
+    # pasta do projeto: o runner limpa a pasta (git clean) a cada job e o cache
+    # de módulos é somente leitura.
+    - export GOPATH="$HOME/.cache/timesheet-ci/go" GOCACHE="$HOME/.cache/timesheet-ci/go-build" CGO_ENABLED=0
+    - export PATH="$GOPATH/bin:$PATH"
+    - export VERSION="${CI_BUILD_TAG:-$(go run ./tools/version show)}"
+    - go install github.com/wailsapp/wails/v3/cmd/wails3@$WAILS_VERSION
+
+.main_e_tags: &main_e_tags
+  only:
+    - main
+    - tags
+
+versao:
+  <<: *go
+  stage: conferir
+  only:
+    - tags
+  script:
+    - go run ./tools/version check-tag "$CI_BUILD_TAG"
+
+bindings:
+  <<: [*wails, *main_e_tags]
+  stage: preparar
+  script:
+    # main.go embute frontend/dist; para gerar os bindings basta a pasta existir.
+    - mkdir -p frontend/dist && touch frontend/dist/.keep
+    - wails3 generate bindings -f '-tags production,purego' -clean=true -ts -i
+  artifacts:
+    paths:
+      - frontend/bindings/
+    expire_in: 1 day
+
+go:
+  <<: [*go, *main_e_tags]
+  stage: testar
+  dependencies: []
+  script:
+    - mkdir -p frontend/dist && touch frontend/dist/.keep
+    - go vet -tags purego ./...
+    - go test -tags purego -coverprofile=coverage.out ./...
+    - go tool cover -func=coverage.out | tail -1
+
+angular:
+  <<: *main_e_tags
+  image: node:22
+  stage: testar
+  dependencies:
+    - bindings
+  script:
+    - cd frontend
+    # Cache do npm no padrão ($HOME/.npm), fora da pasta limpa a cada job.
+    - npm ci --prefer-offline
+    - npx ng test --watch=false --coverage --coverage-reporters=text-summary
+    - npm run build
+  artifacts:
+    paths:
+      - frontend/dist/
+    expire_in: 1 day
+
+# Pacotes só em tag: main apenas confere e testa.
+pacotes-release:
+  <<: *wails
+  stage: compilar
+  only:
+    - tags
+  dependencies:
+    - bindings
+    - angular
+  script:
+    - wails3 task ci:all VERSION="$VERSION"
+    # Só os pacotes e os .sha256 vão para os artefatos.
+    - rm -rf dist/windows dist/linux dist/macos-*
+  artifacts:
+    name: "timesheet-$CI_BUILD_TAG"
+    paths:
+      - dist/
+
+release:
+  <<: *go
+  stage: release
+  only:
+    - tags
+  dependencies:
+    - pacotes-release
+  script:
+    - |
+      if [ -z "$GITLAB_RELEASE_TOKEN" ]; then
+        echo "GITLAB_RELEASE_TOKEN não definido: notas ficam na mensagem da tag."
+        echo "Pacotes: $CI_PROJECT_URL/builds/artifacts/$CI_BUILD_TAG/download?job=pacotes-release"
+        exit 0
+      fi
+    - API="${CI_PROJECT_URL%/$CI_PROJECT_PATH}/api/v3"
+    - DOWNLOAD="$CI_PROJECT_URL/builds/artifacts/$CI_BUILD_TAG/download?job=pacotes-release"
+    - go run ./tools/version release-payload "$CI_BUILD_TAG" "$DOWNLOAD" dist/* > release.json
+    # POST cria as notas; se a tag já tiver notas, PUT as substitui.
+    - >-
+      curl --fail --silent --show-error --header "PRIVATE-TOKEN: $GITLAB_RELEASE_TOKEN"
+      --header "Content-Type: application/json" --data @release.json
+      "$API/projects/$CI_PROJECT_ID/repository/tags/$CI_BUILD_TAG/release"
+      || curl --fail --silent --show-error --request PUT --header "PRIVATE-TOKEN: $GITLAB_RELEASE_TOKEN"
+      --header "Content-Type: application/json" --data @release.json
+      "$API/projects/$CI_PROJECT_ID/repository/tags/$CI_BUILD_TAG/release"

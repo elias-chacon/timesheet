@@ -1,0 +1,55 @@
+# Release no GitHub: uma tag igual ao .version (ex.: 1.5.12, criada por
+# `wails3 task tag`) confere a tag, testa, gera os pacotes Windows, Linux e macOS
+# e publica a Release com as notas da versão no CHANGELOG.md.
+name: Release
+
+on:
+  push:
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+env:
+  WAILS_VERSION: v3.1.0
+  CGO_ENABLED: '0'
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Confere a tag
+        run: go run ./tools/version check-tag "$VERSION"
+      - run: go install github.com/wailsapp/wails/v3/cmd/wails3@$WAILS_VERSION
+      - name: Bindings
+        run: |
+          mkdir -p frontend/dist && touch frontend/dist/.keep
+          wails3 generate bindings -f '-tags production,purego' -clean=true -ts -i
+      - name: Testes Go
+        run: go test -tags purego ./...
+      - name: Testes e build do Angular
+        working-directory: frontend
+        run: |
+          npm ci
+          npx ng test --watch=false
+          npm run build
+      - name: Pacotes
+        run: wails3 task ci:all VERSION="$VERSION"
+      - name: Publica a Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          go run ./tools/version release-notes "$VERSION" > notas.md
+          gh release create "$VERSION" --title "$VERSION" --notes-file notas.md \
+            $(find dist -maxdepth 1 -type f | sort)

@@ -1,0 +1,17 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.conteudo {
+  flex: 1;
+  min-height: 0;
+}
+
+.rodape {
+  padding: 4px 32px 8px;
+  color: var(--ts-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,117 @@
+import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
+
+import { Linha, mensagemDeErro } from '../../core/timesheet-api';
+import { DateBrPipe, dataBr } from '../../shared/ui/date-br.pipe';
+import { TsCellDef, TsCellSave, TsColumn, TsDataTableComponent } from '../../shared/ui/ts-data-table';
+import { TsEmptyStateComponent } from '../../shared/ui/ts-empty-state';
+import { TsStatusChipComponent } from '../../shared/ui/ts-status-chip';
+import { EntryDialogComponent, ResultadoEdicao } from './entry-dialog';
+import { PeriodHeaderComponent } from './period-header';
+import { PeriodSelectComponent } from './period-select';
+import { CampoInline, PeriodStore } from './period-store';
+
+/** Dashboard (RF01, RF04–RF06): liga o PeriodStore aos componentes. */
+@Component({
+  selector: 'app-dashboard-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    MatButtonModule,
+    DateBrPipe,
+    TsCellDef,
+    TsDataTableComponent,
+    TsEmptyStateComponent,
+    TsStatusChipComponent,
+    PeriodHeaderComponent,
+    PeriodSelectComponent,
+  ],
+  templateUrl: './dashboard-page.html',
+  styleUrl: './dashboard-page.scss',
+})
+export class DashboardPage {
+  protected readonly store = inject(PeriodStore);
+  private readonly avisos = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
+  private readonly tabela = viewChild(TsDataTableComponent);
+
+  protected readonly colunas = computed<TsColumn<Linha>[]>(() => [
+    { chave: 'data', rotulo: 'Data', largura: '108px', valor: (l) => dataBr(l.data) },
+    { chave: 'dia', rotulo: 'Dia', largura: '56px' },
+    { chave: 'horas', rotulo: 'Horas', largura: '72px', alinhamento: 'direita' },
+    {
+      chave: 'projetoSistema',
+      rotulo: 'Projeto/Sistema',
+      largura: '170px',
+      editavel: 'selecao',
+      opcoes: this.store.projetosSistemas(),
+    },
+    { chave: 'ticket', rotulo: 'Ticket', largura: '150px', editavel: 'texto', maximo: 50 },
+    { chave: 'atividade', rotulo: 'Atividade', editavel: 'texto' },
+  ]);
+
+  protected readonly chaveLinha = (l: Linha): number => l.id;
+  protected readonly classeLinha = (l: Linha): string =>
+    [l.fimDeSemana ? 'ts-row-muted' : '', l.data === this.hoje() ? 'ts-row-marked' : ''].join(' ');
+
+  private readonly hoje = computed(() => this.store.painel()?.dias.find((d) => d.hoje)?.data ?? '');
+  protected readonly pendencias = computed(() => this.store.painel()?.indicadores.pendencias ?? 0);
+  protected readonly total = computed(() => {
+    const p = this.store.painel();
+    return p ? `Total do período: ${p.indicadores.horasLancadas} · ${p.linhas.length} linhas` : '';
+  });
+
+  constructor() {
+    this.executar(() => this.store.carregar());
+  }
+
+  protected selecionar(id: number): void {
+    this.executar(() => this.store.selecionar(id));
+  }
+
+  protected novaPlanilha(): void {
+    this.executar(() => this.store.novaPlanilha(), 'Planilha criada');
+  }
+
+  protected salvarCelula(evento: TsCellSave<Linha>): void {
+    this.executar(() => this.store.salvarCampo(evento.linha, evento.chave as CampoInline, evento.valor));
+  }
+
+  /** Duplo clique ou Enter na linha abre a tela detalhada (RF06). */
+  protected abrir(linha: Linha): void {
+    const ref = this.dialog.open<EntryDialogComponent, Linha, ResultadoEdicao>(EntryDialogComponent, {
+      data: linha,
+      width: '680px',
+      maxWidth: 'calc(100vw - 32px)',
+      maxHeight: 'calc(100vh - 32px)',
+      autoFocus: 'first-tabbable',
+    });
+    ref.afterClosed().subscribe((resultado) => {
+      const avisos: Record<ResultadoEdicao, string> = {
+        salvo: 'Lançamento salvo',
+        dividido: `Linha incluída em ${dataBr(linha.data)}`,
+        excluido: 'Linha excluída',
+      };
+      if (resultado) {
+        this.avisos.open(avisos[resultado], undefined, { duration: 3000 });
+      }
+    });
+  }
+
+  protected irParaDia(data: string): void {
+    const indice = this.store.painel()?.linhas.findIndex((l) => l.data === data) ?? -1;
+    this.tabela()?.mostrarIndice(indice);
+  }
+
+  private async executar(acao: () => Promise<void>, sucesso?: string): Promise<void> {
+    try {
+      await acao();
+      if (sucesso) {
+        this.avisos.open(sucesso, undefined, { duration: 3000 });
+      }
+    } catch (erro) {
+      this.avisos.open(mensagemDeErro(erro), 'Fechar', { duration: 8000 });
+    }
+  }
+}

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Timesheet
+Comment=Preenchimento e exportação do timesheet mensal
+
+Exec=/usr/local/bin/timesheet
+Terminal=false
+Type=Application
+Icon=timesheet
+Categories=Utility;
+StartupWMClass=timesheet
+
+ 

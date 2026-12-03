@@ -1,0 +1,12 @@
+{
+  "name": "timesheet-e2e",
+  "private": true,
+  "description": "Testes e2e do Timesheet: Playwright conectado por CDP ao WebView2 do executável real (DT-14)",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^22.0.0"
+  }
+}
