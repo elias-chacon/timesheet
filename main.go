@@ -36,6 +36,7 @@ func main() {
 			application.NewService(banco), // primeiro: os demais dependem dele
 			application.NewService(app.NewSistemaService(version)),
 			application.NewService(app.NewPlanilhaService(banco, time.Now)),
+			application.NewService(app.NewPadraoService(banco)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

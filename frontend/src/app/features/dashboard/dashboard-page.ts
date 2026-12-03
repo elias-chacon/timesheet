@@ -8,6 +8,7 @@ import { DateBrPipe, dataBr } from '../../shared/ui/date-br.pipe';
 import { TsCellDef, TsCellSave, TsColumn, TsDataTableComponent } from '../../shared/ui/ts-data-table';
 import { TsEmptyStateComponent } from '../../shared/ui/ts-empty-state';
 import { TsStatusChipComponent } from '../../shared/ui/ts-status-chip';
+import { SettingsDialogComponent } from '../settings/settings-dialog';
 import { EntryDialogComponent, ResultadoEdicao } from './entry-dialog';
 import { PeriodHeaderComponent } from './period-header';
 import { PeriodSelectComponent } from './period-select';
@@ -97,6 +98,23 @@ export class DashboardPage {
         this.avisos.open(avisos[resultado], undefined, { duration: 3000 });
       }
     });
+  }
+
+  /** Editar > Configurações (o menu nativo ainda não existe): padrão da planilha (RF11). */
+  protected configuracoes(): void {
+    this.dialog
+      .open<SettingsDialogComponent, void, boolean>(SettingsDialogComponent, {
+        width: '860px',
+        maxWidth: 'calc(100vw - 32px)',
+        maxHeight: 'calc(100vh - 32px)',
+        autoFocus: 'first-tabbable',
+      })
+      .afterClosed()
+      .subscribe((salvo) => {
+        if (salvo) {
+          this.avisos.open('Padrão salvo', undefined, { duration: 3000 });
+        }
+      });
   }
 
   protected irParaDia(data: string): void {

@@ -1,0 +1,116 @@
+<h2 mat-dialog-title>Configurações</h2>
+
+<mat-dialog-content class="corpo">
+  <mat-tab-group mat-stretch-tabs="false" animationDuration="0ms">
+    <mat-tab label="Padrão da planilha">
+      @if (carregando()) {
+        <p class="carregando">Carregando…</p>
+      } @else {
+        <p class="dica">Vale para as próximas planilhas; as já criadas mantêm o cabeçalho que tinham. A jornada vale para todas.</p>
+
+        <section aria-labelledby="sec-cabecalho">
+          <h3 id="sec-cabecalho">Cabeçalho</h3>
+          <app-header-preview
+            [logo]="logo()"
+            [titulo]="tituloPrevia()"
+            [colunaInicial]="colunaPrevia()"
+            [linhas]="linhasPrevia()"
+          />
+
+          <div class="logo">
+            <span class="rotulo-logo">Logo</span>
+            <input #arquivo hidden type="file" accept="image/png,image/jpeg" data-testid="arquivo-logo" (change)="escolherLogo($event)" />
+            <button mat-stroked-button type="button" (click)="arquivo.click()">Escolher imagem</button>
+            @if (logo()) {
+              <button mat-button type="button" (click)="logo.set('')">Remover logo</button>
+            }
+            <span class="hint">PNG ou JPG, até 2 MB</span>
+          </div>
+
+          <form [formGroup]="form" class="grade" (ngSubmit)="salvar()" id="form-padrao">
+            <mat-form-field appearance="outline" class="inteira">
+              <mat-label>Título</mat-label>
+              <input matInput formControlName="titulo" autocomplete="off" maxlength="100" />
+              <mat-error>Obrigatório, até 100 caracteres</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Colaborador</mat-label>
+              <input matInput formControlName="colaborador" autocomplete="off" maxlength="100" />
+              <mat-error>Obrigatório, até 100 caracteres</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Projeto</mat-label>
+              <input matInput formControlName="projeto" autocomplete="off" maxlength="100" />
+              <mat-error>Obrigatório, até 100 caracteres</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Perfil</mat-label>
+              <input matInput formControlName="perfil" autocomplete="off" maxlength="100" />
+              <mat-error>Obrigatório, até 100 caracteres</mat-error>
+            </mat-form-field>
+            <div class="par">
+              <mat-form-field appearance="outline">
+                <mat-label>Coluna inicial</mat-label>
+                <mat-select formControlName="colunaInicial">
+                  @for (c of colunas; track c) {
+                    <mat-option [value]="c">{{ c }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Jornada diária</mat-label>
+                <input matInput formControlName="jornada" class="mono" autocomplete="off" />
+                <mat-hint>hh:mm</mat-hint>
+                <mat-error>Use hh:mm (ex.: 08:00)</mat-error>
+              </mat-form-field>
+            </div>
+          </form>
+        </section>
+
+        <section aria-labelledby="sec-projetos">
+          <h3 id="sec-projetos">Projetos/Sistemas</h3>
+          <p class="dica">Opções do campo Projeto/Sistema dos lançamentos.</p>
+          <ts-list-editor
+            [(itens)]="projetos"
+            rotuloNovo="Novo Projeto/Sistema"
+            rotuloLista="Projetos/Sistemas"
+            textoVazio="Nenhum Projeto/Sistema cadastrado."
+            [maximo]="50"
+          />
+        </section>
+
+        <section aria-labelledby="sec-rotulos" [formGroup]="rotulosForm">
+          <h3 id="sec-rotulos">Rótulos</h3>
+          <p class="dica">Textos da planilha exportada. Vazio = texto original.</p>
+          <h4>Linhas do cabeçalho</h4>
+          <div class="rotulos">
+            @for (r of rotulosCabecalho(); track r.chave) {
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ r.padrao }}</mat-label>
+                <input matInput [formControlName]="r.chave" [placeholder]="r.padrao" autocomplete="off" maxlength="40" />
+              </mat-form-field>
+            }
+          </div>
+          <h4>Colunas da tabela</h4>
+          <div class="rotulos">
+            @for (r of rotulosTabela(); track r.chave) {
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ r.padrao || 'Ajuste (sem rótulo)' }}</mat-label>
+                <input matInput [formControlName]="r.chave" [placeholder]="r.padrao" autocomplete="off" maxlength="40" />
+              </mat-form-field>
+            }
+          </div>
+        </section>
+      }
+    </mat-tab>
+  </mat-tab-group>
+
+  @if (erro()) {
+    <p class="erro" role="alert">{{ erro() }}</p>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end" class="acoes">
+  <button mat-button type="button" mat-dialog-close>Cancelar</button>
+  <button mat-flat-button type="submit" form="form-padrao" [disabled]="carregando() || ocupado()">Salvar</button>
+</mat-dialog-actions>

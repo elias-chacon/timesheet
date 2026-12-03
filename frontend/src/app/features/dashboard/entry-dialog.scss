@@ -72,3 +72,13 @@
 .excluir {
   color: #b3261e;
 }
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ts-blue-600);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

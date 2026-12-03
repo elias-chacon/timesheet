@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 
-import { Linha, Painel, ResumoPlanilha, TimesheetApi } from '../core/timesheet-api';
+import { ConfigPadrao, Linha, Painel, ResumoPlanilha, TimesheetApi } from '../core/timesheet-api';
 
 /** Linha de teste com os campos que a tela usa. */
 export function linha(parcial: Partial<Linha>): Linha {
@@ -71,6 +71,28 @@ export function painel(parcial: Partial<Painel> = {}): Painel {
   } as Painel;
 }
 
+/** Padrão da planilha como o Go devolve num banco novo, com uma lista. */
+export function configPadrao(parcial: Partial<ConfigPadrao> = {}): ConfigPadrao {
+  return {
+    titulo: 'Timesheet',
+    colaborador: 'Fulano de Tal',
+    projeto: 'XYZ',
+    perfil: 'Dev',
+    colunaInicial: 'B',
+    jornada: '08:00',
+    logo: '',
+    rotulos: [
+      { chave: 'colaborador', grupo: 'cabecalho', padrao: 'Colaborador', valor: 'Colaborador' },
+      { chave: 'projeto', grupo: 'cabecalho', padrao: 'Projeto', valor: 'Projeto' },
+      { chave: 'perfil', grupo: 'cabecalho', padrao: 'Perfil', valor: 'Perfil' },
+      { chave: 'ajuste', grupo: 'tabela', padrao: '', valor: '' },
+      { chave: 'tarefa', grupo: 'tabela', padrao: 'Tarefa', valor: 'Tarefa' },
+    ],
+    projetosSistemas: ['ABC', 'XYZ'],
+    ...parcial,
+  };
+}
+
 /** TimesheetApi falso, com respostas configuráveis por teste. */
 export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
   return {
@@ -84,5 +106,8 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
     salvarLinha: vi.fn().mockResolvedValue(painel()),
     dividirDia: vi.fn().mockResolvedValue(painel()),
     excluirLinha: vi.fn().mockResolvedValue(painel()),
+    padrao: vi.fn().mockResolvedValue(configPadrao()),
+    salvarPadrao: vi.fn().mockImplementation(async (c: ConfigPadrao) => c),
+    salvarProjetosSistemas: vi.fn().mockImplementation(async (nomes: string[]) => nomes),
   } satisfies Record<keyof TimesheetApi, unknown>;
 }

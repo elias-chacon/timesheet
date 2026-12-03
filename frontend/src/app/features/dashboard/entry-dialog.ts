@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -12,6 +12,7 @@ import { Linha, PreviaHoras, TimesheetApi, mensagemDeErro } from '../../core/tim
 import { dataBr } from '../../shared/ui/date-br.pipe';
 import { confirmar } from '../../shared/ui/ts-confirm-dialog';
 import { PeriodStore } from './period-store';
+import { ProjetosDialogComponent } from './projetos-dialog';
 
 /** Como o diálogo terminou; undefined = cancelado. */
 export type ResultadoEdicao = 'salvo' | 'dividido' | 'excluido';
@@ -58,10 +59,13 @@ export class EntryDialogComponent {
     const base = `${this.linha.dia}, ${this.data}`;
     return doDia.length > 1 && posicao > 0 ? `${base} · linha ${posicao} de ${doDia.length}` : base;
   });
-  /** Projeto/Sistema atual continua na lista mesmo se saiu do cadastro. */
+  private readonly projetoAtual = toSignal(this.form.controls.projetoSistema.valueChanges, {
+    initialValue: this.linha.projetoSistema,
+  });
+  /** Projeto/Sistema escolhido continua na lista mesmo se saiu do cadastro. */
   protected readonly projetos = computed(() => {
     const lista = this.store.projetosSistemas();
-    const atual = this.linha.projetoSistema;
+    const atual = this.projetoAtual();
     return atual && !lista.includes(atual) ? [atual, ...lista] : lista;
   });
 
@@ -93,6 +97,11 @@ export class EntryDialogComponent {
       const ausenciaDigitada = this.store.ausencias().find((a) => a.toLowerCase() === valor.trim().toLowerCase());
       ausencia.setValue(ausenciaDigitada ?? '', { emitEvent: false });
     });
+  }
+
+  /** Cadastro de Projetos/Sistemas sem sair da linha; as opções do campo se atualizam. */
+  protected editarProjetos(): void {
+    this.dialog.open(ProjetosDialogComponent, { width: '520px', maxWidth: 'calc(100vw - 32px)' });
   }
 
   protected salvarEFechar(): void {

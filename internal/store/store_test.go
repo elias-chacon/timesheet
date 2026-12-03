@@ -324,3 +324,30 @@ func TestCaminhoPadraoETraduzir(t *testing.T) {
 		t.Fatal("erro que não é do SQLite deve passar igual")
 	}
 }
+
+func TestSalvarPadraoEProjetos(t *testing.T) {
+	s, _ := abrir(t)
+	p, err := s.Padrao(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Colaborador = "Fulano"
+	if err := s.SalvarPadraoEProjetos(ctx, p, []string{"ABC", "XYZ"}); err != nil {
+		t.Fatal(err)
+	}
+	lido, _ := s.Padrao(ctx)
+	nomes, _ := s.ProjetosSistemas(ctx)
+	if lido.Colaborador != "Fulano" || strings.Join(nomes, ",") != "ABC,XYZ" {
+		t.Fatalf("padrão = %+v, lista = %v", lido, nomes)
+	}
+
+	// Lista inválida desfaz também o padrão.
+	p.Colaborador = "Outro"
+	if err := s.SalvarPadraoEProjetos(ctx, p, []string{"A", "A"}); !errors.Is(err, ErrDuplicado) {
+		t.Fatalf("duplicado = %v", err)
+	}
+	lido, _ = s.Padrao(ctx)
+	if lido.Colaborador != "Fulano" {
+		t.Fatalf("padrão gravado mesmo com a lista recusada: %+v", lido)
+	}
+}

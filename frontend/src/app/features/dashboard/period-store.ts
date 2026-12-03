@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
-import { Linha, Painel, ResumoPlanilha, TimesheetApi } from '../../core/timesheet-api';
+import { ConfigPadrao, Linha, Painel, ResumoPlanilha, TimesheetApi } from '../../core/timesheet-api';
 
 /** Campos que o dashboard edita inline (RF06). */
 export type CampoInline = 'projetoSistema' | 'ticket' | 'atividade';
@@ -75,5 +75,19 @@ export class PeriodStore {
 
   async excluirLinha(linhaId: number): Promise<void> {
     this.painel.set(await this.api.excluirLinha(linhaId));
+  }
+
+  /** Grava a lista de Projetos/Sistemas (editor da tela de edição). */
+  async salvarProjetosSistemas(nomes: string[]): Promise<void> {
+    this.projetosSistemas.set(await this.api.salvarProjetosSistemas(nomes));
+  }
+
+  /** Padrão salvo: atualiza a lista e recalcula o painel (a jornada vale para todas as planilhas). */
+  async padraoSalvo(config: ConfigPadrao): Promise<void> {
+    this.projetosSistemas.set(config.projetosSistemas);
+    const id = this.selecionadaId();
+    if (id !== null) {
+      this.painel.set(await this.api.painel(id));
+    }
   }
 }

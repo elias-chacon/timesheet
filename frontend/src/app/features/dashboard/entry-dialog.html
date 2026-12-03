@@ -30,6 +30,11 @@
           <mat-option [value]="p">{{ p }}</mat-option>
         }
       </mat-select>
+      <mat-hint>
+        <button type="button" class="link" data-testid="editar-projetos" (click)="editarProjetos()">
+          {{ projetos().length ? 'Editar lista' : 'Cadastrar Projetos/Sistemas' }}
+        </button>
+      </mat-hint>
     </mat-form-field>
 
     <mat-form-field appearance="outline">

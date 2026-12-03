@@ -77,17 +77,19 @@ func (s *Store) ProjetosSistemas(ctx context.Context) ([]string, error) {
 
 // SalvarProjetosSistemas substitui a lista inteira, na ordem recebida (RF11).
 func (s *Store) SalvarProjetosSistemas(ctx context.Context, nomes []string) error {
-	return s.emTransacao(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM projeto_sistema`); err != nil {
-			return err
+	return s.emTransacao(ctx, func(tx *sql.Tx) error { return salvarProjetos(ctx, tx, nomes) })
+}
+
+func salvarProjetos(ctx context.Context, tx *sql.Tx, nomes []string) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM projeto_sistema`); err != nil {
+		return err
+	}
+	for i, nome := range nomes {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO projeto_sistema (nome, ordem) VALUES (?, ?)`, nome, i+1); err != nil {
+			return traduzir(err)
 		}
-		for i, nome := range nomes {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO projeto_sistema (nome, ordem) VALUES (?, ?)`, nome, i+1); err != nil {
-				return traduzir(err)
-			}
-		}
-		return nil
-	})
+	}
+	return nil
 }
 
 // Padrao lê o padrão da planilha, com a logo quando houver.
@@ -116,6 +118,20 @@ func (s *Store) Padrao(ctx context.Context) (domain.Padrao, error) {
 
 // SalvarPadrao grava o padrão; a logo é guardada uma vez por conteúdo.
 func (s *Store) SalvarPadrao(ctx context.Context, p domain.Padrao) error {
+	return s.emTransacao(ctx, func(tx *sql.Tx) error { return salvarPadrao(ctx, tx, p) })
+}
+
+// SalvarPadraoEProjetos grava o padrão e a lista de Projetos/Sistemas juntos (RF11).
+func (s *Store) SalvarPadraoEProjetos(ctx context.Context, p domain.Padrao, nomes []string) error {
+	return s.emTransacao(ctx, func(tx *sql.Tx) error {
+		if err := salvarPadrao(ctx, tx, p); err != nil {
+			return err
+		}
+		return salvarProjetos(ctx, tx, nomes)
+	})
+}
+
+func salvarPadrao(ctx context.Context, tx *sql.Tx, p domain.Padrao) error {
 	rotulos, err := json.Marshal(p.Rotulos)
 	if err != nil {
 		return err
@@ -123,21 +139,19 @@ func (s *Store) SalvarPadrao(ctx context.Context, p domain.Padrao) error {
 	if p.Rotulos == nil {
 		rotulos = []byte("{}")
 	}
-	return s.emTransacao(ctx, func(tx *sql.Tx) error {
-		var logoID any
-		if p.Logo != nil {
-			id, err := salvarLogo(ctx, tx, *p.Logo)
-			if err != nil {
-				return err
-			}
-			logoID = id
+	var logoID any
+	if p.Logo != nil {
+		id, err := salvarLogo(ctx, tx, *p.Logo)
+		if err != nil {
+			return err
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE padrao SET logo_id = ?, titulo = ?, colaborador = ?, projeto = ?,
-			perfil = ?, coluna_inicial = ?, rotulos = ?, jornada_min = ?, dir_exportacao = ? WHERE id = 1`,
-			logoID, p.Titulo, p.Colaborador, p.Projeto, p.Perfil, p.ColunaInicial, string(rotulos), p.JornadaMin,
-			p.DirExportacao)
-		return traduzir(err)
-	})
+		logoID = id
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE padrao SET logo_id = ?, titulo = ?, colaborador = ?, projeto = ?,
+		perfil = ?, coluna_inicial = ?, rotulos = ?, jornada_min = ?, dir_exportacao = ? WHERE id = 1`,
+		logoID, p.Titulo, p.Colaborador, p.Projeto, p.Perfil, p.ColunaInicial, string(rotulos), p.JornadaMin,
+		p.DirExportacao)
+	return traduzir(err)
 }
 
 // Logo lê uma logo pelo ID.

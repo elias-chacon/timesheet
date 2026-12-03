@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { TimesheetApi } from '../../core/timesheet-api';
-import { apiFalsa, linha, painel } from '../../testing/painel-fixture';
+import { apiFalsa, configPadrao, linha, painel } from '../../testing/painel-fixture';
 import { PeriodStore } from './period-store';
 
 function criar(api = apiFalsa()) {
@@ -41,5 +41,24 @@ describe('PeriodStore', () => {
     const { store } = criar(api);
     await expect(store.carregar()).rejects.toThrow('banco fechado');
     expect(store.carregando()).toBe(false);
+  });
+
+  it('grava a lista de Projetos/Sistemas e aplica o padrão salvo', async () => {
+    const { store, api } = criar();
+    await store.carregar();
+    api.salvarProjetosSistemas.mockResolvedValue(['XYZ']);
+    await store.salvarProjetosSistemas([' XYZ ']);
+    expect(store.projetosSistemas()).toEqual(['XYZ']);
+
+    await store.padraoSalvo(configPadrao({ projetosSistemas: ['ABC'] }));
+    expect(store.projetosSistemas()).toEqual(['ABC']);
+    expect(api.painel).toHaveBeenCalledTimes(2);
+  });
+
+  it('padrão salvo sem planilha não busca painel', async () => {
+    const { store, api } = criar(apiFalsa([]));
+    await store.carregar();
+    await store.padraoSalvo(configPadrao());
+    expect(api.painel).not.toHaveBeenCalled();
   });
 });

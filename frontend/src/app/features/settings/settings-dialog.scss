@@ -1,0 +1,85 @@
+.corpo {
+  min-height: 420px;
+}
+
+h3 {
+  margin: 20px 0 8px;
+  color: var(--ts-navy-900);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+h4 {
+  margin: 12px 0 8px;
+  color: var(--ts-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dica,
+.carregando {
+  margin: 12px 0 0;
+  color: var(--ts-text-muted);
+  font-size: 13px;
+}
+
+section + section {
+  margin-top: 8px;
+  border-top: 1px solid var(--ts-border);
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.rotulo-logo {
+  font-weight: 600;
+}
+
+.hint {
+  color: var(--ts-text-muted);
+  font-size: 12px;
+}
+
+.grade {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 16px;
+  row-gap: 4px;
+}
+
+.inteira {
+  grid-column: 1 / -1;
+}
+
+.par {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.mono {
+  font-family: var(--ts-font-mono);
+}
+
+.rotulos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.erro {
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-idle-bg);
+  color: var(--ts-idle-fg);
+}
+
+.acoes {
+  padding: 12px 24px;
+  border-top: 1px solid var(--ts-border);
+}

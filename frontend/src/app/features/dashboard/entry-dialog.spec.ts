@@ -6,6 +6,7 @@ import { TimesheetApi } from '../../core/timesheet-api';
 import { apiFalsa, linha } from '../../testing/painel-fixture';
 import { EntryDialogComponent } from './entry-dialog';
 import { PeriodStore } from './period-store';
+import { ProjetosDialogComponent } from './projetos-dialog';
 
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -29,7 +30,8 @@ async function montar(opcoes: { confirma?: boolean; api?: ReturnType<typeof apiF
     ],
   });
   // MatDialogModule do componente fornece o MatDialog real; sobrescreve em todo injetor.
-  TestBed.overrideProvider(MatDialog, { useValue: { open: () => ({ afterClosed: () => of(opcoes.confirma ?? true) }) } });
+  const abrir = vi.fn(() => ({ afterClosed: () => of(opcoes.confirma ?? true) }));
+  TestBed.overrideProvider(MatDialog, { useValue: { open: abrir } });
   await TestBed.inject(PeriodStore).carregar();
   const fixture = TestBed.createComponent(EntryDialogComponent);
   fixture.detectChanges();
@@ -38,7 +40,7 @@ async function montar(opcoes: { confirma?: boolean; api?: ReturnType<typeof apiF
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
   const comp = fixture.componentInstance as unknown as Formulario;
-  return { fixture, api, ref, el, comp };
+  return { fixture, api, ref, el, comp, abrir };
 }
 
 function botao(el: HTMLElement, texto: string): HTMLButtonElement {
@@ -131,5 +133,18 @@ describe('EntryDialogComponent', () => {
     await fixture.whenStable();
     expect(api.excluirLinha).not.toHaveBeenCalled();
     expect(ref.close).not.toHaveBeenCalled();
+  });
+
+  it('abre o cadastro de Projetos/Sistemas e mantém o escolhido nas opções se sair da lista', async () => {
+    const { fixture, el, comp, abrir } = await montar();
+    el.querySelector<HTMLButtonElement>('[data-testid="editar-projetos"]')!.click();
+    expect(abrir).toHaveBeenCalledWith(ProjetosDialogComponent, expect.anything());
+
+    comp.form.controls['projetoSistema'].setValue('ABC');
+    TestBed.inject(PeriodStore).projetosSistemas.set(['XYZ']);
+    fixture.detectChanges();
+    const opcoes = (fixture.componentInstance as unknown as { projetos(): string[] }).projetos();
+    expect(opcoes).toEqual(['ABC', 'XYZ']);
+    expect(el.querySelector('[data-testid="editar-projetos"]')!.textContent).toContain('Editar lista');
   });
 });

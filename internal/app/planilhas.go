@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"slices"
@@ -183,7 +182,7 @@ func (s *PlanilhaService) painel(ctx context.Context, st *store.Store, planilhaI
 		if err != nil {
 			return Painel{}, err
 		}
-		painel.Logo = "data:" + logo.Mime + ";base64," + base64.StdEncoding.EncodeToString(logo.Conteudo)
+		painel.Logo = dataURL(logo)
 	}
 	situacao := map[string]domain.SituacaoDia{}
 	for _, d := range ind.Dias {

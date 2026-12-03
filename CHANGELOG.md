@@ -2,6 +2,11 @@
 
 Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de negócio (`RN##`) concluída; BUILD sobe a cada build e não zera. A seção da versão marcada em tag vira a descrição da Release no GitHub e no GitLab.
 
+## Não publicado
+
+- Configurações > Padrão da planilha (RF11): cabeçalho com pré-visualização e posição pela coluna inicial (RN06), logo PNG/JPG, jornada diária, rótulos do cabeçalho e das colunas, lista de Projetos/Sistemas; tudo validado no Go e gravado numa transação.
+- Projetos/Sistemas também pela tela de edição do dia ("Editar lista"): incluir, renomear, ordenar e remover; lançamentos gravados mantêm o nome antigo.
+
 ## 1.5.6
 
 - Código aberto sob GPL-3.0 no GitHub (`github.com/elias-chacon/timesheet`), mantido também no GitLab: módulo Go e identificador do app neutros, banco novo sem listas de cliente (Projetos/Sistemas vazio, URL do Jira em branco), branch `main`.

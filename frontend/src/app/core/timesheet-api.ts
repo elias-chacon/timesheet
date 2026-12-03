@@ -1,10 +1,13 @@
 import { Injectable } from '@angular/core';
 
 import {
+  ConfigPadrao as ConfigPadraoGo,
   DiaPainel,
   Linha,
+  PadraoService,
   Painel as PainelGo,
   PlanilhaService,
+  RotuloPadrao,
   PreviaHoras,
   ResumoPlanilha,
   SistemaService,
@@ -17,7 +20,18 @@ export type {
   Linha,
   PreviaHoras,
   ResumoPlanilha,
+  RotuloPadrao,
 } from '../../../bindings/github.com/elias-chacon/timesheet/internal/app';
+
+/** Padrão da planilha com listas sempre presentes. */
+export type ConfigPadrao = Omit<ConfigPadraoGo, 'rotulos' | 'projetosSistemas'> & {
+  rotulos: RotuloPadrao[];
+  projetosSistemas: string[];
+};
+
+function padraoDoGo(c: ConfigPadraoGo): ConfigPadrao {
+  return { ...c, rotulos: c.rotulos ?? [], projetosSistemas: c.projetosSistemas ?? [] };
+}
 
 /** Painel com listas sempre presentes (slice nil do Go chega como null). */
 export type Painel = Omit<PainelGo, 'dias' | 'linhas'> & { dias: DiaPainel[]; linhas: Linha[] };
@@ -77,6 +91,21 @@ export class TimesheetApi {
   /** Opções do campo Projeto/Sistema. */
   async projetosSistemas(): Promise<string[]> {
     return (await PlanilhaService.ProjetosSistemas()) ?? [];
+  }
+
+  /** Padrão da planilha, rótulos e lista de Projetos/Sistemas (RF11). */
+  async padrao(): Promise<ConfigPadrao> {
+    return padraoDoGo(await PadraoService.Padrao());
+  }
+
+  /** Valida e grava o padrão e a lista juntos (RF11). */
+  async salvarPadrao(config: ConfigPadrao): Promise<ConfigPadrao> {
+    return padraoDoGo(await PadraoService.SalvarPadrao(config));
+  }
+
+  /** Grava só a lista de Projetos/Sistemas; devolve a lista normalizada. */
+  async salvarProjetosSistemas(nomes: string[]): Promise<string[]> {
+    return (await PadraoService.SalvarProjetosSistemas(nomes)) ?? [];
   }
 }
 
