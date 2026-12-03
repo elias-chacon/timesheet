@@ -54,11 +54,14 @@ test('destinatários: inserir, recusar e-mail inválido ou repetido, editar e ex
   await expect(dialogo.getByTestId('sem-principal')).toBeVisible();
 
   // Excluir pede confirmação; Cancelar mantém.
+  const confirmacao = page.locator('ts-confirm-dialog');
   await dialogo.getByRole('button', { name: 'Excluir Bruno' }).click();
-  await page.locator('ts-confirm-dialog').getByRole('button', { name: 'Cancelar' }).click();
+  await confirmacao.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(confirmacao).toHaveCount(0); // espera a animação de saída antes de abrir outra
   await expect(linha(dialogo, 'bruno@empresa.com')).toHaveCount(1);
   await dialogo.getByRole('button', { name: 'Excluir Bruno' }).click();
-  await page.locator('ts-confirm-dialog').getByRole('button', { name: 'Excluir' }).click();
+  await confirmacao.getByRole('button', { name: 'Excluir' }).click();
+  await expect(confirmacao).toHaveCount(0);
   await expect(linha(dialogo, 'bruno@empresa.com')).toHaveCount(0);
   await expect(dialogo).toContainText('1 destinatário');
 
