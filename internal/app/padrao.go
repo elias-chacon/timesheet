@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"strings"
+	"time"
 
 	"github.com/elias-chacon/timesheet/internal/domain"
 )
@@ -29,16 +30,20 @@ type ConfigPadrao struct {
 	LogoFundo        string         `json:"logoFundo"` // #RRGGBB; vazio = sem cor
 	Rotulos          []RotuloPadrao `json:"rotulos"`
 	ProjetosSistemas []string       `json:"projetosSistemas"`
+	// PlanilhasAtualizadas diz, só na resposta de SalvarPadrao, quantas planilhas
+	// em aberto receberam o novo cabeçalho (RN05).
+	PlanilhasAtualizadas int `json:"planilhasAtualizadas"`
 }
 
 // PadraoService lê e grava o padrão da planilha e a lista de Projetos/Sistemas (RF11).
 type PadraoService struct {
 	banco *Banco
+	agora func() time.Time
 }
 
-// NewPadraoService cria o serviço.
-func NewPadraoService(banco *Banco) *PadraoService {
-	return &PadraoService{banco: banco}
+// NewPadraoService cria o serviço; agora define quais planilhas estão em aberto.
+func NewPadraoService(banco *Banco, agora func() time.Time) *PadraoService {
+	return &PadraoService{banco: banco, agora: agora}
 }
 
 // Padrao devolve o padrão atual com todos os rótulos e a lista de Projetos/Sistemas.
@@ -73,7 +78,8 @@ func (s *PadraoService) Padrao(ctx context.Context) (ConfigPadrao, error) {
 }
 
 // SalvarPadrao valida e grava padrão e lista juntos; vale para as próximas
-// planilhas (RN05), exceto a jornada, usada em todos os cálculos de horas.
+// planilhas e para as em aberto (período ainda não encerrado, RN05); as
+// encerradas mantêm o cabeçalho. A jornada vale para todos os cálculos.
 func (s *PadraoService) SalvarPadrao(ctx context.Context, c ConfigPadrao) (ConfigPadrao, error) {
 	st, err := s.banco.store()
 	if err != nil {
@@ -113,10 +119,13 @@ func (s *PadraoService) SalvarPadrao(ctx context.Context, c ConfigPadrao) (Confi
 	if err != nil {
 		return ConfigPadrao{}, err
 	}
-	if err := st.SalvarPadraoEProjetos(ctx, p, nomes); err != nil {
+	n, err := st.SalvarPadraoEProjetos(ctx, p, nomes, domain.Dia(s.agora()))
+	if err != nil {
 		return ConfigPadrao{}, err
 	}
-	return s.Padrao(ctx)
+	salvo, err := s.Padrao(ctx)
+	salvo.PlanilhasAtualizadas = int(n)
+	return salvo, err
 }
 
 // SalvarProjetosSistemas grava só a lista (editor aberto pela tela de edição do dia).

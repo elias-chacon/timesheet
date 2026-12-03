@@ -13,7 +13,7 @@ import (
 var pngMinimo = "data:image/png;base64," + base64.StdEncoding.EncodeToString([]byte("\x89PNG\r\n\x1a\nresto"))
 
 func TestPadraoFechado(t *testing.T) {
-	s := NewPadraoService(NewBanco(nil))
+	s := NewPadraoService(NewBanco(nil), agoraTeste)
 	ctx := context.Background()
 	if _, err := s.Padrao(ctx); !errors.Is(err, errBancoFechado) {
 		t.Fatalf("Padrao = %v", err)
@@ -28,7 +28,7 @@ func TestPadraoFechado(t *testing.T) {
 
 func TestPadraoNovo(t *testing.T) {
 	_, banco := novoServico(t)
-	c, err := NewPadraoService(banco).Padrao(context.Background())
+	c, err := NewPadraoService(banco, agoraTeste).Padrao(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestPadraoNovo(t *testing.T) {
 
 func TestSalvarPadrao(t *testing.T) {
 	planilhas, banco := novoServico(t)
-	s := NewPadraoService(banco)
+	s := NewPadraoService(banco, agoraTeste)
 	ctx := context.Background()
 	c, _ := s.Padrao(ctx)
 	c.Colaborador, c.Projeto, c.Perfil, c.ColunaInicial, c.Jornada = "Fulano", "ABC", "Dev", "c", "07:30"
@@ -73,16 +73,28 @@ func TestSalvarPadrao(t *testing.T) {
 		t.Fatalf("lista = %v", nomes)
 	}
 
-	// Sem logo: remove.
+	if salvo.PlanilhasAtualizadas != 0 {
+		t.Fatalf("sem planilha, nada a atualizar: %d", salvo.PlanilhasAtualizadas)
+	}
+
+	// Planilha em aberto recebe o cabeçalho salvo depois de criada (RN05).
+	salvo.Colaborador = "Beltrano"
 	salvo.Logo = ""
-	if semLogo, err := s.SalvarPadrao(ctx, salvo); err != nil || semLogo.Logo != "" {
-		t.Fatalf("sem logo = %q, %v", semLogo.Logo, err)
+	semLogo, err := s.SalvarPadrao(ctx, salvo)
+	if err != nil || semLogo.Logo != "" || semLogo.PlanilhasAtualizadas != 1 {
+		t.Fatalf("sem logo = %q, %d, %v", semLogo.Logo, semLogo.PlanilhasAtualizadas, err)
+	}
+	if painel := painelDe(t, planilhas, nova.ID); painel.Cabecalho.Colaborador != "Beltrano" || painel.Logo != "" {
+		t.Fatalf("planilha em aberto não atualizou: %+v", painel.Cabecalho)
+	}
+	if lido, _ := s.Padrao(ctx); lido.PlanilhasAtualizadas != 0 {
+		t.Fatal("PlanilhasAtualizadas só vem na resposta do salvar")
 	}
 }
 
 func TestSalvarPadraoRecusa(t *testing.T) {
 	_, banco := novoServico(t)
-	s := NewPadraoService(banco)
+	s := NewPadraoService(banco, agoraTeste)
 	ctx := context.Background()
 	base, _ := s.Padrao(ctx)
 	base.Colaborador, base.Projeto, base.Perfil = "Fulano", "ABC", "Dev"
@@ -117,7 +129,7 @@ func TestSalvarPadraoRecusa(t *testing.T) {
 
 func TestSalvarProjetosSistemas(t *testing.T) {
 	planilhas, banco := novoServico(t)
-	s := NewPadraoService(banco)
+	s := NewPadraoService(banco, agoraTeste)
 	ctx := context.Background()
 	lista, err := s.SalvarProjetosSistemas(ctx, []string{" XYZ", "", "ABC"})
 	if err != nil || strings.Join(lista, ",") != "XYZ,ABC" {

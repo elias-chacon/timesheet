@@ -3,7 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
-import { Linha, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
+import { ConfigPadrao, Linha, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
 import { DateBrPipe, dataBr } from '../../shared/ui/date-br.pipe';
 import { TsCellDef, TsCellSave, TsColumn, TsDataTableComponent } from '../../shared/ui/ts-data-table';
 import { TsEmptyStateComponent } from '../../shared/ui/ts-empty-state';
@@ -141,7 +141,7 @@ export class DashboardPage {
   /** Editar > Configurações (o menu nativo ainda não existe): padrão da planilha (RF11). */
   protected configuracoes(): void {
     this.dialog
-      .open<SettingsDialogComponent, void, boolean>(SettingsDialogComponent, {
+      .open<SettingsDialogComponent, void, ConfigPadrao>(SettingsDialogComponent, {
         width: '860px',
         maxWidth: 'calc(100vw - 32px)',
         maxHeight: 'calc(100vh - 32px)',
@@ -150,7 +150,7 @@ export class DashboardPage {
       .afterClosed()
       .subscribe((salvo) => {
         if (salvo) {
-          this.avisos.open('Padrão salvo', undefined, { duration: 3000 });
+          this.avisos.open(avisoDoPadrao(salvo.planilhasAtualizadas), undefined, { duration: 4000 });
         }
       });
   }
@@ -170,4 +170,14 @@ export class DashboardPage {
       this.avisos.open(mensagemDeErro(erro), 'Fechar', { duration: 8000 });
     }
   }
+}
+
+/** Aviso do padrão salvo: diz se a planilha em aberto também recebeu o cabeçalho (RN05). */
+export function avisoDoPadrao(atualizadas: number): string {
+  if (atualizadas === 0) {
+    return 'Padrão salvo';
+  }
+  return atualizadas === 1
+    ? 'Padrão salvo e aplicado à planilha em aberto'
+    : `Padrão salvo e aplicado às ${atualizadas} planilhas em aberto`;
 }

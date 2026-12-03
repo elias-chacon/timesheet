@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { TimesheetApi } from '../../core/timesheet-api';
 import { apiFalsa, linha, painel } from '../../testing/painel-fixture';
-import { DashboardPage } from './dashboard-page';
+import { DashboardPage, avisoDoPadrao } from './dashboard-page';
 
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -134,5 +134,11 @@ describe('DashboardPage', () => {
     await esperar(0);
     expect(document.body.textContent).toContain('o arquivo está aberto em outro programa');
     expect(pagina.exportando()).toBe(false);
+  });
+
+  it('aviso do padrão diz se a planilha em aberto recebeu o cabeçalho (RN05)', () => {
+    expect(avisoDoPadrao(0)).toBe('Padrão salvo');
+    expect(avisoDoPadrao(1)).toBe('Padrão salvo e aplicado à planilha em aberto');
+    expect(avisoDoPadrao(2)).toBe('Padrão salvo e aplicado às 2 planilhas em aberto');
   });
 });

@@ -65,7 +65,7 @@ export function corHex(texto: string): string | null {
 export class SettingsDialogComponent {
   private readonly api = inject(TimesheetApi);
   private readonly store = inject(PeriodStore);
-  private readonly ref = inject<MatDialogRef<SettingsDialogComponent, boolean>>(MatDialogRef);
+  private readonly ref = inject<MatDialogRef<SettingsDialogComponent, ConfigPadrao>>(MatDialogRef);
 
   protected readonly colunas = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
 
@@ -191,10 +191,11 @@ export class SettingsDialogComponent {
         logoFundo: this.logoFundo(),
         rotulos: this.rotulos().map((r) => ({ ...r, valor: valoresRotulos[r.chave] ?? '' })),
         projetosSistemas: this.projetos(),
+        planilhasAtualizadas: 0,
       };
       const salvo = await this.api.salvarPadrao(config);
       await this.store.padraoSalvo(salvo);
-      this.ref.close(true);
+      this.ref.close(salvo);
     } catch (e) {
       this.erro.set(mensagemDeErro(e));
     } finally {

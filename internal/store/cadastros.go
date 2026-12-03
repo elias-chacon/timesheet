@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/elias-chacon/timesheet/internal/domain"
 )
@@ -121,14 +122,32 @@ func (s *Store) SalvarPadrao(ctx context.Context, p domain.Padrao) error {
 	return s.emTransacao(ctx, func(tx *sql.Tx) error { return salvarPadrao(ctx, tx, p) })
 }
 
-// SalvarPadraoEProjetos grava o padrão e a lista de Projetos/Sistemas juntos (RF11).
-func (s *Store) SalvarPadraoEProjetos(ctx context.Context, p domain.Padrao, nomes []string) error {
-	return s.emTransacao(ctx, func(tx *sql.Tx) error {
+// SalvarPadraoEProjetos grava o padrão e a lista de Projetos/Sistemas juntos
+// (RF11) e copia cabeçalho, coluna inicial, logo e fundo para as planilhas em
+// aberto (fim em abertasDesde ou depois, RN05); devolve quantas mudaram.
+func (s *Store) SalvarPadraoEProjetos(ctx context.Context, p domain.Padrao, nomes []string, abertasDesde time.Time) (int64, error) {
+	var atualizadas int64
+	err := s.emTransacao(ctx, func(tx *sql.Tx) error {
 		if err := salvarPadrao(ctx, tx, p); err != nil {
 			return err
 		}
-		return salvarProjetos(ctx, tx, nomes)
+		if err := salvarProjetos(ctx, tx, nomes); err != nil {
+			return err
+		}
+		var logoID sql.NullInt64
+		if err := tx.QueryRowContext(ctx, `SELECT logo_id FROM padrao WHERE id = 1`).Scan(&logoID); err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(ctx, `UPDATE planilha SET cab_titulo = ?, cab_colaborador = ?, cab_projeto = ?,
+			cab_perfil = ?, coluna_inicial = ?, logo_id = ?, logo_fundo = ? WHERE fim >= ?`,
+			p.Titulo, p.Colaborador, p.Projeto, p.Perfil, p.ColunaInicial, logoID, p.LogoFundo, formatarData(abertasDesde))
+		if err != nil {
+			return traduzir(err)
+		}
+		atualizadas, err = res.RowsAffected()
+		return err
 	})
+	return atualizadas, err
 }
 
 func salvarPadrao(ctx context.Context, tx *sql.Tx, p domain.Padrao) error {

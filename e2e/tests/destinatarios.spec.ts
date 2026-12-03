@@ -11,8 +11,15 @@ async function abrirDestinatarios(page: Page): Promise<Locator> {
 
 async function preencher(page: Page, nome: string, email: string, principal = false): Promise<Locator> {
   const form = page.locator('app-destinatario-form-dialog');
-  await form.getByLabel('Nome').fill(nome);
-  await form.getByLabel('E-mail').fill(email);
+  // Espera a animação de abertura e confere os valores: preencher durante a
+  // abertura às vezes deixava um campo vazio ("Obrigatório") no Windows do CI.
+  await expect(page.locator('mat-dialog-container.mdc-dialog--open app-destinatario-form-dialog')).toBeVisible();
+  await expect(async () => {
+    await form.getByLabel('Nome').fill(nome);
+    await form.getByLabel('E-mail').fill(email);
+    await expect(form.getByLabel('Nome')).toHaveValue(nome, { timeout: 500 });
+    await expect(form.getByLabel('E-mail')).toHaveValue(email, { timeout: 500 });
+  }).toPass({ timeout: 5_000 });
   if (principal) {
     await form.getByLabel('Principal').check();
   }

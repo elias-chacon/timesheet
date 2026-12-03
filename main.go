@@ -36,7 +36,7 @@ func main() {
 			application.NewService(banco), // primeiro: os demais dependem dele
 			application.NewService(app.NewSistemaService(version)),
 			application.NewService(app.NewPlanilhaService(banco, time.Now)),
-			application.NewService(app.NewPadraoService(banco)),
+			application.NewService(app.NewPadraoService(banco, time.Now)),
 			application.NewService(app.NewDestinatarioService(banco)),
 			application.NewService(app.NewExportacaoService(banco,
 				app.EscolhaDeArquivo(os.Getenv, func(nome, dir string) (string, error) {

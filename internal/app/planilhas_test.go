@@ -23,9 +23,11 @@ func novoServico(t *testing.T) (*PlanilhaService, *Banco) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = banco.ServiceShutdown() })
-	agora := func() time.Time { return time.Date(2026, 10, 20, 9, 0, 0, 0, time.UTC) }
-	return NewPlanilhaService(banco, agora), banco
+	return NewPlanilhaService(banco, agoraTeste), banco
 }
+
+// agoraTeste é o "agora" fixo dos testes: 20/10/2026, no período 16-10 a 15-11.
+func agoraTeste() time.Time { return time.Date(2026, 10, 20, 9, 0, 0, 0, time.UTC) }
 
 func painelDe(t *testing.T, s *PlanilhaService, id int64) Painel {
 	t.Helper()

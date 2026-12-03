@@ -71,7 +71,7 @@ describe('SettingsDialogComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('C3:K6');
 
     salvar().click();
-    await vi.waitFor(() => expect(ref.close).toHaveBeenCalledWith(true));
+    await vi.waitFor(() => expect(ref.close).toHaveBeenCalledWith(expect.objectContaining({ colaborador: expect.any(String) })));
 
     const enviado = api.salvarPadrao.mock.calls[0][0] as ConfigPadrao;
     expect(enviado).toMatchObject({ colaborador: 'Beltrano', colunaInicial: 'C', logo: 'data:image/png;base64,AAAA', projetosSistemas: ['ABC'] });

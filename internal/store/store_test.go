@@ -338,7 +338,7 @@ func TestSalvarPadraoEProjetos(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.Colaborador = "Fulano"
-	if err := s.SalvarPadraoEProjetos(ctx, p, []string{"ABC", "XYZ"}); err != nil {
+	if _, err := s.SalvarPadraoEProjetos(ctx, p, []string{"ABC", "XYZ"}, dia("2026-10-20")); err != nil {
 		t.Fatal(err)
 	}
 	lido, _ := s.Padrao(ctx)
@@ -349,12 +349,50 @@ func TestSalvarPadraoEProjetos(t *testing.T) {
 
 	// Lista inválida desfaz também o padrão.
 	p.Colaborador = "Outro"
-	if err := s.SalvarPadraoEProjetos(ctx, p, []string{"A", "A"}); !errors.Is(err, ErrDuplicado) {
+	if _, err := s.SalvarPadraoEProjetos(ctx, p, []string{"A", "A"}, dia("2026-10-20")); !errors.Is(err, ErrDuplicado) {
 		t.Fatalf("duplicado = %v", err)
 	}
 	lido, _ = s.Padrao(ctx)
 	if lido.Colaborador != "Fulano" {
 		t.Fatalf("padrão gravado mesmo com a lista recusada: %+v", lido)
+	}
+}
+
+// Padrão salvo vale para a planilha em aberto; período encerrado mantém o cabeçalho (RN05).
+func TestSalvarPadraoAtualizaPlanilhasEmAberto(t *testing.T) {
+	s, _ := abrir(t)
+	fechada, err := s.CriarPlanilha(ctx, planilha("2026-09-16", "2026-10-15"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	aberta, err := s.CriarPlanilha(ctx, planilha("2026-10-16", "2026-11-15"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _ := s.Padrao(ctx)
+	p.Cabecalho = domain.Cabecalho{Titulo: "Novo", Colaborador: "Beltrano", Projeto: "XYZ", Perfil: "Analista"}
+	p.ColunaInicial, p.LogoFundo = "C", "#F58220"
+	p.Logo = &domain.Logo{Conteudo: []byte("PNG logo"), Mime: "image/png"}
+	n, err := s.SalvarPadraoEProjetos(ctx, p, nil, dia("2026-10-20"))
+	if err != nil || n != 1 {
+		t.Fatalf("atualizadas = %d, %v", n, err)
+	}
+	a, _ := s.Planilha(ctx, aberta)
+	if a.Cabecalho != p.Cabecalho || a.ColunaInicial != "C" || a.LogoFundo != "#F58220" || a.LogoID == 0 {
+		t.Fatalf("aberta = %+v", a)
+	}
+	f, _ := s.Planilha(ctx, fechada)
+	if f.Cabecalho.Colaborador != "Fulano" || f.Cabecalho.Titulo != "Timesheet" || f.LogoID != 0 {
+		t.Fatalf("fechada mudou: %+v", f)
+	}
+
+	// Remover a logo do padrão também tira da planilha em aberto.
+	p.Logo = nil
+	if _, err := s.SalvarPadraoEProjetos(ctx, p, nil, dia("2026-11-15")); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ = s.Planilha(ctx, aberta); a.LogoID != 0 {
+		t.Fatalf("logo ficou: %+v", a)
 	}
 }
 

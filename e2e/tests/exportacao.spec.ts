@@ -12,18 +12,33 @@ function periodoNoNome(titulo: string): string {
   return `${ai}-${mi}-${di}-ate-${mf}-${df}`;
 }
 
+/** PNG 1×1 válido. */
+const PNG_1X1 = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+
 test('Exportar xlsx grava o período selecionado com o nome da RN08 (RF09)', async ({ app }) => {
   const { page } = app;
+  // Planilha criada antes de configurar o padrão: a em aberto recebe o cabeçalho (RN05).
+  await criarPrimeiraPlanilha(page);
+  await expect(page.locator('app-period-header')).toContainText('Colaborador não definido');
+
   await page.getByRole('button', { name: 'Configurações' }).first().click();
   const dialogo = page.locator('app-settings-dialog');
   const campos = dialogo.locator('#form-padrao');
   await campos.getByLabel('Colaborador').fill('Beltrano Conceição');
   await campos.getByLabel(/^Projeto\W*$/).fill('Projeto X');
   await campos.getByLabel('Perfil').fill('Analista');
+  await dialogo.getByTestId('arquivo-logo').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG_1X1 });
+  await dialogo.getByRole('button', { name: 'Laranja #F58220' }).click();
   await dialogo.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(dialogo).toHaveCount(0);
+  await expect(page.getByText('Padrão salvo e aplicado à planilha em aberto')).toBeVisible();
+  const cabecalho = page.locator('app-period-header');
+  await expect(cabecalho).toContainText('Beltrano Conceição');
+  await expect(cabecalho.locator('img')).toBeVisible();
 
-  await criarPrimeiraPlanilha(page);
   const data = await primeiroDiaPendente(page);
   await editarInline(page, data, COL.ticket, 'PROJ-42');
 
@@ -47,4 +62,7 @@ test('Exportar xlsx grava o período selecionado com o nome da RN08 (RF09)', asy
   const textos = aba + (partes.get('xl/sharedStrings.xml') ?? '');
   expect(textos).toContain('PROJ-42');
   expect(textos).toContain('Beltrano Conceição');
+  expect(textos).toContain('Analista');
+  expect([...partes.keys()].some((nome) => nome.startsWith('xl/media/'))).toBe(true);
+  expect(partes.get('xl/styles.xml')).toContain('F58220');
 });

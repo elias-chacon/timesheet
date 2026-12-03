@@ -31,7 +31,7 @@ func novaExportacao(t *testing.T) (*ExportacaoService, *PlanilhaService, *escolh
 	t.Helper()
 	planilhas, banco := novoServico(t)
 	ctx := context.Background()
-	padrao := NewPadraoService(banco)
+	padrao := NewPadraoService(banco, agoraTeste)
 	c, _ := padrao.Padrao(ctx)
 	c.Colaborador, c.Projeto, c.Perfil, c.Logo, c.LogoFundo = "Fulano de Tal", "XYZ", "Dev", pngReal(), "#F58220"
 	c.ProjetosSistemas = []string{"ABC"}

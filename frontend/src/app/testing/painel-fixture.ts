@@ -91,6 +91,7 @@ export function configPadrao(parcial: Partial<ConfigPadrao> = {}): ConfigPadrao 
       { chave: 'tarefa', grupo: 'tabela', padrao: 'Tarefa', valor: 'Tarefa' },
     ],
     projetosSistemas: ['ABC', 'XYZ'],
+    planilhasAtualizadas: 0,
     ...parcial,
   };
 }
