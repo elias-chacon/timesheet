@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -9,7 +9,7 @@ import { TsCellDef, TsCellSave, TsColumn, TsDataTableComponent } from '../../sha
 import { TsEmptyStateComponent } from '../../shared/ui/ts-empty-state';
 import { TsStatusChipComponent } from '../../shared/ui/ts-status-chip';
 import { DestinatariosDialogComponent } from '../destinatarios/destinatarios-dialog';
-import { SettingsDialogComponent } from '../settings/settings-dialog';
+import { DadosConfiguracoes, SettingsDialogComponent } from '../settings/settings-dialog';
 import { EntryDialogComponent, ResultadoEdicao } from './entry-dialog';
 import { PeriodHeaderComponent } from './period-header';
 import { PeriodSelectComponent } from './period-select';
@@ -69,6 +69,30 @@ export class DashboardPage {
 
   constructor() {
     this.executar(() => this.store.carregar());
+    // Clique no toast do lembrete (RF14): abre a tela de edição de hoje.
+    const parar = this.api.aoAbrirDia(() => void this.abrirHoje());
+    inject(DestroyRef).onDestroy(parar);
+  }
+
+  /**
+   * Tela de edição de hoje (RN14): o Go cria a planilha do período se faltar e
+   * escolhe a linha; dia já com ticket abre a última linha e avisa.
+   */
+  async abrirHoje(): Promise<void> {
+    try {
+      const hoje = await this.api.abrirHoje();
+      await this.store.irPara(hoje.planilha.id, hoje.criada);
+      const linha = this.store.painel()?.linhas.find((l) => l.id === hoje.linhaId);
+      if (linha) {
+        this.irParaDia(linha.data);
+        this.abrir(linha);
+      }
+      if (hoje.aviso) {
+        this.avisos.open(hoje.aviso, 'Fechar', { duration: 8000 });
+      }
+    } catch (erro) {
+      this.avisos.open(mensagemDeErro(erro), 'Fechar', { duration: 8000 });
+    }
   }
 
   protected selecionar(id: number): void {
@@ -139,9 +163,10 @@ export class DashboardPage {
   }
 
   /** Editar > Configurações (o menu nativo ainda não existe): padrão da planilha (RF11). */
-  protected configuracoes(): void {
+  protected configuracoes(aba: DadosConfiguracoes['aba'] = 'padrao'): void {
     this.dialog
-      .open<SettingsDialogComponent, void, ConfigPadrao>(SettingsDialogComponent, {
+      .open<SettingsDialogComponent, DadosConfiguracoes, ConfigPadrao>(SettingsDialogComponent, {
+        data: { aba },
         width: '860px',
         maxWidth: 'calc(100vw - 32px)',
         maxHeight: 'calc(100vh - 32px)',

@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 
-import { ConfigPadrao, Destinatario, Linha, Painel, ResumoPlanilha, TimesheetApi } from '../core/timesheet-api';
+import { ConfigNotificacoes, ConfigPadrao, Destinatario, Linha, Painel, ResumoPlanilha, TimesheetApi } from '../core/timesheet-api';
 
 /** Linha de teste com os campos que a tela usa. */
 export function linha(parcial: Partial<Linha>): Linha {
@@ -121,5 +121,14 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
       arquivo: 'timesheet-2026-10-16-ate-11-15-fulano-de-tal-PC-01.xlsx',
     }),
     mostrarNaPasta: vi.fn().mockResolvedValue(undefined),
+    notificacoes: vi.fn().mockResolvedValue({ modo: 'desligado', horario: '', iniciarComSistema: false, adiarMin: 30 }),
+    salvarNotificacoes: vi.fn().mockImplementation(async (c: ConfigNotificacoes) => ({
+      ...c,
+      horario: c.horario.length === 4 ? '0' + c.horario : c.horario,
+      iniciarComSistema: c.iniciarComSistema || c.modo === 'logon',
+    })),
+    testarNotificacao: vi.fn().mockResolvedValue(undefined),
+    abrirHoje: vi.fn().mockResolvedValue({ planilha: planilhaOutubro, linhaId: 4, criada: false, aviso: '' }),
+    aoAbrirDia: vi.fn().mockReturnValue(() => undefined),
   } satisfies Record<keyof TimesheetApi, unknown>;
 }

@@ -93,6 +93,31 @@ func (s *Store) Lancamentos(ctx context.Context, planilhaID int64) ([]domain.Lan
 	return lista, linhas.Err()
 }
 
+// LancamentosDaData lista as linhas de uma data, de qualquer planilha, por ordem
+// (lembrete: RN10 olha as ausências do dia).
+func (s *Store) LancamentosDaData(ctx context.Context, data time.Time) ([]domain.Lancamento, error) {
+	linhas, err := s.db.QueryContext(ctx, `SELECT `+colunasLancamento+` FROM lancamento
+		WHERE data = ? ORDER BY planilha_id, ordem`, formatarData(data))
+	if err != nil {
+		return nil, err
+	}
+	defer linhas.Close()
+	var lista []domain.Lancamento
+	for linhas.Next() {
+		var l domain.Lancamento
+		var d string
+		if err := linhas.Scan(&l.ID, &l.PlanilhaID, &d, &l.Ordem, &l.Ajuste, &l.ProjetoSistema,
+			&l.Ticket, &l.ElementoPEP, &l.Atividade, &l.Tarefa); err != nil {
+			return nil, err
+		}
+		if l.Data, err = lerData(d); err != nil {
+			return nil, err
+		}
+		lista = append(lista, l)
+	}
+	return lista, linhas.Err()
+}
+
 // Lancamento busca uma linha pelo ID.
 func (s *Store) Lancamento(ctx context.Context, id int64) (domain.Lancamento, error) {
 	var l domain.Lancamento

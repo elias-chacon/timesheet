@@ -143,6 +143,60 @@ func (s *PlanilhaService) NovaPlanilha(ctx context.Context) (ResumoPlanilha, err
 	return resumo(p), nil
 }
 
+// DiaDeHoje diz o que o clique no lembrete abre (RN14).
+type DiaDeHoje struct {
+	Planilha ResumoPlanilha `json:"planilha"`
+	LinhaID  int64          `json:"linhaId"`
+	Criada   bool           `json:"criada"` // planilha do período criada agora
+	Aviso    string         `json:"aviso"`  // dia já com ticket
+}
+
+// AbrirHoje prepara a tela de edição de hoje para o clique no toast ou
+// "Inserir task" (RN14): cria a planilha do período de hoje se faltar e escolhe
+// a linha do dia (a primeira, ou a última com aviso se o dia já tem ticket).
+func (s *PlanilhaService) AbrirHoje(ctx context.Context) (DiaDeHoje, error) {
+	st, err := s.banco.store()
+	if err != nil {
+		return DiaDeHoje{}, err
+	}
+	agora := s.agora()
+	hoje := domain.Dia(agora)
+	periodo := domain.PeriodoDe(hoje)
+	existentes, err := st.Planilhas(ctx)
+	if err != nil {
+		return DiaDeHoje{}, err
+	}
+	var r DiaDeHoje
+	i := slices.IndexFunc(existentes, func(p domain.Planilha) bool { return p.Inicio.Equal(periodo.Inicio) })
+	if i >= 0 {
+		r.Planilha = resumo(existentes[i])
+	} else {
+		padrao, err := st.Padrao(ctx)
+		if err != nil {
+			return DiaDeHoje{}, err
+		}
+		p, linhas := domain.NovaPlanilha(nil, agora, agora, padrao) // período de hoje, mesmo com lacunas antes
+		if p.ID, err = st.CriarPlanilha(ctx, p, linhas); err != nil {
+			return DiaDeHoje{}, err
+		}
+		r.Planilha, r.Criada = resumo(p), true
+	}
+	lancamentos, err := st.Lancamentos(ctx, r.Planilha.ID)
+	if err != nil {
+		return DiaDeHoje{}, err
+	}
+	doDia := slices.DeleteFunc(lancamentos, func(l domain.Lancamento) bool { return !l.Data.Equal(hoje) })
+	linha, comTicket, ok := domain.LinhaDoLembrete(doDia)
+	if !ok {
+		return DiaDeHoje{}, fmt.Errorf("planilha %s sem linha para %s", r.Planilha.Titulo, hoje.Format("02/01/2006"))
+	}
+	r.LinhaID = linha.ID
+	if comTicket > 0 {
+		r.Aviso = fmt.Sprintf("Dia já tem %d lançamento(s). Use Dividir dia para incluir outra task", comTicket)
+	}
+	return r, nil
+}
+
 // Painel devolve tudo que o dashboard mostra da planilha: cabeçalho, logo,
 // indicadores, faixa de dias e linhas com horas calculadas (RF04, RN02, DT-05).
 func (s *PlanilhaService) Painel(ctx context.Context, planilhaID int64) (Painel, error) {

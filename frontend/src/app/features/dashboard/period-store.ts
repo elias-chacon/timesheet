@@ -52,6 +52,14 @@ export class PeriodStore {
     }
   }
 
+  /** Abre a planilha pelo ID; recarrega o combobox se ela é nova (lembrete, RN14). */
+  async irPara(id: number, recarregarLista = false): Promise<void> {
+    if (recarregarLista || !this.planilhas().some((p) => p.id === id)) {
+      this.planilhas.set(await this.api.planilhas());
+    }
+    this.painel.set(await this.api.painel(id));
+  }
+
   /** Cria a planilha do próximo período e a abre (RF02). */
   async novaPlanilha(): Promise<void> {
     const nova = await this.api.novaPlanilha();

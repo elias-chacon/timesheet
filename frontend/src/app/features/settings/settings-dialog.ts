@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, HostListener, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
@@ -13,6 +13,12 @@ import { corDoCanto, imagemDaAreaDeTransferencia, logoComoDataUrl } from '../../
 import { TsListEditorComponent } from '../../shared/ui/ts-list-editor';
 import { PeriodStore } from '../dashboard/period-store';
 import { HeaderPreviewComponent } from './header-preview';
+import { NotificacoesFormComponent } from './notificacoes-form';
+
+/** Aba inicial do diálogo (a bandeja abre direto em Notificações, RF16). */
+export interface DadosConfiguracoes {
+  aba?: 'padrao' | 'notificacoes';
+}
 
 /** Amostras do fundo da logo: tokens do app e cores comuns de marca. */
 const CORES = [
@@ -58,6 +64,7 @@ export function corHex(texto: string): string | null {
     MatTabsModule,
     TsListEditorComponent,
     HeaderPreviewComponent,
+    NotificacoesFormComponent,
   ],
   templateUrl: './settings-dialog.html',
   styleUrl: './settings-dialog.scss',
@@ -66,6 +73,10 @@ export class SettingsDialogComponent {
   private readonly api = inject(TimesheetApi);
   private readonly store = inject(PeriodStore);
   private readonly ref = inject<MatDialogRef<SettingsDialogComponent, ConfigPadrao>>(MatDialogRef);
+  private readonly dados = inject<DadosConfiguracoes | null>(MAT_DIALOG_DATA, { optional: true });
+  private readonly notificacoes = viewChild(NotificacoesFormComponent);
+  protected readonly abaInicial = this.dados?.aba === 'notificacoes' ? 1 : 0;
+  protected readonly aba = signal(this.abaInicial);
 
   protected readonly colunas = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
 
@@ -175,10 +186,18 @@ export class SettingsDialogComponent {
     }
   }
 
+  /** Salva as duas abas: Padrão da planilha e, se aberta, Notificações. */
   protected async salvar(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.aba.set(0);
       this.erro.set('Corrija os campos destacados.');
+      return;
+    }
+    const notificacoes = this.notificacoes();
+    if (notificacoes && !notificacoes.valido()) {
+      this.aba.set(1);
+      this.erro.set('Corrija o horário do lembrete.');
       return;
     }
     this.ocupado.set(true);
@@ -193,6 +212,7 @@ export class SettingsDialogComponent {
         projetosSistemas: this.projetos(),
         planilhasAtualizadas: 0,
       };
+      await notificacoes?.salvar();
       const salvo = await this.api.salvarPadrao(config);
       await this.store.padraoSalvo(salvo);
       this.ref.close(salvo);

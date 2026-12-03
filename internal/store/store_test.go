@@ -405,3 +405,23 @@ func TestSalvarDirExportacao(t *testing.T) {
 		t.Fatalf("dir = %q", p.DirExportacao)
 	}
 }
+
+func TestLancamentosDaData(t *testing.T) {
+	s, _ := abrir(t)
+	nova := planilha("2026-10-16", "2026-11-15")
+	linhas := []domain.Lancamento{
+		{Data: dia("2026-10-20"), Ordem: 2, Ticket: "B"},
+		{Data: dia("2026-10-20"), Ordem: 1, Ticket: "A"},
+		{Data: dia("2026-10-21"), Ordem: 1, Ticket: "C"},
+	}
+	if _, err := s.CriarPlanilha(ctx, nova, linhas); err != nil {
+		t.Fatal(err)
+	}
+	doDia, err := s.LancamentosDaData(ctx, dia("2026-10-20"))
+	if err != nil || len(doDia) != 2 || doDia[0].Ticket != "A" || doDia[1].Ticket != "B" || !doDia[0].Data.Equal(dia("2026-10-20")) {
+		t.Fatalf("do dia = %+v, %v", doDia, err)
+	}
+	if vazio, err := s.LancamentosDaData(ctx, dia("2026-12-25")); err != nil || len(vazio) != 0 {
+		t.Fatalf("sem linhas = %+v, %v", vazio, err)
+	}
+}

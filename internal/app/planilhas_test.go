@@ -304,3 +304,55 @@ func TestPreviaHoras(t *testing.T) {
 		t.Fatalf("ausências = %v", got)
 	}
 }
+
+// Clique no lembrete (RN14): cria a planilha de hoje se faltar e escolhe a linha do dia.
+func TestAbrirHoje(t *testing.T) {
+	s, banco := novoServico(t)
+	ctx := context.Background()
+	st, _ := banco.store()
+	// Lacuna: só existe um período antigo; cria o de hoje (16-10), não o seguinte ao antigo.
+	antiga, linhas := domain.NovaPlanilha(nil, time.Date(2026, 8, 20, 0, 0, 0, 0, time.UTC), agoraTeste(), domain.Padrao{})
+	if _, err := st.CriarPlanilha(ctx, antiga, linhas); err != nil {
+		t.Fatal(err)
+	}
+
+	r, err := s.AbrirHoje(ctx)
+	if err != nil || !r.Criada || r.Planilha.Titulo != "16-10-2026 a 15-11-2026" || r.Aviso != "" {
+		t.Fatalf("primeira = %+v, %v", r, err)
+	}
+	linha := linhaPorID(t, painelDe(t, s, r.Planilha.ID), r.LinhaID)
+	if linha.Data != "2026-10-20" {
+		t.Fatalf("linha de hoje = %+v", linha)
+	}
+
+	// Dia com ticket: abre a última linha do dia, com aviso.
+	linha.Ticket = "PROJ-1"
+	if _, err := s.SalvarLinha(ctx, linha); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DividirDia(ctx, linha.ID); err != nil {
+		t.Fatal(err)
+	}
+	r, err = s.AbrirHoje(ctx)
+	if err != nil || r.Criada || r.LinhaID == linha.ID ||
+		r.Aviso != "Dia já tem 1 lançamento(s). Use Dividir dia para incluir outra task" {
+		t.Fatalf("com ticket = %+v, %v", r, err)
+	}
+	if d := linhaPorID(t, painelDe(t, s, r.Planilha.ID), r.LinhaID); d.Data != "2026-10-20" || d.Ordem != 2 {
+		t.Fatalf("última linha = %+v", d)
+	}
+	if _, err := NewPlanilhaService(NewBanco(nil), agoraTeste).AbrirHoje(ctx); !errors.Is(err, errBancoFechado) {
+		t.Fatalf("banco fechado = %v", err)
+	}
+}
+
+func linhaPorID(t *testing.T, p Painel, id int64) Linha {
+	t.Helper()
+	for _, l := range p.Linhas {
+		if l.ID == id {
+			return l
+		}
+	}
+	t.Fatalf("linha %d não está no painel", id)
+	return Linha{}
+}

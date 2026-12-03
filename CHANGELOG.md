@@ -15,7 +15,12 @@ Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de ne
 - Barra da tabela quebra linha em janela estreita (as ações não sobrepõem o título).
 - Correção: xlsx exportado ganha a linha Total da planilha original (soma das Horas em `[h]:mm:ss`, fundo amarelo).
 - Correção: Padrão salvo vale também para as planilhas em aberto (cabeçalho, logo, fundo e coluna inicial); antes, a planilha criada antes de configurar ficava sem cabeçalho na tela e no xlsx. Períodos encerrados mantêm o cabeçalho (RN05).
+- Lembrete diário (RF13–RF15): Configurações > Notificações com modo Desligado, Ao entrar no Windows ou Horário e "Testar notificação"; toast "No que estamos trabalhando hoje?" com "Adiar 30 min"; clicar abre a tela de edição de hoje (cria a planilha do período se faltar). Iniciar com o Windows pelo autostart do Wails (`--segundo-plano`, janela minimizada até existir a bandeja).
 - RN08: Nome do arquivo exportado: timesheet-<aaaa>-<mm-dd>-ate-<mm-dd>-<colaborador>-<computador>.xlsx
+- RN10: Lembrete diário: no máximo um por dia (fora adiamentos), não aparece em sábado, domingo nem em dia com ausência; aparece mesmo com o dia lançado
+- RN11: Modo Ao entrar no Windows: liga e trava Iniciar com o Windows; lembrete na primeira verificação do dia após o logon
+- RN12: Modo Horário: lembrete no horário com o app aberto; perdido aparece na próxima abertura do mesmo dia; tela avisa que depende do app aberto
+- RN14: Clique no lembrete: cria a planilha do período se faltar e abre a tela de hoje; dia com ticket abre a última linha com aviso para usar Dividir dia
 
 ## 1.5.6
 

@@ -27,3 +27,9 @@ func IdentificadorInstancia(base string, getenv func(string) string) string {
 	}
 	return base + ".e2e." + getenv(VariavelPortaE2E)
 }
+
+// ModoE2E diz se o app roda sob o e2e (porta de depuração válida): toast e
+// início com o sistema viram dublês, sem efeito no Windows do usuário.
+func ModoE2E(getenv func(string) string) bool {
+	return len(ArgumentosNavegadorE2E(getenv)) > 0
+}

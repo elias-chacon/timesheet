@@ -1,11 +1,15 @@
 import { Injectable } from '@angular/core';
+import { Events } from '@wailsio/runtime';
 
 import {
+  ConfigNotificacoes,
   ConfigPadrao as ConfigPadraoGo,
+  DiaDeHoje,
   Destinatario,
   DestinatarioService,
   DiaPainel,
   ExportacaoService,
+  LembreteService,
   Linha,
   PadraoService,
   Painel as PainelGo,
@@ -19,6 +23,8 @@ import {
 
 export type {
   Cabecalho,
+  ConfigNotificacoes,
+  DiaDeHoje,
   ResultadoExportacao,
   DiaPainel,
   IndicadoresPainel,
@@ -45,6 +51,9 @@ export type Painel = Omit<PainelGo, 'dias' | 'linhas'> & { dias: DiaPainel[]; li
 export function painelDoGo(p: PainelGo): Painel {
   return { ...p, dias: p.dias ?? [], linhas: p.linhas ?? [] };
 }
+
+/** Evento do Go ao clicar no toast do lembrete (app.EventoAbrirDia). */
+export const EVENTO_ABRIR_DIA = 'lembrete:abrir-dia';
 
 /** Único ponto do frontend que chama os bindings do Wails (Diretriz 1.3). */
 @Injectable({ providedIn: 'root' })
@@ -131,6 +140,31 @@ export class TimesheetApi {
   /** Abre o gerenciador de arquivos com o xlsx exportado selecionado. */
   mostrarNaPasta(caminho: string): Promise<void> {
     return ExportacaoService.MostrarNaPasta(caminho);
+  }
+
+  /** Aba Notificações: modo do lembrete, horário e Iniciar com o sistema (RF13). */
+  notificacoes(): Promise<ConfigNotificacoes> {
+    return LembreteService.Notificacoes();
+  }
+
+  /** Valida e grava o lembrete; vale na hora. Modo logon liga Iniciar com o sistema (RN11). */
+  salvarNotificacoes(config: ConfigNotificacoes): Promise<ConfigNotificacoes> {
+    return LembreteService.SalvarNotificacoes(config);
+  }
+
+  /** Mostra o toast agora, sem contar como o lembrete do dia (RF13). */
+  testarNotificacao(): Promise<void> {
+    return LembreteService.TestarNotificacao();
+  }
+
+  /** Planilha (criada se faltar) e linha de hoje para o clique no lembrete (RN14). */
+  abrirHoje(): Promise<DiaDeHoje> {
+    return PlanilhaService.AbrirHoje();
+  }
+
+  /** Avisa quando o usuário clica no toast do lembrete; devolve como parar de ouvir. */
+  aoAbrirDia(callback: () => void): () => void {
+    return Events.On(EVENTO_ABRIR_DIA, () => callback());
   }
 
   /** Grava só a lista de Projetos/Sistemas; devolve a lista normalizada. */

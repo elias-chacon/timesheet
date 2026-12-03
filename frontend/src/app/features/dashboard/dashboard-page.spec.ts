@@ -141,4 +141,28 @@ describe('DashboardPage', () => {
     expect(avisoDoPadrao(1)).toBe('Padrão salvo e aplicado à planilha em aberto');
     expect(avisoDoPadrao(2)).toBe('Padrão salvo e aplicado às 2 planilhas em aberto');
   });
+
+  it('clique no lembrete abre a tela de edição de hoje com o aviso do Go (RF14, RN14)', async () => {
+    const api = apiFalsa();
+    const { fixture } = await montar(api);
+    expect(api.aoAbrirDia).toHaveBeenCalled();
+    const aoClicar = api.aoAbrirDia.mock.calls[0][0] as () => void;
+    api.abrirHoje.mockResolvedValueOnce({
+      planilha: { id: 1, titulo: '16-10-2026 a 15-11-2026', inicio: '2026-10-16', fim: '2026-11-15' },
+      linhaId: 4,
+      criada: true,
+      aviso: 'Dia já tem 1 lançamento(s). Use Dividir dia para incluir outra task',
+    });
+    aoClicar();
+    await vi.waitFor(() => expect(document.querySelector('app-entry-dialog')).not.toBeNull());
+    fixture.detectChanges();
+    expect(api.planilhas).toHaveBeenCalledTimes(2); // planilha criada: combobox recarregado
+    expect(document.body.textContent).toContain('Dia já tem 1 lançamento(s)');
+    expect(document.querySelector('app-entry-dialog')?.textContent).toContain('20/10/2026');
+
+    api.abrirHoje.mockRejectedValueOnce(new Error('banco fechado'));
+    await (fixture.componentInstance as unknown as { abrirHoje(): Promise<void> }).abrirHoje();
+    await esperar(0);
+    expect(document.body.textContent).toContain('banco fechado');
+  });
 });

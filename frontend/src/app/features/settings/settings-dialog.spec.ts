@@ -1,11 +1,11 @@
 import { TestBed } from '@angular/core/testing';
-import { MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 import { ConfigPadrao, TimesheetApi } from '../../core/timesheet-api';
 import { apiFalsa, configPadrao } from '../../testing/painel-fixture';
 import { PeriodStore } from '../dashboard/period-store';
 import { letraDaColuna } from './header-preview';
-import { SettingsDialogComponent, corHex } from './settings-dialog';
+import { DadosConfiguracoes, SettingsDialogComponent, corHex } from './settings-dialog';
 
 const esperar = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
@@ -29,13 +29,14 @@ function colar(itens: { kind: string; type: string; getAsFile(): File | null }[]
 
 const PNG = () => new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'logo.png', { type: 'image/png' });
 
-async function montar(api = apiFalsa()) {
+async function montar(api = apiFalsa(), dados: DadosConfiguracoes | null = null) {
   const ref = { close: vi.fn() };
   TestBed.configureTestingModule({
     imports: [SettingsDialogComponent],
     providers: [
       { provide: TimesheetApi, useValue: api },
       { provide: MatDialogRef, useValue: ref },
+      { provide: MAT_DIALOG_DATA, useValue: dados },
     ],
   });
   await TestBed.inject(PeriodStore).carregar();
@@ -231,5 +232,29 @@ describe('SettingsDialogComponent', () => {
     api.padrao.mockRejectedValue(new Error('banco fechado'));
     const { el } = await montar(api);
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('banco fechado');
+  });
+
+  it('aberto na aba Notificações, salva o lembrete junto com o padrão (RF13)', async () => {
+    const { fixture, el, api, ref, salvar } = await montar(apiFalsa(), { aba: 'notificacoes' });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('app-notificacoes-form mat-radio-group')).not.toBeNull();
+    });
+    (el.querySelector('mat-radio-button[value="horario"] input') as HTMLInputElement).click();
+    fixture.detectChanges();
+    salvar().click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain('horário do lembrete');
+    });
+    expect(api.salvarNotificacoes).not.toHaveBeenCalled();
+
+    const horario = el.querySelector('[data-testid="lembrete-horario"]') as HTMLInputElement;
+    horario.value = '08:15';
+    horario.dispatchEvent(new Event('input'));
+    salvar().click();
+    await vi.waitFor(() => expect(ref.close).toHaveBeenCalled());
+    expect(api.salvarNotificacoes).toHaveBeenCalledWith(expect.objectContaining({ modo: 'horario', horario: '08:15' }));
+    expect(api.salvarPadrao).toHaveBeenCalled();
   });
 });
