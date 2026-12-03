@@ -2,7 +2,7 @@
 
 Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de negócio (`RN##`) concluída; BUILD sobe a cada build e não zera. A seção da versão marcada em tag vira a descrição da Release no GitHub e no GitLab.
 
-## Não publicado
+## 1.5.6
 
 - Código aberto sob GPL-3.0 no GitHub (`github.com/elias-chacon/timesheet`), mantido também no GitLab: módulo Go e identificador do app neutros, banco novo sem listas de cliente (Projetos/Sistemas vazio, URL do Jira em branco), branch `main`.
 - GitHub Actions: CI (Go, Angular, e2e no Windows, badges de cobertura) e Release por tag com os mesmos pacotes do GitLab; `tools/pipeline` e o runner do GitLab descobrem o servidor pelo remote (`GITLAB_TOKEN`, `GITLAB_URL`).
