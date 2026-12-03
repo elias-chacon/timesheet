@@ -59,10 +59,12 @@ test('Exportar xlsx grava o período selecionado com o nome da RN08 (RF09)', asy
   const aba = partes.get('xl/worksheets/sheet1.xml')!;
   expect(aba).toContain('<mergeCell ref="C3:J3"/>');
   expect(aba).toContain('<f>TEXT(B8,&#34;DDD&#34;)</f>');
+  expect(aba).toMatch(/<f>SUM\(D8:D\d+\)<\/f>/); // linha Total, como na referência
   const textos = aba + (partes.get('xl/sharedStrings.xml') ?? '');
   expect(textos).toContain('PROJ-42');
   expect(textos).toContain('Beltrano Conceição');
   expect(textos).toContain('Analista');
+  expect(textos).toContain('Total');
   expect([...partes.keys()].some((nome) => nome.startsWith('xl/media/'))).toBe(true);
   expect(partes.get('xl/styles.xml')).toContain('F58220');
 });

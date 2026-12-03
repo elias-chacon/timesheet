@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"image/png"
 	"io"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -131,7 +132,6 @@ func TestExportarValoresEmCache(t *testing.T) {
 	planilha := lerDoZip(t, arquivo, "xl/worksheets/sheet1.xml")
 	for _, trecho := range []string{
 		`<c r="D8" s="`,                 // estilo
-		`<c r="D8" s="12"><f>`,          // número, sem t="str"
 		`<v>0.166666666666666</v>`,      // 15 dígitos, truncado como o excelize grava      // 4h ÷ 1440 (2 linhas no dia)
 		`<v>0.208333333333333</v>`,      // 4h + 1h
 		`<v>sex</v>`,                    // TEXT(B8,"DDD")
@@ -141,8 +141,38 @@ func TestExportarValoresEmCache(t *testing.T) {
 			t.Errorf("sheet1.xml sem %s", trecho)
 		}
 	}
+	if !regexp.MustCompile(`<c r="D8" s="\d+"><f>`).MatchString(planilha) { // número, sem t="str"
+		t.Error("Horas gravada como texto")
+	}
 	if pasta := lerDoZip(t, arquivo, "xl/workbook.xml"); !strings.Contains(pasta, `fullCalcOnLoad="true"`) {
 		t.Error("sem recálculo ao abrir")
+	}
+}
+
+// Linha Total abaixo da tabela, como em todas as abas da referência.
+func TestExportarTotal(t *testing.T) {
+	arquivo, f := exportar(t, dados())
+	aba := "16-10-2026 a 15-11-2026"
+	if v := valor(t, f, aba, "C12"); v != "Total" {
+		t.Fatalf("C12 = %q", v)
+	}
+	if formula, _ := f.GetCellFormula(aba, "D12"); formula != "SUM(D8:D11)" {
+		t.Fatalf("D12 = %s", formula)
+	}
+	// 4h + 5h (ajuste +1h) = 9h = 0,375 dia, em cache.
+	if planilha := lerDoZip(t, arquivo, "xl/worksheets/sheet1.xml"); !strings.Contains(planilha, "<f>SUM(D8:D11)</f><v>0.375</v>") {
+		t.Fatal("total sem valor em cache")
+	}
+	if v, _ := f.GetCellValue(aba, "D12"); v != "9:00:00" {
+		t.Fatalf("D12 formatado = %q", v)
+	}
+	estilo, _ := f.GetCellStyle(aba, "D12")
+	st, _ := f.GetStyle(estilo)
+	if !st.Font.Bold || len(st.Fill.Color) != 1 || st.Fill.Color[0] != "FFFF00" || *st.CustomNumFmt != "[h]:mm:ss;@" {
+		t.Fatalf("estilo do total = %+v %+v", st.Font, st.Fill)
+	}
+	if v := valor(t, f, aba, "B12"); v != "" {
+		t.Fatalf("B12 = %q", v)
 	}
 }
 

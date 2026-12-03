@@ -79,6 +79,7 @@ const (
 	corHojeFonte       = "9C5700"
 	corAusencia        = "00B050"
 	corSemAtuacao      = "A9D08E" // tema accent6 (70AD47) 40% mais claro
+	corTotal           = "FFFF00"
 )
 
 // ausenciasVerdes recebem a cor verde forte; "Sem Atuação" tem cor própria.
@@ -333,6 +334,20 @@ func (e *exportador) celulas() error {
 		pegar(n).altura = alturaDaLinha(l.Tarefa, colunas[colTarefa].largura, l.Atividade, colunas[colAtividade].largura)
 	}
 
+	// Linha Total logo abaixo da tabela, em Dia e Horas, como na referência:
+	// soma das Horas em [h]:mm:ss (passa de 24h), com o total do Go em cache.
+	total := 0
+	for _, m := range e.horas {
+		total += m
+	}
+	n := e.ultima + 1
+	por(n, colDia, excelize.Cell{StyleID: estilos.totalRotulo, Value: "Total"})
+	por(n, colHoras, excelize.Cell{
+		StyleID: estilos.totalHoras,
+		Value:   float64(total) / 1440,
+		Formula: fmt.Sprintf("SUM(%s:%s)", e.celula(colHoras, primeiraLinha), e.celula(colHoras, e.ultima)),
+	})
+
 	// Lista oculta de Projetos/Sistemas.
 	if len(e.d.Lancamentos) > 0 {
 		for k, nome := range e.d.ProjetosSistemas {
@@ -407,6 +422,7 @@ func (e *exportador) formulaHoras(n int) string {
 
 type estilos struct {
 	logo, titulo, rotulo, valor int
+	totalRotulo, totalHoras     int
 	cabecalhoTabela             []int
 	linha                       [][2]int // por coluna: linha comum e última (borda grossa embaixo)
 }
@@ -452,6 +468,18 @@ func (e *exportador) novosEstilos() (estilos, error) {
 			Alignment: centro,
 		}))
 	}
+
+	formatoTotal := "[h]:mm:ss;@"
+	totalEstilo := func(formato *string) int {
+		return novo(&excelize.Style{
+			Font:         &excelize.Font{Family: "Calibri", Bold: true, Size: 11},
+			Fill:         preenchimento(corTotal),
+			Border:       bordas(2, 2, 0, 2),
+			Alignment:    &excelize.Alignment{Horizontal: "center", Vertical: "center"},
+			CustomNumFmt: formato,
+		})
+	}
+	s.totalRotulo, s.totalHoras = totalEstilo(nil), totalEstilo(&formatoTotal)
 
 	formatoHoras, formatoTexto := "h:mm;@", "@"
 	for i, c := range colunas {
