@@ -129,6 +129,10 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
     })),
     testarNotificacao: vi.fn().mockResolvedValue(undefined),
     abrirHoje: vi.fn().mockResolvedValue({ planilha: planilhaOutubro, linhaId: 4, criada: false, aviso: '' }),
-    aoAbrirDia: vi.fn().mockReturnValue(() => undefined),
+    sistema: vi.fn().mockResolvedValue({ iniciarComSistema: false, mostrarBandeja: true, minimizarParaBandeja: true }),
+    salvarSistema: vi.fn().mockImplementation((c: unknown) => Promise.resolve(c)),
+    exportarUltimoFechado: vi.fn().mockResolvedValue({ cancelado: false, caminho: 'C:/Docs/fechado.xlsx', arquivo: 'fechado.xlsx' }),
+    proximoPedido: vi.fn().mockResolvedValue(null),
+    aoPedido: vi.fn().mockReturnValue(() => undefined),
   } satisfies Record<keyof TimesheetApi, unknown>;
 }

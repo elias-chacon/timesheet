@@ -52,7 +52,7 @@ func novaExportacao(t *testing.T) (*ExportacaoService, *PlanilhaService, *escolh
 	s := NewExportacaoService(banco, escolha.escolher, func(c string) error {
 		*mostrados = append(*mostrados, c)
 		return nil
-	}, func() (string, error) { return "PC-01", nil })
+	}, func() (string, error) { return "PC-01", nil }, agoraTeste)
 	s.documentos = func() string { return `C:\Docs` }
 	return s, planilhas, escolha, mostrados, nova.ID
 }
@@ -126,7 +126,7 @@ func TestExportarPlanilhaRecusas(t *testing.T) {
 	if _, err := s.ExportarPlanilha(ctx, 9999); err == nil {
 		t.Fatal("planilha inexistente deveria falhar")
 	}
-	if _, err := NewExportacaoService(NewBanco(nil), escolha.escolher, nil, os.Hostname).ExportarPlanilha(ctx, id); !errors.Is(err, errBancoFechado) {
+	if _, err := NewExportacaoService(NewBanco(nil), escolha.escolher, nil, os.Hostname, agoraTeste).ExportarPlanilha(ctx, id); !errors.Is(err, errBancoFechado) {
 		t.Fatalf("banco fechado = %v", err)
 	}
 	_ = planilhas

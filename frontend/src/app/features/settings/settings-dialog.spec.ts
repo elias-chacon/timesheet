@@ -257,4 +257,40 @@ describe('SettingsDialogComponent', () => {
     expect(api.salvarNotificacoes).toHaveBeenCalledWith(expect.objectContaining({ modo: 'horario', horario: '08:15' }));
     expect(api.salvarPadrao).toHaveBeenCalled();
   });
+
+  it('aba Sistema: modo logon trava Iniciar com o Windows e as abas salvam em ordem (RF17, RN11)', async () => {
+    const api = apiFalsa();
+    const ordem: string[] = [];
+    api.salvarNotificacoes.mockImplementation(async (c) => (ordem.push('notificacoes'), { ...c, iniciarComSistema: true }));
+    api.salvarSistema.mockImplementation(async (c) => (ordem.push('sistema'), c));
+    api.salvarPadrao.mockImplementation(async (c) => (ordem.push('padrao'), c));
+    const { fixture, el, ref, salvar } = await montar(api, { aba: 'sistema' });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="iniciar-sistema"] button')).not.toBeNull();
+    });
+    expect(el.querySelector('[role=tab][aria-selected=true]')?.textContent).toContain('Sistema');
+
+    const aba = (nome: string) =>
+      [...el.querySelectorAll<HTMLElement>('[role=tab]')].find((t) => t.textContent?.includes(nome))!.click();
+    aba('Notificações');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('mat-radio-button[value="logon"] input')).not.toBeNull();
+    });
+    (el.querySelector('mat-radio-button[value="logon"] input') as HTMLInputElement).click();
+    aba('Sistema');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="iniciar-sistema"] button')).not.toBeNull();
+    });
+    const iniciar = el.querySelector('[data-testid="iniciar-sistema"] button') as HTMLButtonElement;
+    expect(iniciar.disabled).toBe(true);
+    expect(iniciar.getAttribute('aria-checked')).toBe('true');
+
+    salvar().click();
+    await vi.waitFor(() => expect(ref.close).toHaveBeenCalled());
+    expect(ordem).toEqual(['notificacoes', 'sistema', 'padrao']);
+    expect(api.salvarSistema).toHaveBeenCalledWith(expect.objectContaining({ iniciarComSistema: true }));
+  });
 });

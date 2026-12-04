@@ -14,11 +14,15 @@ import { TsListEditorComponent } from '../../shared/ui/ts-list-editor';
 import { PeriodStore } from '../dashboard/period-store';
 import { HeaderPreviewComponent } from './header-preview';
 import { NotificacoesFormComponent } from './notificacoes-form';
+import { SistemaFormComponent } from './sistema-form';
 
 /** Aba inicial do diálogo (a bandeja abre direto em Notificações, RF16). */
 export interface DadosConfiguracoes {
-  aba?: 'padrao' | 'notificacoes';
+  aba?: 'padrao' | 'notificacoes' | 'sistema';
 }
+
+/** Ordem das abas no diálogo. */
+const ABAS: readonly NonNullable<DadosConfiguracoes['aba']>[] = ['padrao', 'notificacoes', 'sistema'];
 
 /** Amostras do fundo da logo: tokens do app e cores comuns de marca. */
 const CORES = [
@@ -47,9 +51,9 @@ export function corHex(texto: string): string | null {
 }
 
 /**
- * Editar > Configurações (Design do Dashboard): por enquanto a aba Padrão da
- * planilha (RF11). Validação final e normalização no Go; vale para as próximas
- * planilhas (RN05), exceto a jornada.
+ * Editar > Configurações (Design do Dashboard): abas Padrão da planilha
+ * (RF11), Notificações (RF13) e Sistema (RF17). Validação final e normalização
+ * no Go; o padrão vale para as próximas planilhas e as em aberto (RN05).
  */
 @Component({
   selector: 'app-settings-dialog',
@@ -65,6 +69,7 @@ export function corHex(texto: string): string | null {
     TsListEditorComponent,
     HeaderPreviewComponent,
     NotificacoesFormComponent,
+    SistemaFormComponent,
   ],
   templateUrl: './settings-dialog.html',
   styleUrl: './settings-dialog.scss',
@@ -75,7 +80,8 @@ export class SettingsDialogComponent {
   private readonly ref = inject<MatDialogRef<SettingsDialogComponent, ConfigPadrao>>(MatDialogRef);
   private readonly dados = inject<DadosConfiguracoes | null>(MAT_DIALOG_DATA, { optional: true });
   private readonly notificacoes = viewChild(NotificacoesFormComponent);
-  protected readonly abaInicial = this.dados?.aba === 'notificacoes' ? 1 : 0;
+  private readonly sistema = viewChild(SistemaFormComponent);
+  protected readonly abaInicial = ABAS.indexOf(this.dados?.aba ?? 'padrao');
   protected readonly aba = signal(this.abaInicial);
 
   protected readonly colunas = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
@@ -186,7 +192,7 @@ export class SettingsDialogComponent {
     }
   }
 
-  /** Salva as duas abas: Padrão da planilha e, se aberta, Notificações. */
+  /** Salva as abas: Notificações, Sistema (depois, pois o modo logon liga o início, RN11) e Padrão. */
   protected async salvar(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -213,6 +219,7 @@ export class SettingsDialogComponent {
         planilhasAtualizadas: 0,
       };
       await notificacoes?.salvar();
+      await this.sistema()?.salvar();
       const salvo = await this.api.salvarPadrao(config);
       await this.store.padraoSalvo(salvo);
       this.ref.close(salvo);

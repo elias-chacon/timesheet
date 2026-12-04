@@ -16,11 +16,15 @@ Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de ne
 - Correção: xlsx exportado ganha a linha Total da planilha original (soma das Horas em `[h]:mm:ss`, fundo amarelo).
 - Correção: Padrão salvo vale também para as planilhas em aberto (cabeçalho, logo, fundo e coluna inicial); antes, a planilha criada antes de configurar ficava sem cabeçalho na tela e no xlsx. Períodos encerrados mantêm o cabeçalho (RN05).
 - Lembrete diário (RF13–RF15): Configurações > Notificações com modo Desligado, Ao entrar no Windows ou Horário e "Testar notificação"; toast "No que estamos trabalhando hoje?" com "Adiar 30 min"; clicar abre a tela de edição de hoje (cria a planilha do período se faltar). Iniciar com o Windows pelo autostart do Wails (`--segundo-plano`, janela minimizada até existir a bandeja).
+- Bandeja e Configurações > Sistema (RF16, RF17): ícone na bandeja com Configurações de notificação, Inserir task, Exportar xlsx (último período fechado), Desativar bandeja e Sair; clique no ícone mostra a janela. Aba Sistema com Iniciar com o Windows (travado no modo "Ao entrar no Windows"), Mostrar ícone na bandeja e Minimizar para a bandeja, aplicados ao salvar. Pedidos da bandeja e do toast ficam guardados até a tela abrir.
 - RN08: Nome do arquivo exportado: timesheet-<aaaa>-<mm-dd>-ate-<mm-dd>-<colaborador>-<computador>.xlsx
 - RN10: Lembrete diário: no máximo um por dia (fora adiamentos), não aparece em sábado, domingo nem em dia com ausência; aparece mesmo com o dia lançado
 - RN11: Modo Ao entrar no Windows: liga e trava Iniciar com o Windows; lembrete na primeira verificação do dia após o logon
 - RN12: Modo Horário: lembrete no horário com o app aberto; perdido aparece na próxima abertura do mesmo dia; tela avisa que depende do app aberto
 - RN14: Clique no lembrete: cria a planilha do período se faltar e abre a tela de hoje; dia com ticket abre a última linha com aviso para usar Dividir dia
+- RN13: Janela: com Minimizar para a bandeja, minimizar e o X só escondem a janela e deixam o ícone; desligado, o X encerra; Sair da bandeja sempre encerra
+- RN15: Iniciar com o Windows na aba Sistema (registro do usuário pelo Wails, --segundo-plano): abre só no ícone com bandeja, ou minimizado sem ela; desligar remove o registro
+- RN16: Desativar bandeja mostra a janela antes de tirar o ícone e desliga Minimizar para a bandeja; religar só em Configurações > Sistema
 
 ## 1.5.6
 

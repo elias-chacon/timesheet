@@ -145,8 +145,9 @@ describe('DashboardPage', () => {
   it('clique no lembrete abre a tela de edição de hoje com o aviso do Go (RF14, RN14)', async () => {
     const api = apiFalsa();
     const { fixture } = await montar(api);
-    expect(api.aoAbrirDia).toHaveBeenCalled();
-    const aoClicar = api.aoAbrirDia.mock.calls[0][0] as () => void;
+    expect(api.aoPedido).toHaveBeenCalled();
+    const aoPedir = api.aoPedido.mock.calls[0][0] as (pedido: string) => void;
+    const aoClicar = () => aoPedir('abrir-dia');
     api.abrirHoje.mockResolvedValueOnce({
       planilha: { id: 1, titulo: '16-10-2026 a 15-11-2026', inicio: '2026-10-16', fim: '2026-11-15' },
       linhaId: 4,
@@ -164,5 +165,36 @@ describe('DashboardPage', () => {
     await (fixture.componentInstance as unknown as { abrirHoje(): Promise<void> }).abrirHoje();
     await esperar(0);
     expect(document.body.textContent).toContain('banco fechado');
+  });
+
+  it('menu da bandeja: Configurações de notificação e Exportar xlsx do último período fechado (RF16)', async () => {
+    const api = apiFalsa();
+    const { fixture } = await montar(api);
+    const aoPedir = api.aoPedido.mock.calls[0][0] as (pedido: string) => void;
+
+    aoPedir('configuracoes:notificacoes');
+    await vi.waitFor(() => expect(document.querySelector('app-settings-dialog')).not.toBeNull());
+    aoPedir('configuracoes:notificacoes'); // repetido: não abre outro
+    await esperar(0);
+    expect(document.querySelectorAll('app-settings-dialog').length).toBe(1);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.querySelector('[role=tab][aria-selected=true]')?.textContent).toContain('Notificações');
+
+    aoPedir('exportar-fechado');
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Planilha exportada: fechado.xlsx'));
+    expect(api.exportarUltimoFechado).toHaveBeenCalled();
+
+    api.exportarUltimoFechado.mockRejectedValueOnce(new Error('nenhum período fechado para exportar'));
+    aoPedir('exportar-fechado');
+    await vi.waitFor(() => expect(document.body.textContent).toContain('nenhum período fechado para exportar'));
+  });
+
+  it('pedido feito antes de a tela abrir é atendido depois de carregar (RF14)', async () => {
+    const api = apiFalsa();
+    api.proximoPedido.mockResolvedValueOnce('abrir-dia');
+    await montar(api);
+    await vi.waitFor(() => expect(document.querySelector('app-entry-dialog')).not.toBeNull());
+    expect(api.abrirHoje).toHaveBeenCalledTimes(1);
   });
 });

@@ -3,7 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
-import { ConfigPadrao, Linha, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
+import { ConfigPadrao, Linha, Pedido, ResultadoExportacao, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
 import { DateBrPipe, dataBr } from '../../shared/ui/date-br.pipe';
 import { TsCellDef, TsCellSave, TsColumn, TsDataTableComponent } from '../../shared/ui/ts-data-table';
 import { TsEmptyStateComponent } from '../../shared/ui/ts-empty-state';
@@ -68,10 +68,29 @@ export class DashboardPage {
   });
 
   constructor() {
-    this.executar(() => this.store.carregar());
-    // Clique no toast do lembrete (RF14): abre a tela de edição de hoje.
-    const parar = this.api.aoAbrirDia(() => void this.abrirHoje());
+    // Pedido feito antes de a tela existir (janela aberta pela bandeja ou
+    // pelo toast) é atendido depois de carregar os períodos.
+    this.executar(async () => {
+      await this.store.carregar();
+      const pedido = await this.api.proximoPedido();
+      if (pedido) {
+        void this.atender(pedido);
+      }
+    });
+    const parar = this.api.aoPedido((pedido) => void this.atender(pedido));
     inject(DestroyRef).onDestroy(parar);
+  }
+
+  /** Pedidos do toast (RF14) e do menu da bandeja (RF16). */
+  async atender(pedido: Pedido): Promise<void> {
+    switch (pedido) {
+      case 'abrir-dia':
+        return this.abrirHoje();
+      case 'configuracoes:notificacoes':
+        return this.configuracoes('notificacoes');
+      case 'exportar-fechado':
+        return this.gravarXlsx(() => this.api.exportarUltimoFechado());
+    }
   }
 
   /**
@@ -134,12 +153,19 @@ export class DashboardPage {
    */
   protected async exportar(): Promise<void> {
     const id = this.store.selecionadaId();
-    if (id === null || this.exportando()) {
+    if (id !== null) {
+      await this.gravarXlsx(() => this.api.exportarPlanilha(id));
+    }
+  }
+
+  /** Exporta (botão ou bandeja) e avisa onde gravou; cancelar não mostra nada. */
+  private async gravarXlsx(exportar: () => Promise<ResultadoExportacao>): Promise<void> {
+    if (this.exportando()) {
       return;
     }
     this.exportando.set(true);
     try {
-      const resultado = await this.api.exportarPlanilha(id);
+      const resultado = await exportar();
       if (!resultado.cancelado) {
         this.avisos
           .open(`Planilha exportada: ${resultado.arquivo}`, 'Mostrar na pasta', { duration: 10000 })
@@ -164,6 +190,9 @@ export class DashboardPage {
 
   /** Editar > Configurações (o menu nativo ainda não existe): padrão da planilha (RF11). */
   protected configuracoes(aba: DadosConfiguracoes['aba'] = 'padrao'): void {
+    if (this.dialog.openDialogs.some((d) => d.componentInstance instanceof SettingsDialogComponent)) {
+      return; // já aberto (pedido repetido pela bandeja)
+    }
     this.dialog
       .open<SettingsDialogComponent, DadosConfiguracoes, ConfigPadrao>(SettingsDialogComponent, {
         data: { aba },

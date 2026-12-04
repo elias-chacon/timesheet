@@ -10,11 +10,11 @@
         <key>CFBundleIdentifier</key>
             <string>io.github.elias-chacon.timesheet</string>
         <key>CFBundleVersion</key>
-            <string>1.10.15</string>
+            <string>1.13.17</string>
         <key>CFBundleGetInfoString</key>
             <string>Preenchimento e exportação do timesheet mensal</string>
         <key>CFBundleShortVersionString</key>
-            <string>1.10.15</string>
+            <string>1.13.17</string>
         <key>CFBundleIconFile</key>
             <string>icons</string>
         <key>CFBundleIconName</key>

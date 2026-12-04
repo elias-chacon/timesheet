@@ -20,8 +20,6 @@ const (
 	CategoriaLembrete = "lembrete"
 	AcaoAdiar         = "adiar"
 	AcaoLancar        = "lancar"
-	// EventoAbrirDia pede ao frontend a tela de edição de hoje (RN14).
-	EventoAbrirDia = "lembrete:abrir-dia"
 	// ArgSegundoPlano marca a execução pelo início com o sistema (RN15).
 	ArgSegundoPlano = "--segundo-plano"
 )
@@ -56,7 +54,7 @@ type LembreteService struct {
 	agora       func() time.Time
 	notificador Notificador
 	inicio      InicioComSistema
-	abrirDia    func() // mostra a janela e pede a tela de hoje ao frontend
+	abrirDia    func() // mostra a janela e pede a tela de hoje ao frontend (PedidoAbrirDia)
 
 	mu         sync.Mutex
 	adiadoPara time.Time
@@ -65,7 +63,7 @@ type LembreteService struct {
 }
 
 // NewLembreteService cria o serviço; produção passa o toast e o início com o
-// sistema do Wails, e abrirDia, que mostra a janela e emite EventoAbrirDia.
+// sistema do Wails, e abrirDia, que faz o PedidoAbrirDia ao Desktop.
 func NewLembreteService(banco *Banco, agora func() time.Time, n Notificador, inicio InicioComSistema, abrirDia func()) *LembreteService {
 	return &LembreteService{banco: banco, agora: agora, notificador: n, inicio: inicio, abrirDia: abrirDia}
 }
@@ -119,20 +117,21 @@ func (s *LembreteService) verificar(ctx context.Context) error {
 	if err != nil {
 		return nil // banco ainda abrindo ou fechado: tenta na próxima
 	}
-	p, err := st.Preferencias(ctx)
-	if err != nil {
-		return err
-	}
 	hoje := domain.Dia(agora)
 	doDia, err := st.LancamentosDaData(ctx, hoje)
 	if err != nil {
 		return err
 	}
-	if !domain.DeveLembrar(p, agora, doDia) {
-		return nil
-	}
-	p.UltimoLembreteEm = hoje.Format(domain.FormatoData)
-	if err := st.SalvarPreferencias(ctx, p); err != nil {
+	lembrar := false
+	_, err = s.banco.atualizarPreferencias(ctx, func(p domain.Preferencias) (domain.Preferencias, error) {
+		if !domain.DeveLembrar(p, agora, doDia) {
+			return p, errSemMudanca
+		}
+		p.UltimoLembreteEm = hoje.Format(domain.FormatoData)
+		lembrar = true
+		return p, nil
+	})
+	if err != nil || !lembrar {
 		return err
 	}
 	return s.notificador.Notificar(idDoToast(agora))
@@ -184,27 +183,21 @@ func (s *LembreteService) Notificacoes(ctx context.Context) (ConfigNotificacoes,
 // reiniciar. Modo logon liga Iniciar com o sistema (RN11); trocar de modo não
 // o desliga (a opção é da aba Sistema, RN15).
 func (s *LembreteService) SalvarNotificacoes(ctx context.Context, c ConfigNotificacoes) (ConfigNotificacoes, error) {
-	st, err := s.banco.store()
-	if err != nil {
-		return ConfigNotificacoes{}, err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	p, err := st.Preferencias(ctx)
-	if err != nil {
-		return ConfigNotificacoes{}, err
-	}
-	antes := p.IniciarComSistema
-	p.LembreteModo, p.LembreteHorario = domain.ModoLembrete(c.Modo), c.Horario
-	if p, err = domain.PrepararLembrete(p); err != nil {
-		return ConfigNotificacoes{}, err
-	}
-	if p.IniciarComSistema && !antes {
-		if err := s.inicio.Ativar(); err != nil {
-			return ConfigNotificacoes{}, fmt.Errorf("não foi possível ligar Iniciar com o sistema: %w", err)
+	p, err := s.banco.atualizarPreferencias(ctx, func(p domain.Preferencias) (domain.Preferencias, error) {
+		antes := p.IniciarComSistema
+		p.LembreteModo, p.LembreteHorario = domain.ModoLembrete(c.Modo), c.Horario
+		p, err := domain.PrepararLembrete(p)
+		if err != nil {
+			return p, err
 		}
-	}
-	if err := st.SalvarPreferencias(ctx, p); err != nil {
+		if p.IniciarComSistema && !antes {
+			if err := s.inicio.Ativar(); err != nil {
+				return p, fmt.Errorf("não foi possível ligar Iniciar com o sistema: %w", err)
+			}
+		}
+		return p, nil
+	})
+	if err != nil {
 		return ConfigNotificacoes{}, err
 	}
 	return ConfigNotificacoes{Modo: string(p.LembreteModo), Horario: p.LembreteHorario,

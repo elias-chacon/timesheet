@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -58,7 +58,7 @@ type Modo = 'desligado' | 'logon' | 'horario';
           @if (modoAtual() === 'logon') {
             Obrigatório neste modo: o app abre no logon e mostra o lembrete.
           } @else {
-            Ligado automaticamente ao escolher "Ao entrar no Windows".
+            Ligado automaticamente ao escolher "Ao entrar no Windows"; muda na aba Sistema.
           }
         </p>
 
@@ -131,12 +131,16 @@ export class NotificacoesFormComponent {
   protected readonly carregando = signal(true);
   protected readonly testando = signal(false);
   protected readonly resultadoTeste = signal('');
-  private readonly iniciarComSistema = signal(false);
+  private readonly iniciarGravado = signal(false);
+  /** Iniciar com o Windows como está na aba Sistema (ainda não salvo). */
+  readonly iniciarComSistema = input<boolean | undefined>(undefined);
   private readonly adiarMin = signal(30);
 
   protected readonly modoAtual = toSignal(this.modo.valueChanges, { initialValue: this.modo.value });
+  /** Modo "Ao entrar no Windows" escolhido (a aba Sistema trava Iniciar com o Windows). */
+  readonly modoLogon = computed(() => this.modoAtual() === 'logon');
   /** RN11: no modo logon, Iniciar com o Windows fica marcado e travado. */
-  protected readonly iniciarMarcado = computed(() => this.modoAtual() === 'logon' || this.iniciarComSistema());
+  protected readonly iniciarMarcado = computed(() => this.modoLogon() || (this.iniciarComSistema() ?? this.iniciarGravado()));
 
   constructor() {
     this.api
@@ -185,7 +189,7 @@ export class NotificacoesFormComponent {
   private preencher(c: ConfigNotificacoes): void {
     this.modo.setValue(c.modo as Modo);
     this.horario.setValue(c.horario);
-    this.iniciarComSistema.set(c.iniciarComSistema);
+    this.iniciarGravado.set(c.iniciarComSistema);
     this.adiarMin.set(c.adiarMin || 30);
   }
 }

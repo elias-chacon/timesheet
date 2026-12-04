@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/elias-chacon/timesheet/internal/domain"
 	"github.com/elias-chacon/timesheet/internal/xlsx"
@@ -40,12 +41,13 @@ type ExportacaoService struct {
 	mostrar    MostrarArquivo
 	computador func() (string, error)
 	documentos func() string
+	agora      func() time.Time
 }
 
 // NewExportacaoService cria o serviço; produção passa o diálogo do Wails,
-// o gerenciador de arquivos e os.Hostname.
-func NewExportacaoService(banco *Banco, escolher EscolherArquivo, mostrar MostrarArquivo, computador func() (string, error)) *ExportacaoService {
-	return &ExportacaoService{banco: banco, escolher: escolher, mostrar: mostrar, computador: computador, documentos: pastaDocumentos}
+// o gerenciador de arquivos, os.Hostname e time.Now.
+func NewExportacaoService(banco *Banco, escolher EscolherArquivo, mostrar MostrarArquivo, computador func() (string, error), agora func() time.Time) *ExportacaoService {
+	return &ExportacaoService{banco: banco, escolher: escolher, mostrar: mostrar, computador: computador, documentos: pastaDocumentos, agora: agora}
 }
 
 // EscolhaDeArquivo devolve o diálogo; no e2e (variável com pasta), grava direto nela.
@@ -115,6 +117,24 @@ func (s *ExportacaoService) ExportarPlanilha(ctx context.Context, planilhaID int
 		return ResultadoExportacao{}, err
 	}
 	return ResultadoExportacao{Caminho: caminho, Arquivo: filepath.Base(caminho)}, nil
+}
+
+// ExportarUltimoFechado é o "Exportar xlsx" da bandeja (RF16, P18): exporta
+// o período de fim mais recente antes de hoje.
+func (s *ExportacaoService) ExportarUltimoFechado(ctx context.Context) (ResultadoExportacao, error) {
+	st, err := s.banco.store()
+	if err != nil {
+		return ResultadoExportacao{}, err
+	}
+	planilhas, err := st.Planilhas(ctx)
+	if err != nil {
+		return ResultadoExportacao{}, err
+	}
+	p, err := domain.UltimoPeriodoFechado(planilhas, s.agora())
+	if err != nil {
+		return ResultadoExportacao{}, err
+	}
+	return s.ExportarPlanilha(ctx, p.ID)
 }
 
 // MostrarNaPasta abre o gerenciador de arquivos com o xlsx exportado selecionado.

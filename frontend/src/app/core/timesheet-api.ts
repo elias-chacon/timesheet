@@ -4,6 +4,8 @@ import { Events } from '@wailsio/runtime';
 import {
   ConfigNotificacoes,
   ConfigPadrao as ConfigPadraoGo,
+  ConfigSistema,
+  DesktopService,
   DiaDeHoje,
   Destinatario,
   DestinatarioService,
@@ -24,6 +26,7 @@ import {
 export type {
   Cabecalho,
   ConfigNotificacoes,
+  ConfigSistema,
   DiaDeHoje,
   ResultadoExportacao,
   DiaPainel,
@@ -52,8 +55,17 @@ export function painelDoGo(p: PainelGo): Painel {
   return { ...p, dias: p.dias ?? [], linhas: p.linhas ?? [] };
 }
 
-/** Evento do Go ao clicar no toast do lembrete (app.EventoAbrirDia). */
-export const EVENTO_ABRIR_DIA = 'lembrete:abrir-dia';
+/** Evento do Go com um pedido da bandeja ou do toast (app.EventoPedido). */
+export const EVENTO_PEDIDO = 'janela:pedido';
+
+/** Pedidos da bandeja e do toast à tela (RF14, RF16; app.Pedido*). */
+export type Pedido = 'abrir-dia' | 'configuracoes:notificacoes' | 'exportar-fechado';
+
+const PEDIDOS: readonly string[] = ['abrir-dia', 'configuracoes:notificacoes', 'exportar-fechado'];
+
+function comoPedido(valor: unknown): Pedido | null {
+  return typeof valor === 'string' && PEDIDOS.includes(valor) ? (valor as Pedido) : null;
+}
 
 /** Único ponto do frontend que chama os bindings do Wails (Diretriz 1.3). */
 @Injectable({ providedIn: 'root' })
@@ -162,9 +174,37 @@ export class TimesheetApi {
     return PlanilhaService.AbrirHoje();
   }
 
-  /** Avisa quando o usuário clica no toast do lembrete; devolve como parar de ouvir. */
-  aoAbrirDia(callback: () => void): () => void {
-    return Events.On(EVENTO_ABRIR_DIA, () => callback());
+  /** Aba Sistema: iniciar com o sistema, ícone na bandeja e minimizar para ela (RF17). */
+  sistema(): Promise<ConfigSistema> {
+    return DesktopService.Sistema();
+  }
+
+  /** Valida (RN11, RN16), grava e aplica na hora a aba Sistema (RF17). */
+  salvarSistema(config: ConfigSistema): Promise<ConfigSistema> {
+    return DesktopService.SalvarSistema(config);
+  }
+
+  /** "Exportar xlsx" da bandeja: o período de fim mais recente antes de hoje (RF16). */
+  exportarUltimoFechado(): Promise<ResultadoExportacao> {
+    return ExportacaoService.ExportarUltimoFechado();
+  }
+
+  /** Pedido da bandeja ou do toast ainda não atendido (o Go guarda até a tela buscar). */
+  async proximoPedido(): Promise<Pedido | null> {
+    return comoPedido(await DesktopService.ProximoPedido());
+  }
+
+  /**
+   * Avisa cada pedido da bandeja ou do toast; devolve como parar de ouvir.
+   * Busca o guardado no Go (e o esquece); sem ele, usa o que veio no evento.
+   */
+  aoPedido(callback: (pedido: Pedido) => void): () => void {
+    return Events.On(EVENTO_PEDIDO, async (evento: { data: unknown }) => {
+      const pedido = (await this.proximoPedido()) ?? comoPedido(evento.data);
+      if (pedido) {
+        callback(pedido);
+      }
+    });
   }
 
   /** Grava só a lista de Projetos/Sistemas; devolve a lista normalizada. */

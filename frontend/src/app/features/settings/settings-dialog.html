@@ -140,7 +140,10 @@
       }
     </mat-tab>
     <mat-tab label="Notificações">
-      <app-notificacoes-form />
+      <app-notificacoes-form #notif [iniciarComSistema]="sis.iniciarAtual()" />
+    </mat-tab>
+    <mat-tab label="Sistema">
+      <app-sistema-form #sis [travarInicio]="notif.modoLogon()" />
     </mat-tab>
   </mat-tab-group>
 

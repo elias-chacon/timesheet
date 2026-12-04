@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
 	"github.com/elias-chacon/timesheet/internal/app"
@@ -18,6 +19,11 @@ import (
 //
 //go:embed all:frontend/dist
 var assets embed.FS
+
+// iconeApp é o ícone da bandeja fora do Windows (no Windows vem do executável).
+//
+//go:embed build/appicon.png
+var iconeApp []byte
 
 // version é preenchida no build com -ldflags "-X main.version=1.MINOR.BUILD" (RNF08).
 var version = "dev"
@@ -29,20 +35,27 @@ func main() {
 	// roda este trecho antes de encerrar pela instância única (spike, DT-09).
 	var janela *application.WebviewWindow
 	var aplicacao *application.App
+	var desktop *app.Desktop
 	banco := app.NewBanco(app.AbrirPadrao) // abre só no ServiceStartup
+	segundoPlano := app.AbertoPeloSistema(os.Args)
 
-	mostrarJanela := func() {
-		application.InvokeSync(func() {
-			janela.Show()
-			janela.UnMinimise()
-			janela.Focus()
-		})
+	// No e2e, dublês: nada de ícone na bandeja, toast real ou registro do Windows (DT-14).
+	e2e := app.ModoE2E(os.Getenv)
+	var bandeja app.Bandeja = &app.BandejaE2E{}
+	var inicio app.InicioComSistema = &app.InicioE2E{}
+	if !e2e {
+		bandeja = app.NewBandejaWails(iconeApp,
+			func() map[string]func() { return app.AcaoDoMenu(desktop) },
+			func() { desktop.MostrarJanela() })
+		inicio = app.NewInicioWails()
 	}
-	lembrete, servicoDeToast := novoLembrete(banco, func() {
-		// Clique no toast: mostra a janela e pede a tela de hoje (RF14, RN14).
-		mostrarJanela()
-		aplicacao.Event.Emit(app.EventoAbrirDia)
-	})
+	desktop = app.NewDesktop(banco, inicio, bandeja,
+		app.JanelaWails{Janela: func() *application.WebviewWindow { return janela }},
+		func(evento, dado string) { aplicacao.Event.Emit(evento, dado) },
+		func() { aplicacao.Quit() },
+		segundoPlano)
+	// Clique no toast: mostra a janela e pede a tela de hoje (RF14, RN14).
+	lembrete, servicoDeToast := novoLembrete(banco, inicio, e2e, func() { desktop.Pedir(app.PedidoAbrirDia) })
 
 	servicos := []application.Service{
 		application.NewService(banco), // primeiro: os demais dependem dele
@@ -61,12 +74,14 @@ func main() {
 					PromptForSingleSelection()
 			}),
 			func(caminho string) error { return application.Get().Env.OpenFileManager(caminho, true) },
-			os.Hostname)),
+			os.Hostname, time.Now)),
 	}
 	if servicoDeToast != nil {
 		servicos = append(servicos, application.NewService(servicoDeToast))
 	}
-	servicos = append(servicos, application.NewService(lembrete)) // depois do banco e do toast
+	servicos = append(servicos,
+		application.NewService(lembrete), // depois do banco e do toast
+		application.NewService(app.NewDesktopService(desktop)))
 
 	aplicacao = application.New(application.Options{
 		Name:        "Timesheet",
@@ -78,7 +93,7 @@ func main() {
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: app.IdentificadorInstancia(uniqueID, os.Getenv), // e2e convive com o app aberto
 			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
-				mostrarJanela()
+				desktop.MostrarJanela()
 			},
 		},
 		Windows: application.WindowsOptions{
@@ -97,7 +112,17 @@ func main() {
 		MinHeight:        680,
 		BackgroundColour: application.NewRGB(245, 247, 250),
 		URL:              "/",
-		StartState:       estadoInicial(os.Args),
+		Hidden:           segundoPlano, // RN15: Desktop.JanelaInicial decide depois
+	})
+	// Minimizar e X com "Minimizar para a bandeja" só escondem a janela (RN13).
+	janela.OnWindowEvent(events.Common.WindowMinimise, func(*application.WindowEvent) { desktop.AoMinimizar() })
+	janela.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		if desktop.AoFechar() {
+			e.Cancel()
+		}
+	})
+	aplicacao.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		desktop.JanelaInicial()
 	})
 
 	if err := aplicacao.Run(); err != nil {
@@ -105,29 +130,19 @@ func main() {
 	}
 }
 
-// novoLembrete monta o lembrete (RF13–RF15) com o toast e o início com o
-// sistema do Wails; no e2e, com dublês que não tocam no Windows do usuário e
-// fazem "Testar notificação" já clicar no toast (DT-14).
-func novoLembrete(banco *app.Banco, abrirDia func()) (*app.LembreteService, *notifications.NotificationService) {
-	if app.ModoE2E(os.Getenv) {
+// novoLembrete monta o lembrete (RF13–RF15) com o toast do Wails; no e2e, com
+// um dublê que não mostra nada e faz "Testar notificação" já clicar (DT-14).
+func novoLembrete(banco *app.Banco, inicio app.InicioComSistema, e2e bool, abrirDia func()) (*app.LembreteService, *notifications.NotificationService) {
+	if e2e {
 		notificador := &app.NotificadorE2E{}
-		lembrete := app.NewLembreteService(banco, time.Now, notificador, &app.InicioE2E{}, abrirDia)
+		lembrete := app.NewLembreteService(banco, time.Now, notificador, inicio, abrirDia)
 		notificador.Responder = lembrete.Responder
 		return lembrete, nil
 	}
 	toast := notifications.New()
-	lembrete := app.NewLembreteService(banco, time.Now, app.NewToastWails(toast), app.NewInicioWails(), abrirDia)
+	lembrete := app.NewLembreteService(banco, time.Now, app.NewToastWails(toast), inicio, abrirDia)
 	toast.OnNotificationResponse(func(r notifications.NotificationResult) {
 		lembrete.Responder(app.AcaoDaResposta(r))
 	})
 	return lembrete, toast
-}
-
-// estadoInicial: aberto pelo início com o sistema, a janela sobe minimizada
-// (RN15; com a bandeja, no cartão da bandeja, sobe só no ícone).
-func estadoInicial(args []string) application.WindowState {
-	if app.AbertoPeloSistema(args) {
-		return application.WindowStateMinimised
-	}
-	return application.WindowStateNormal
 }
