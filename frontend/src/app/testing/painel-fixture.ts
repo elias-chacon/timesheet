@@ -1,6 +1,17 @@
 import { vi } from 'vitest';
 
-import { ConfigNotificacoes, ConfigPadrao, Destinatario, Linha, Painel, ResumoPlanilha, TimesheetApi } from '../core/timesheet-api';
+import {
+  ConfigJira,
+  ConfigNotificacoes,
+  ConfigPadrao,
+  Destinatario,
+  Linha,
+  Painel,
+  ResumoPlanilha,
+  SituacaoJira,
+  Sugestoes,
+  TimesheetApi,
+} from '../core/timesheet-api';
 
 /** Linha de teste com os campos que a tela usa. */
 export function linha(parcial: Partial<Linha>): Linha {
@@ -96,6 +107,41 @@ export function configPadrao(parcial: Partial<ConfigPadrao> = {}): ConfigPadrao 
   };
 }
 
+export const JQL_PADRAO = 'assignee = currentUser() AND updated >= -30d ORDER BY updated DESC';
+
+/** Situação do Jira como o Go devolve. */
+export function situacaoJira(parcial: Partial<SituacaoJira> = {}): SituacaoJira {
+  return { estado: 'nao-configurado', em: '', ultimaBoa: '', detalhe: '', ...parcial };
+}
+
+/** Aba Jira num banco novo: desligado, sem URL nem token. */
+export function configJira(parcial: Partial<ConfigJira> = {}): ConfigJira {
+  return {
+    ativo: false,
+    url: '',
+    email: '',
+    jql: JQL_PADRAO,
+    token: '',
+    tokenSalvo: false,
+    jqlPadrao: JQL_PADRAO,
+    situacao: situacaoJira(),
+    ...parcial,
+  };
+}
+
+/** Sugestões do Ticket com uma task em andamento, uma a fazer e um recente. */
+export function sugestoes(parcial: Partial<Sugestoes> = {}): Sugestoes {
+  return {
+    situacao: situacaoJira({ estado: 'conectado', em: '2026-10-20T12:00:00Z', ultimaBoa: '2026-10-20T12:00:00Z' }),
+    jira: [
+      { ticket: 'ABC-1', resumo: '[SR-1- ABC] Ajustar relatório', situacao: 'Em andamento', categoria: 'indeterminate', projetoSistema: 'ABC', atividade: '[SR-1- ABC] Ajustar relatório' },
+      { ticket: 'ABC-2', resumo: 'Revisar XYZ', situacao: 'A fazer', categoria: 'new', projetoSistema: 'XYZ', atividade: 'Revisar XYZ' },
+    ],
+    recentes: [{ ticket: 'PROJ-7', resumo: 'Desenvolvimento', situacao: '', categoria: '', projetoSistema: 'ABC', atividade: 'Desenvolvimento' }],
+    ...parcial,
+  };
+}
+
 /** TimesheetApi falso, com respostas configuráveis por teste. */
 export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
   return {
@@ -134,5 +180,14 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
     exportarUltimoFechado: vi.fn().mockResolvedValue({ cancelado: false, caminho: 'C:/Docs/fechado.xlsx', arquivo: 'fechado.xlsx' }),
     proximoPedido: vi.fn().mockResolvedValue(null),
     aoPedido: vi.fn().mockReturnValue(() => undefined),
+    jira: vi.fn().mockResolvedValue(configJira()),
+    salvarJira: vi.fn().mockImplementation(async (c: ConfigJira) =>
+      configJira({ ...c, token: '', tokenSalvo: c.tokenSalvo || !!c.token, jqlPadrao: JQL_PADRAO }),
+    ),
+    removerToken: vi.fn().mockResolvedValue(configJira()),
+    testarConexao: vi.fn().mockResolvedValue('Conectado como Fulano de Tal'),
+    sugestoes: vi.fn().mockResolvedValue(sugestoes()),
+    atualizarSugestoes: vi.fn().mockResolvedValue(sugestoes()),
+    abrirPaginaTokens: vi.fn().mockResolvedValue(undefined),
   } satisfies Record<keyof TimesheetApi, unknown>;
 }

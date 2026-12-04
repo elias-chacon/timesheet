@@ -293,4 +293,46 @@ describe('SettingsDialogComponent', () => {
     expect(ordem).toEqual(['notificacoes', 'sistema', 'padrao']);
     expect(api.salvarSistema).toHaveBeenCalledWith(expect.objectContaining({ iniciarComSistema: true }));
   });
+
+  it('aba Jira: salva primeiro e, recusada, volta para ela sem salvar as outras (RF18)', async () => {
+    const api = apiFalsa();
+    const ordem: string[] = [];
+    api.salvarJira.mockImplementationOnce(async () => {
+      throw new Error('URL do Jira: use https://');
+    });
+    api.salvarPadrao.mockImplementation(async (c) => (ordem.push('padrao'), c));
+    const { fixture, el, ref, salvar } = await montar(api, { aba: 'jira' });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="jira-url"]')).not.toBeNull();
+    });
+    expect(el.querySelector('[role=tab][aria-selected=true]')?.textContent).toContain('Jira');
+    const digitar = (id: string, valor: string) => {
+      const campo = el.querySelector(`[data-testid="${id}"]`) as HTMLInputElement;
+      campo.value = valor;
+      campo.dispatchEvent(new Event('input'));
+    };
+    digitar('jira-url', 'http://empresa.atlassian.net');
+    digitar('jira-email', 'a@b.com');
+    digitar('jira-token', 'segredo');
+    [...el.querySelectorAll<HTMLElement>('[role=tab]')].find((t) => t.textContent?.includes('Padrão'))!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    salvar().click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain('use https://');
+      expect(el.querySelector('[role=tab][aria-selected=true]')?.textContent).toContain('Jira');
+    });
+    expect(ordem).toEqual([]);
+    expect(ref.close).not.toHaveBeenCalled();
+
+    api.salvarJira.mockImplementation(async (c) => (ordem.push('jira'), { ...c, token: '', tokenSalvo: true }));
+    salvar().click();
+    await vi.waitFor(() => expect(ref.close).toHaveBeenCalled());
+    expect(ordem).toEqual(['jira', 'padrao']);
+    expect(api.salvarJira).toHaveBeenLastCalledWith(expect.objectContaining({ url: 'http://empresa.atlassian.net', email: 'a@b.com', token: 'segredo' }));
+  });
 });

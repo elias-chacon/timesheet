@@ -11,7 +11,7 @@ info:
   description: "Preenchimento e exportação do timesheet mensal" # The application description
   copyright: "© 2026 Elias Alves Chacon" # Copyright text
   comments: "Preenchimento e exportação do timesheet mensal" # Comments
-  version: "1.13.17" # The application version (fonte: .version; sincronizado pelo tools/version, DT-11)
+  version: "1.21.19" # The application version (fonte: .version; sincronizado pelo tools/version, DT-11)
   # cfBundleIconName: "appicon" # The macOS icon name in Assets.car icon bundles (optional)
   #                               # Should match the name of your .icon file without the extension
   #                               # If not set and Assets.car exists, defaults to "appicon"

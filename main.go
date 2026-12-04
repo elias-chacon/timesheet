@@ -13,6 +13,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
 	"github.com/elias-chacon/timesheet/internal/app"
+	"github.com/elias-chacon/timesheet/internal/jira"
 )
 
 // assets contém o frontend Angular compilado (ng build → frontend/dist).
@@ -43,7 +44,12 @@ func main() {
 	e2e := app.ModoE2E(os.Getenv)
 	var bandeja app.Bandeja = &app.BandejaE2E{}
 	var inicio app.InicioComSistema = &app.InicioE2E{}
+	var cofre app.Cofre = &app.CofreE2E{}
+	var fonteJira app.FonteJira = app.FonteJiraE2E{Agora: time.Now}
+	abrirURL := func(string) error { return nil } // e2e não abre o navegador
 	if !e2e {
+		cofre, fonteJira = app.NewCofreKeyring(), jira.Novo()
+		abrirURL = func(url string) error { return application.Get().Browser.OpenURL(url) }
 		bandeja = app.NewBandejaWails(iconeApp,
 			func() map[string]func() { return app.AcaoDoMenu(desktop) },
 			func() { desktop.MostrarJanela() })
@@ -56,6 +62,8 @@ func main() {
 		segundoPlano)
 	// Clique no toast: mostra a janela e pede a tela de hoje (RF14, RN14).
 	lembrete, servicoDeToast := novoLembrete(banco, inicio, e2e, func() { desktop.Pedir(app.PedidoAbrirDia) })
+	servicoJira := app.NewJiraService(banco, cofre, fonteJira, time.Now, abrirURL)
+	lembrete.AoLembrar(servicoJira.AtualizarEmSegundoPlano) // sugestões prontas ao clicar (RF19)
 
 	servicos := []application.Service{
 		application.NewService(banco), // primeiro: os demais dependem dele
@@ -81,6 +89,7 @@ func main() {
 	}
 	servicos = append(servicos,
 		application.NewService(lembrete), // depois do banco e do toast
+		application.NewService(servicoJira),
 		application.NewService(app.NewDesktopService(desktop)))
 
 	aplicacao = application.New(application.Options{

@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { Events } from '@wailsio/runtime';
 
 import {
+  ConfigJira,
   ConfigNotificacoes,
   ConfigPadrao as ConfigPadraoGo,
   ConfigSistema,
@@ -21,11 +22,16 @@ import {
   ResultadoExportacao,
   ResumoPlanilha,
   SistemaService,
+  JiraService,
+  Sugestoes as SugestoesGo,
 } from '../../../bindings/github.com/elias-chacon/timesheet/internal/app';
 
 export type {
   Cabecalho,
+  ConfigJira,
   ConfigNotificacoes,
+  SituacaoJira,
+  SugestaoTicket,
   ConfigSistema,
   DiaDeHoje,
   ResultadoExportacao,
@@ -54,6 +60,19 @@ export type Painel = Omit<PainelGo, 'dias' | 'linhas'> & { dias: DiaPainel[]; li
 export function painelDoGo(p: PainelGo): Painel {
   return { ...p, dias: p.dias ?? [], linhas: p.linhas ?? [] };
 }
+
+/** Sugestões do Ticket com listas sempre presentes (RF19). */
+export type Sugestoes = Omit<SugestoesGo, 'jira' | 'recentes'> & {
+  jira: NonNullable<SugestoesGo['jira']>;
+  recentes: NonNullable<SugestoesGo['recentes']>;
+};
+
+function sugestoesDoGo(s: SugestoesGo): Sugestoes {
+  return { ...s, jira: s.jira ?? [], recentes: s.recentes ?? [] };
+}
+
+/** Página da Atlassian onde o dono da conta cria o token (RN24; domain.PaginaTokensAtlassian). */
+export const PAGINA_TOKENS = 'https://id.atlassian.com/manage-profile/security/api-tokens';
 
 /** Evento do Go com um pedido da bandeja ou do toast (app.EventoPedido). */
 export const EVENTO_PEDIDO = 'janela:pedido';
@@ -205,6 +224,41 @@ export class TimesheetApi {
         callback(pedido);
       }
     });
+  }
+
+  /** Aba Jira: URL, e-mail, JQL, se há token salvo e a situação (RF18, RN22); o token nunca volta. */
+  jira(): Promise<ConfigJira> {
+    return JiraService.Jira();
+  }
+
+  /** Valida (RN23), grava o token novo no cofre do sistema (RN20) e consulta em segundo plano. */
+  salvarJira(config: ConfigJira): Promise<ConfigJira> {
+    return JiraService.SalvarJira(config);
+  }
+
+  /** Apaga o token do cofre e desliga o Jira (RF18). */
+  removerToken(): Promise<ConfigJira> {
+    return JiraService.RemoverToken();
+  }
+
+  /** "Conectado como <nome>" ou erro claro; token vazio usa o salvo (RF18). */
+  testarConexao(config: ConfigJira): Promise<string> {
+    return JiraService.TestarConexao(config);
+  }
+
+  /** Última consulta guardada e Recentes, na hora, sem ir ao Jira (RN21). */
+  async sugestoes(): Promise<Sugestoes> {
+    return sugestoesDoGo(await JiraService.Sugestoes());
+  }
+
+  /** Consulta o Jira (limite 5 s) se a guardada tem mais de 15 min, ou sempre com forcar. */
+  async atualizarSugestoes(forcar: boolean): Promise<Sugestoes> {
+    return sugestoesDoGo(await JiraService.AtualizarSugestoes(forcar));
+  }
+
+  /** Abre a página de tokens da Atlassian no navegador padrão (RF20). */
+  abrirPaginaTokens(): Promise<void> {
+    return JiraService.AbrirPaginaTokens();
   }
 
   /** Grava só a lista de Projetos/Sistemas; devolve a lista normalizada. */

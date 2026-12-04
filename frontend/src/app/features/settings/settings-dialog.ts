@@ -13,16 +13,17 @@ import { corDoCanto, imagemDaAreaDeTransferencia, logoComoDataUrl } from '../../
 import { TsListEditorComponent } from '../../shared/ui/ts-list-editor';
 import { PeriodStore } from '../dashboard/period-store';
 import { HeaderPreviewComponent } from './header-preview';
+import { JiraFormComponent } from './jira-form';
 import { NotificacoesFormComponent } from './notificacoes-form';
 import { SistemaFormComponent } from './sistema-form';
 
 /** Aba inicial do diálogo (a bandeja abre direto em Notificações, RF16). */
 export interface DadosConfiguracoes {
-  aba?: 'padrao' | 'notificacoes' | 'sistema';
+  aba?: 'padrao' | 'notificacoes' | 'sistema' | 'jira';
 }
 
 /** Ordem das abas no diálogo. */
-const ABAS: readonly NonNullable<DadosConfiguracoes['aba']>[] = ['padrao', 'notificacoes', 'sistema'];
+const ABAS: readonly NonNullable<DadosConfiguracoes['aba']>[] = ['padrao', 'notificacoes', 'sistema', 'jira'];
 
 /** Amostras do fundo da logo: tokens do app e cores comuns de marca. */
 const CORES = [
@@ -52,7 +53,7 @@ export function corHex(texto: string): string | null {
 
 /**
  * Editar > Configurações (Design do Dashboard): abas Padrão da planilha
- * (RF11), Notificações (RF13) e Sistema (RF17). Validação final e normalização
+ * (RF11), Notificações (RF13), Sistema (RF17) e Jira (RF18). Validação final e normalização
  * no Go; o padrão vale para as próximas planilhas e as em aberto (RN05).
  */
 @Component({
@@ -70,6 +71,7 @@ export function corHex(texto: string): string | null {
     HeaderPreviewComponent,
     NotificacoesFormComponent,
     SistemaFormComponent,
+    JiraFormComponent,
   ],
   templateUrl: './settings-dialog.html',
   styleUrl: './settings-dialog.scss',
@@ -81,6 +83,7 @@ export class SettingsDialogComponent {
   private readonly dados = inject<DadosConfiguracoes | null>(MAT_DIALOG_DATA, { optional: true });
   private readonly notificacoes = viewChild(NotificacoesFormComponent);
   private readonly sistema = viewChild(SistemaFormComponent);
+  private readonly jira = viewChild(JiraFormComponent);
   protected readonly abaInicial = ABAS.indexOf(this.dados?.aba ?? 'padrao');
   protected readonly aba = signal(this.abaInicial);
 
@@ -192,7 +195,10 @@ export class SettingsDialogComponent {
     }
   }
 
-  /** Salva as abas: Notificações, Sistema (depois, pois o modo logon liga o início, RN11) e Padrão. */
+  /**
+   * Salva as abas: Jira primeiro (a que mais recusa: URL, token), Notificações,
+   * Sistema (depois, pois o modo logon liga o início, RN11) e Padrão.
+   */
   protected async salvar(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -218,6 +224,12 @@ export class SettingsDialogComponent {
         projetosSistemas: this.projetos(),
         planilhasAtualizadas: 0,
       };
+      try {
+        await this.jira()?.salvar();
+      } catch (e) {
+        this.aba.set(ABAS.indexOf('jira'));
+        throw e;
+      }
       await notificacoes?.salvar();
       await this.sistema()?.salvar();
       const salvo = await this.api.salvarPadrao(config);

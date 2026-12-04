@@ -55,6 +55,7 @@ type LembreteService struct {
 	notificador Notificador
 	inicio      InicioComSistema
 	abrirDia    func() // mostra a janela e pede a tela de hoje ao frontend (PedidoAbrirDia)
+	aoLembrar   func() // ao mostrar o lembrete do dia: consulta o Jira (RF19)
 
 	mu         sync.Mutex
 	adiadoPara time.Time
@@ -134,8 +135,15 @@ func (s *LembreteService) verificar(ctx context.Context) error {
 	if err != nil || !lembrar {
 		return err
 	}
+	if s.aoLembrar != nil {
+		s.aoLembrar()
+	}
 	return s.notificador.Notificar(idDoToast(agora))
 }
+
+// AoLembrar registra o que fazer quando o lembrete do dia dispara: as
+// sugestões do Jira já ficam prontas quando o usuário clicar (RF19).
+func (s *LembreteService) AoLembrar(f func()) { s.aoLembrar = f }
 
 // responder trata o clique no toast: Adiar agenda outro toast (RF15, não conta
 // no limite diário); o corpo ou Lançar abre a tela de hoje (RF14).

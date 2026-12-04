@@ -3,8 +3,9 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dial
 import { of } from 'rxjs';
 
 import { TimesheetApi } from '../../core/timesheet-api';
-import { apiFalsa, linha } from '../../testing/painel-fixture';
-import { EntryDialogComponent } from './entry-dialog';
+import { apiFalsa, linha, situacaoJira, sugestoes } from '../../testing/painel-fixture';
+import { JiraTokenHelpDialogComponent } from '../jira/jira-token-help-dialog';
+import { EntryDialogComponent, filtrarSugestoes } from './entry-dialog';
 import { PeriodStore } from './period-store';
 import { ProjetosDialogComponent } from './projetos-dialog';
 
@@ -145,5 +146,120 @@ describe('EntryDialogComponent', () => {
     const opcoes = (fixture.componentInstance as unknown as { projetos(): string[] }).projetos();
     expect(opcoes).toEqual(['ABC', 'XYZ']);
     expect(el.querySelector('[data-testid="editar-projetos"]')!.textContent).toContain('Editar lista');
+  });
+
+  describe('sugestões do Ticket (RF19, RN21)', () => {
+    function abrirLista(el: HTMLElement, fixture: { detectChanges(): void }, texto?: string) {
+      const campo = el.querySelector('[data-testid="ticket"]') as HTMLInputElement;
+      campo.focus();
+      if (texto !== undefined) {
+        campo.value = texto;
+        campo.dispatchEvent(new Event('input'));
+      }
+      campo.dispatchEvent(new Event('focusin'));
+      fixture.detectChanges();
+    }
+    const opcoes = () => [...document.querySelectorAll<HTMLElement>('mat-option')];
+    const grupos = () => [...document.querySelectorAll('mat-optgroup')].map((g) => g.getAttribute('label'));
+
+    it('carrega a guardada na hora e depois pede a consulta sem forçar', async () => {
+      const { api, el } = await montar();
+      expect(api.sugestoes).toHaveBeenCalled();
+      await vi.waitFor(() => expect(api.atualizarSugestoes).toHaveBeenCalledWith(false));
+      expect(el.querySelector('[data-testid="situacao-jira"]')?.textContent).toContain('Conectado');
+    });
+
+    it('grupos Jira e Recentes; escolher preenche Ticket, Atividade e Projeto/Sistema (RN18, RN19)', async () => {
+      const { el, fixture, comp } = await montar();
+      await fixture.whenStable();
+      comp.form.controls['ticket'].setValue('');
+      abrirLista(el, fixture, '');
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(opcoes().length).toBe(3);
+      });
+      expect(grupos()).toEqual(['Jira', 'Recentes']);
+      expect(opcoes()[0].textContent).toContain('ABC-1');
+      expect(opcoes()[0].textContent).toContain('Em andamento');
+
+      opcoes().find((o) => o.textContent?.includes('ABC-2'))!.click();
+      fixture.detectChanges();
+      expect(comp.form.controls['ticket'].value).toBe('ABC-2');
+      expect(comp.form.controls['atividade'].value).toBe('Revisar XYZ');
+      expect(comp.form.controls['projetoSistema'].value).toBe('XYZ');
+    });
+
+    it('digitar filtra; sem sugestão o campo continua livre e salva (RN21)', async () => {
+      const { el, fixture, comp, api, ref } = await montar();
+      abrirLista(el, fixture, 'relat');
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(opcoes().map((o) => o.textContent?.trim().slice(0, 5))).toEqual(['ABC-1']);
+      });
+      abrirLista(el, fixture, 'ABC-999');
+      fixture.detectChanges();
+      expect(opcoes()).toEqual([]);
+      comp.form.controls['atividade'].setValue('Reunião');
+      (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+      await vi.waitFor(() => expect(ref.close).toHaveBeenCalledWith('salvo'));
+      expect(api.salvarLinha).toHaveBeenCalledWith(expect.objectContaining({ ticket: 'ABC-999', atividade: 'Reunião' }));
+    });
+
+    it('filtrarSugestoes busca na chave, no resumo e na atividade', () => {
+      const lista = sugestoes().jira;
+      expect(filtrarSugestoes(lista, '  ')).toBe(lista);
+      expect(filtrarSugestoes(lista, 'abc-2').map((s) => s.ticket)).toEqual(['ABC-2']);
+      expect(filtrarSugestoes(lista, 'XYZ').map((s) => s.ticket)).toEqual(['ABC-2']);
+    });
+
+    it('Atualizar força a consulta e mostra "Consultando" enquanto espera', async () => {
+      const api = apiFalsa();
+      const { el, fixture } = await montar({ api });
+      await vi.waitFor(() => expect(api.atualizarSugestoes).toHaveBeenCalledTimes(1));
+      let responder: (v: unknown) => void = () => undefined;
+      api.atualizarSugestoes.mockImplementationOnce(() => new Promise((r) => (responder = r)));
+      (el.querySelector('[data-testid="atualizar-sugestoes"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(api.atualizarSugestoes).toHaveBeenLastCalledWith(true);
+      expect(el.querySelector('[data-testid="situacao-jira"]')?.textContent).toContain('Consultando');
+      expect((el.querySelector('[data-testid="atualizar-sugestoes"]') as HTMLButtonElement).disabled).toBe(true);
+      responder(sugestoes({ situacao: situacaoJira({ estado: 'sem-resposta' }) }));
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(el.querySelector('[data-testid="situacao-jira"]')?.textContent).toContain('Jira sem resposta');
+      });
+    });
+
+    it('token expirado na lista abre a ajuda sem fechar a edição (RF20)', async () => {
+      const api = apiFalsa();
+      const expirado = sugestoes({ situacao: situacaoJira({ estado: 'token-invalido' }) });
+      api.sugestoes.mockResolvedValue(expirado);
+      api.atualizarSugestoes.mockResolvedValue(expirado);
+      const { el, fixture, abrir, ref } = await montar({ api });
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(el.querySelector('button[data-testid="situacao-jira"]')).not.toBeNull();
+      });
+      (el.querySelector('button[data-testid="situacao-jira"]') as HTMLButtonElement).click();
+      expect(abrir).toHaveBeenCalledWith(JiraTokenHelpDialogComponent, expect.anything());
+      expect(ref.close).not.toHaveBeenCalled();
+    });
+
+    it('falha do Jira nunca trava a tela (RN21)', async () => {
+      const api = apiFalsa();
+      api.sugestoes.mockRejectedValueOnce(new Error('banco fechado'));
+      const { el } = await montar({ api });
+      expect(api.atualizarSugestoes).not.toHaveBeenCalled();
+      expect(el.querySelector('[data-testid="situacao-jira"]')?.textContent).toContain('Não configurado');
+      expect(el.querySelector('[role="alert"]')).toBeNull();
+
+      TestBed.resetTestingModule();
+      const outra = apiFalsa();
+      outra.atualizarSugestoes.mockRejectedValueOnce(new Error('rede'));
+      const tela = await montar({ api: outra });
+      await vi.waitFor(() => expect(outra.atualizarSugestoes).toHaveBeenCalled());
+      tela.fixture.detectChanges();
+      expect(tela.el.querySelector('[data-testid="situacao-jira"]')?.textContent).toContain('Conectado');
+    });
   });
 });

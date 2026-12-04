@@ -82,3 +82,10 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+.jira-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+}
