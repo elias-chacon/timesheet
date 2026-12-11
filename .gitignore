@@ -10,3 +10,6 @@ frontend/coverage
 .scannerwork
 coverage
 dist
+
+# Recurso do Windows gerado e apagado pelo build (generate:syso)
+*.syso

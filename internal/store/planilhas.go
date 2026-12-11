@@ -19,16 +19,8 @@ const colunasLancamento = `id, planilha_id, data, ordem, ajuste, projeto_sistema
 func (s *Store) CriarPlanilha(ctx context.Context, p domain.Planilha, linhas []domain.Lancamento) (int64, error) {
 	var id int64
 	err := s.emTransacao(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `INSERT INTO planilha (inicio, fim, titulo, cab_titulo, cab_colaborador,
-			cab_projeto, cab_perfil, coluna_inicial, logo_id, logo_fundo, origem, criada_em)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			formatarData(p.Inicio), formatarData(p.Fim), p.Titulo, p.Cabecalho.Titulo, p.Cabecalho.Colaborador,
-			p.Cabecalho.Projeto, p.Cabecalho.Perfil, p.ColunaInicial, idOuNulo(p.LogoID), p.LogoFundo, string(p.Origem),
-			p.CriadaEm.UTC().Format(time.RFC3339))
-		if err != nil {
-			return traduzir(err)
-		}
-		if id, err = res.LastInsertId(); err != nil {
+		var err error
+		if id, err = inserirPlanilha(ctx, tx, p); err != nil {
 			return err
 		}
 		for _, l := range linhas {
@@ -40,6 +32,19 @@ func (s *Store) CriarPlanilha(ctx context.Context, p domain.Planilha, linhas []d
 		return nil
 	})
 	return id, err
+}
+
+func inserirPlanilha(ctx context.Context, ex executor, p domain.Planilha) (int64, error) {
+	res, err := ex.ExecContext(ctx, `INSERT INTO planilha (inicio, fim, titulo, cab_titulo, cab_colaborador,
+		cab_projeto, cab_perfil, coluna_inicial, logo_id, logo_fundo, origem, criada_em)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		formatarData(p.Inicio), formatarData(p.Fim), p.Titulo, p.Cabecalho.Titulo, p.Cabecalho.Colaborador,
+		p.Cabecalho.Projeto, p.Cabecalho.Perfil, p.ColunaInicial, idOuNulo(p.LogoID), p.LogoFundo, string(p.Origem),
+		p.CriadaEm.UTC().Format(time.RFC3339))
+	if err != nil {
+		return 0, traduzir(err)
+	}
+	return res.LastInsertId()
 }
 
 // Planilhas lista todas, da mais recente para a mais antiga (RF05).

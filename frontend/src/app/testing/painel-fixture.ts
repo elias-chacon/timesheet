@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 
 import {
+  AnaliseImportacao,
   ConfigJira,
   ConfigNotificacoes,
   ConfigPadrao,
@@ -142,6 +143,26 @@ export function sugestoes(parcial: Partial<Sugestoes> = {}): Sugestoes {
   };
 }
 
+/** Análise de um xlsx com uma aba nova, uma existente, uma fora do padrão e dois descartes. */
+export function analiseImportacao(parcial: Partial<AnaliseImportacao> = {}): AnaliseImportacao {
+  return {
+    cancelado: false,
+    arquivo: 'timesheet antigo.xlsx',
+    abas: [
+      { titulo: '16-10-2026 a 15-11-2026', linhas: 32, descartadas: 2, completados: 0, existe: true, ignorada: '' },
+      { titulo: '16-02-2026 a 15-03-2026', linhas: 28, descartadas: 0, completados: 1, existe: false, ignorada: '' },
+      { titulo: 'Resumo', linhas: 0, descartadas: 0, completados: 0, existe: false, ignorada: 'sem a tabela do timesheet' },
+    ],
+    ocorrencias: [
+      { aba: '16-10-2026 a 15-11-2026', linha: 39, data: '16/11/2026', motivo: 'data fora do período da aba', descartada: true },
+      { aba: '16-10-2026 a 15-11-2026', linha: 12, data: '19/10/2026', motivo: 'ajuste ignorado: "x"', descartada: false },
+    ],
+    projetosNovos: ['DEF'],
+    padraoDe: '',
+    ...parcial,
+  };
+}
+
 /** TimesheetApi falso, com respostas configuráveis por teste. */
 export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
   return {
@@ -189,5 +210,15 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
     sugestoes: vi.fn().mockResolvedValue(sugestoes()),
     atualizarSugestoes: vi.fn().mockResolvedValue(sugestoes()),
     abrirPaginaTokens: vi.fn().mockResolvedValue(undefined),
+    analisarImportacao: vi.fn().mockResolvedValue(analiseImportacao()),
+    importar: vi.fn().mockResolvedValue({
+      importadas: 1,
+      substituidas: 0,
+      mantidas: 1,
+      projetosIncluidos: ['DEF'],
+      padraoDe: '',
+      planilhaId: 2,
+      aviso: '',
+    }),
   } satisfies Record<keyof TimesheetApi, unknown>;
 }

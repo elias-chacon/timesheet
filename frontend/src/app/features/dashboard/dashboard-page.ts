@@ -2,13 +2,24 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { firstValueFrom } from 'rxjs';
 
-import { ConfigPadrao, Linha, Pedido, ResultadoExportacao, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
+import {
+  AnaliseImportacao,
+  ConfigPadrao,
+  Linha,
+  Pedido,
+  ResultadoExportacao,
+  ResultadoImportacao,
+  TimesheetApi,
+  mensagemDeErro,
+} from '../../core/timesheet-api';
 import { DateBrPipe, dataBr } from '../../shared/ui/date-br.pipe';
 import { TsCellDef, TsCellSave, TsColumn, TsDataTableComponent } from '../../shared/ui/ts-data-table';
 import { TsEmptyStateComponent } from '../../shared/ui/ts-empty-state';
 import { TsStatusChipComponent } from '../../shared/ui/ts-status-chip';
 import { DestinatariosDialogComponent } from '../destinatarios/destinatarios-dialog';
+import { ImportDialogComponent, resumoDaImportacao } from '../importacao/import-dialog';
 import { DadosConfiguracoes, SettingsDialogComponent } from '../settings/settings-dialog';
 import { EntryDialogComponent, ResultadoEdicao } from './entry-dialog';
 import { PeriodHeaderComponent } from './period-header';
@@ -59,6 +70,7 @@ export class DashboardPage {
     [l.fimDeSemana ? 'ts-row-muted' : '', l.data === this.hoje() ? 'ts-row-marked' : ''].join(' ');
 
   protected readonly exportando = signal(false);
+  protected readonly importando = signal(false);
 
   private readonly hoje = computed(() => this.store.painel()?.dias.find((d) => d.hoje)?.data ?? '');
   protected readonly pendencias = computed(() => this.store.painel()?.indicadores.pendencias ?? 0);
@@ -176,6 +188,41 @@ export class DashboardPage {
       this.avisos.open(mensagemDeErro(erro), 'Fechar', { duration: 8000 });
     } finally {
       this.exportando.set(false);
+    }
+  }
+
+  /**
+   * Arquivo > Importar xlsx (RF12), até existir o menu nativo: o Go pergunta o
+   * arquivo e analisa; o diálogo mostra o relatório (RN09) e grava ao confirmar.
+   */
+  protected async importar(): Promise<void> {
+    if (this.importando()) {
+      return;
+    }
+    this.importando.set(true);
+    try {
+      const analise = await this.api.analisarImportacao();
+      if (analise.cancelado) {
+        return;
+      }
+      const resultado = await firstValueFrom(
+        this.dialog
+          .open<ImportDialogComponent, AnaliseImportacao, ResultadoImportacao>(ImportDialogComponent, {
+            data: analise,
+            width: '760px',
+            maxWidth: 'calc(100vw - 32px)',
+            maxHeight: 'calc(100vh - 32px)',
+          })
+          .afterClosed(),
+      );
+      if (resultado && resultado.importadas > 0) {
+        await this.store.importado(resultado.planilhaId);
+        this.avisos.open(resumoDaImportacao(resultado), undefined, { duration: 4000 });
+      }
+    } catch (erro) {
+      this.avisos.open(mensagemDeErro(erro), 'Fechar', { duration: 8000 });
+    } finally {
+      this.importando.set(false);
     }
   }
 

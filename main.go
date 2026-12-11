@@ -71,6 +71,16 @@ func main() {
 		application.NewService(app.NewPlanilhaService(banco, time.Now)),
 		application.NewService(app.NewPadraoService(banco, time.Now)),
 		application.NewService(app.NewDestinatarioService(banco)),
+		application.NewService(app.NewImportacaoService(banco,
+			app.EscolhaDeImportacao(os.Getenv, func() (string, error) {
+				return application.Get().Dialog.OpenFile().
+					SetTitle("Importar xlsx").
+					CanChooseFiles(true).
+					AddFilter("Planilha do Excel (*.xlsx)", "*.xlsx").
+					AttachToWindow(janela).
+					PromptForSingleSelection()
+			}),
+			time.Now)),
 		application.NewService(app.NewExportacaoService(banco,
 			app.EscolhaDeArquivo(os.Getenv, func(nome, dir string) (string, error) {
 				return application.Get().Dialog.SaveFile().

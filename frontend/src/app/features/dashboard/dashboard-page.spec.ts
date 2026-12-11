@@ -1,7 +1,10 @@
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { of } from 'rxjs';
 
 import { TimesheetApi } from '../../core/timesheet-api';
-import { apiFalsa, linha, painel } from '../../testing/painel-fixture';
+import { analiseImportacao, apiFalsa, linha, painel } from '../../testing/painel-fixture';
+import { ImportDialogComponent } from '../importacao/import-dialog';
 import { DashboardPage, avisoDoPadrao } from './dashboard-page';
 
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -196,5 +199,35 @@ describe('DashboardPage', () => {
     await montar(api);
     await vi.waitFor(() => expect(document.querySelector('app-entry-dialog')).not.toBeNull());
     expect(api.abrirHoje).toHaveBeenCalledTimes(1);
+  });
+
+  it('Importar xlsx: analisa, abre o relatório e abre a planilha importada (RF12)', async () => {
+    const api = apiFalsa([]);
+    const resultado = { importadas: 1, substituidas: 0, mantidas: 0, projetosIncluidos: [], padraoDe: '', planilhaId: 2, aviso: '' };
+    const abrir = vi.fn(() => ({ afterClosed: () => of(resultado) }));
+    TestBed.configureTestingModule({ imports: [DashboardPage], providers: [{ provide: TimesheetApi, useValue: api }] });
+    TestBed.overrideProvider(MatDialog, { useValue: { open: abrir, openDialogs: [] } });
+    const fixture = TestBed.createComponent(DashboardPage);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const botao = () => [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Importar xlsx')!;
+
+    api.planilhas.mockResolvedValue([{ id: 2, titulo: '16-02-2026 a 15-03-2026', inicio: '', fim: '' }]);
+    botao().click();
+    await vi.waitFor(() => expect(api.painel).toHaveBeenCalledWith(2));
+    expect(abrir).toHaveBeenCalledWith(ImportDialogComponent, expect.objectContaining({ data: analiseImportacao() }));
+    fixture.detectChanges();
+    expect(el.textContent).not.toContain('Nenhuma planilha ainda');
+
+    // Cancelado no diálogo do sistema: nada abre; erro do Go vira aviso.
+    abrir.mockClear();
+    api.analisarImportacao.mockResolvedValueOnce(analiseImportacao({ cancelado: true }));
+    botao().click();
+    await fixture.whenStable();
+    expect(abrir).not.toHaveBeenCalled();
+    api.analisarImportacao.mockRejectedValueOnce(new Error('o arquivo não é uma planilha xlsx válida'));
+    botao().click();
+    await vi.waitFor(() => expect(document.body.textContent).toContain('não é uma planilha xlsx válida'));
   });
 });

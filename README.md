@@ -9,7 +9,7 @@
 [![Plataformas](https://img.shields.io/badge/plataformas-Windows%20%7C%20Linux%20%7C%20macOS-0068cc)](https://github.com/elias-chacon/timesheet/releases)
 [![Licença](https://img.shields.io/github/license/elias-chacon/timesheet?label=licen%C3%A7a)](LICENSE)
 
-Aplicativo desktop (Windows, Linux e macOS) que preenche o timesheet mensal (período do dia 16 ao dia 15) e exporta a planilha `.xlsx` do período.
+Aplicativo desktop (Windows, Linux e macOS) que preenche o timesheet mensal (período do dia 16 ao dia 15), importa as abas de um `.xlsx` de timesheet já usado e exporta a planilha `.xlsx` do período.
 
 Autor: **Elias Alves Chacon**. Código aberto sob a [GPL-3.0](LICENSE).
 
@@ -38,6 +38,7 @@ wails3 task build          # build do sistema atual em bin/
 go test ./...              # testes Go
 cd frontend; npm test      # testes Angular (Vitest, sem navegador)
 wails3 task e2e            # e2e no executável real (Windows; Playwright por CDP, ver e2e/README.md)
+go run ./tools/amostra-xlsx amostra.xlsx  # xlsx de exemplo para testar o "Importar xlsx" (dados fictícios)
 ```
 
 Linux e macOS compilam a partir de qualquer sistema, sem CGO, com o backend `purego` do Wails:
@@ -54,6 +55,7 @@ go build -tags production,purego -o bin/timesheet-linux-amd64
 | `main.go` | inicialização do Wails: janela, instância única, serviços |
 | `internal/app` | serviços expostos ao frontend (bindings) |
 | `internal/domain` | entidades e regras de negócio, sem E/S |
+| `internal/xlsx` | exportação e leitura (importação) do `.xlsx` com excelize; `amostra/` gera o xlsx fictício dos testes |
 | `internal/store` | SQLite (`modernc.org/sqlite`, sem CGO): migrações embutidas em `internal/store/migracoes/`, repositórios; banco em `%APPDATA%\Timesheet` (Windows), `~/.config/Timesheet` (Linux), `~/Library/Application Support/Timesheet` (macOS) |
 | `frontend/` | Angular; `src/app/core/timesheet-api.ts` é o único ponto que chama os bindings |
 | `build/` | configuração e tarefas de build/empacotamento por sistema (Taskfile do Wails) |

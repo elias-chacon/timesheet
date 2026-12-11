@@ -67,6 +67,14 @@ export class PeriodStore {
     this.painel.set(await this.api.painel(nova.id));
   }
 
+  /** Depois de importar: recarrega períodos e lista e abre a planilha importada mais recente (RF12). */
+  async importado(planilhaId: number): Promise<void> {
+    const [planilhas, projetos] = await Promise.all([this.api.planilhas(), this.api.projetosSistemas()]);
+    this.planilhas.set(planilhas);
+    this.projetosSistemas.set(projetos);
+    this.painel.set(await this.api.painel(planilhaId));
+  }
+
   /** Grava um campo editado inline; o painel volta recalculado. */
   async salvarCampo(linha: Linha, campo: CampoInline, valor: string): Promise<void> {
     this.painel.set(await this.api.salvarLinha({ ...linha, [campo]: valor }));

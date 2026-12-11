@@ -15,6 +15,10 @@ export interface AppEmExecucao {
   reabrir(): Promise<Page>;
   /** Pasta usada como %APPDATA% (banco em Timesheet\timesheet.db). */
   dados: string;
+  /** Pasta onde o "Exportar xlsx" grava sem o diálogo (TIMESHEET_E2E_EXPORT_DIR). */
+  exportacoes: string;
+  /** Arquivo que o "Importar xlsx" lê sem o diálogo (TIMESHEET_E2E_IMPORT_FILE). */
+  importacao: string;
 }
 
 function portaLivre(): Promise<number> {
@@ -36,9 +40,12 @@ class Execucao {
   private browser?: Browser;
 
   readonly exportacoes: string;
+  /** Arquivo que o "Importar xlsx" lê, sem o diálogo "Abrir" (TIMESHEET_E2E_IMPORT_FILE). */
+  readonly importacao: string;
 
   constructor(readonly dados: string) {
     this.exportacoes = join(dados, 'exportados');
+    this.importacao = join(dados, 'importar.xlsx');
     mkdirSync(this.exportacoes);
   }
 
@@ -53,6 +60,7 @@ class Execucao {
         APPDATA: this.dados,
         TIMESHEET_E2E_CDP_PORT: String(porta),
         TIMESHEET_E2E_EXPORT_DIR: this.exportacoes,
+        TIMESHEET_E2E_IMPORT_FILE: this.importacao,
       },
       stdio: 'ignore',
     });
@@ -115,6 +123,7 @@ export const test = base.extend<{ app: AppEmExecucao }>({
       page: await execucao.abrir(),
       dados: execucao.dados,
       exportacoes: execucao.exportacoes,
+      importacao: execucao.importacao,
       reabrir: async () => {
         await execucao.fechar();
         app.page = await execucao.abrir();

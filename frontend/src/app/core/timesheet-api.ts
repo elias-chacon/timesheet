@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { Events } from '@wailsio/runtime';
 
 import {
+  AnaliseImportacao as AnaliseImportacaoGo,
   ConfigJira,
   ConfigNotificacoes,
   ConfigPadrao as ConfigPadraoGo,
@@ -22,11 +23,14 @@ import {
   ResultadoExportacao,
   ResumoPlanilha,
   SistemaService,
+  ImportacaoService,
   JiraService,
+  ResultadoImportacao as ResultadoImportacaoGo,
   Sugestoes as SugestoesGo,
 } from '../../../bindings/github.com/elias-chacon/timesheet/internal/app';
 
 export type {
+  AbaAnalisada,
   Cabecalho,
   ConfigJira,
   ConfigNotificacoes,
@@ -70,6 +74,16 @@ export type Sugestoes = Omit<SugestoesGo, 'jira' | 'recentes'> & {
 function sugestoesDoGo(s: SugestoesGo): Sugestoes {
   return { ...s, jira: s.jira ?? [], recentes: s.recentes ?? [] };
 }
+
+/** Análise do xlsx a importar, com listas sempre presentes (RF12, RN09). */
+export type AnaliseImportacao = Omit<AnaliseImportacaoGo, 'abas' | 'ocorrencias' | 'projetosNovos'> & {
+  abas: NonNullable<AnaliseImportacaoGo['abas']>;
+  ocorrencias: NonNullable<AnaliseImportacaoGo['ocorrencias']>;
+  projetosNovos: string[];
+};
+
+/** O que a importação gravou. */
+export type ResultadoImportacao = Omit<ResultadoImportacaoGo, 'projetosIncluidos'> & { projetosIncluidos: string[] };
 
 /** Página da Atlassian onde o dono da conta cria o token (RN24; domain.PaginaTokensAtlassian). */
 export const PAGINA_TOKENS = 'https://id.atlassian.com/manage-profile/security/api-tokens';
@@ -259,6 +273,18 @@ export class TimesheetApi {
   /** Abre a página de tokens da Atlassian no navegador padrão (RF20). */
   abrirPaginaTokens(): Promise<void> {
     return JiraService.AbrirPaginaTokens();
+  }
+
+  /** Arquivo > Importar xlsx: pergunta o arquivo e mostra o que entra, sem gravar (RF12, RN09). */
+  async analisarImportacao(): Promise<AnaliseImportacao> {
+    const a = await ImportacaoService.AnalisarImportacao();
+    return { ...a, abas: a.abas ?? [], ocorrencias: a.ocorrencias ?? [], projetosNovos: a.projetosNovos ?? [] };
+  }
+
+  /** Grava a última análise; períodos existentes só se estiverem em substituir (RN09). */
+  async importar(substituir: string[]): Promise<ResultadoImportacao> {
+    const r = await ImportacaoService.Importar(substituir);
+    return { ...r, projetosIncluidos: r.projetosIncluidos ?? [] };
   }
 
   /** Grava só a lista de Projetos/Sistemas; devolve a lista normalizada. */
