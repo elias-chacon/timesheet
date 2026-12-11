@@ -7,7 +7,7 @@ import (
 
 // Erros da aba Sistema (RF17) e da exportação pela bandeja (RF16).
 var (
-	ErrInicioExigido     = errors.New(`o lembrete "Ao entrar no Windows" exige Iniciar com o Windows ligado`)
+	ErrInicioExigido     = errors.New(`o lembrete ao entrar no sistema exige Iniciar com o sistema ligado`)
 	ErrSemPeriodoFechado = errors.New("nenhum período fechado para exportar")
 )
 

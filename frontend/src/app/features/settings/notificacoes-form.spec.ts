@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
+import { NomeDoSistema, SISTEMA } from '../../core/sistema';
 import { TimesheetApi } from '../../core/timesheet-api';
 import { apiFalsa } from '../../testing/painel-fixture';
 import { NotificacoesFormComponent } from './notificacoes-form';
@@ -13,10 +14,13 @@ interface Acesso {
   salvar(): Promise<void>;
 }
 
-async function montar(api = apiFalsa()) {
+async function montar(api = apiFalsa(), sistema: NomeDoSistema = 'Windows') {
   TestBed.configureTestingModule({
     imports: [NotificacoesFormComponent],
-    providers: [{ provide: TimesheetApi, useValue: api }],
+    providers: [
+      { provide: TimesheetApi, useValue: api },
+      { provide: SISTEMA, useValue: sistema },
+    ],
   });
   const fixture = TestBed.createComponent(NotificacoesFormComponent);
   fixture.detectChanges();
@@ -79,5 +83,16 @@ describe('NotificacoesFormComponent', () => {
     api.testarNotificacao.mockRejectedValueOnce(new Error('notificações desativadas no Windows'));
     botao.click();
     await vi.waitFor(() => expect(atualizar().querySelector('[role="status"]')?.textContent).toContain('desativadas'));
+  });
+
+  it('no macOS os textos e o resultado do teste citam o macOS', async () => {
+    const { el, atualizar } = await montar(apiFalsa(), 'macOS');
+    expect(el.textContent).toContain('Ao entrar no macOS');
+    expect(el.textContent).toContain('Iniciar com o macOS');
+    expect(el.textContent).not.toContain('Windows');
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Testar notificação'))!.click();
+    await vi.waitFor(() =>
+      expect(atualizar().querySelector('[role="status"]')?.textContent).toContain('confira as notificações do macOS'),
+    );
   });
 });

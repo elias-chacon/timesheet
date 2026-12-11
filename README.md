@@ -92,7 +92,13 @@ wails3 task ci:all   # gera localmente os pacotes em dist/ (depois de um wails3 
 | `timesheet-VERSAO-linux-amd64.tar.gz` | binário, `.desktop`, ícone, LEIA-ME |
 | `timesheet-VERSAO-macos-arm64.zip`, `-amd64.zip` | `Timesheet.app` sem assinatura da Apple |
 
-Cada pacote tem um `.sha256`. Linux e macOS compilam sem CGO (`-tags purego`); macOS ainda precisa ser testado num Mac real.
+Cada pacote tem um `.sha256`. Linux e macOS compilam sem CGO (`-tags purego`); macOS ainda precisa ser testado num Mac real. O Linux foi validado no WSL (Debian 13, GTK 4.18, WebKitGTK 2.54): pacotes, bandeja, toast, iniciar com o sistema e cofre; falta instalar o `.deb` num Ubuntu e o `.rpm` num Fedora.
+
+O cofre de senhas real tem um teste à parte, que sobrescreve a entrada `Timesheet`/`jira` e por isso só roda numa sessão descartável (no Linux, `dbus-run-session` com um `gnome-keyring-daemon` próprio):
+
+```sh
+TIMESHEET_TESTE_COFRE=sessao-isolada go test ./internal/app -run TestCofreDoSistemaReal -v
+```
 
 ## Pipelines
 

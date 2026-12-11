@@ -1,3 +1,5 @@
 * text=auto
 # Scripts executados no Linux (CI, pacotes .deb/.rpm) precisam de LF.
 *.sh text eol=lf
+# Arquivos que entram nos pacotes do Linux: o desktop-file-validate recusa CRLF.
+build/linux/desktop text eol=lf

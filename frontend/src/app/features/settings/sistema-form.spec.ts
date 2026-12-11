@@ -1,15 +1,19 @@
 import { TestBed } from '@angular/core/testing';
 
+import { NomeDoSistema, SISTEMA } from '../../core/sistema';
 import { TimesheetApi } from '../../core/timesheet-api';
 import { apiFalsa } from '../../testing/painel-fixture';
 import { SistemaFormComponent } from './sistema-form';
 
 const esperar = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
-async function montar(api = apiFalsa(), travarInicio = false) {
+async function montar(api = apiFalsa(), travarInicio = false, sistema: NomeDoSistema = 'Windows') {
   TestBed.configureTestingModule({
     imports: [SistemaFormComponent],
-    providers: [{ provide: TimesheetApi, useValue: api }],
+    providers: [
+      { provide: TimesheetApi, useValue: api },
+      { provide: SISTEMA, useValue: sistema },
+    ],
   });
   const fixture = TestBed.createComponent(SistemaFormComponent);
   fixture.componentRef.setInput('travarInicio', travarInicio);
@@ -27,6 +31,13 @@ async function montar(api = apiFalsa(), travarInicio = false) {
 }
 
 describe('SistemaFormComponent', () => {
+  it('os textos usam o nome do sistema em que o app roda', async () => {
+    const { el } = await montar(apiFalsa(), false, 'Linux');
+    expect(el.textContent).toContain('Iniciar com o Linux');
+    expect(el.textContent).toContain('ao entrar no Linux');
+    expect(el.textContent).not.toContain('Windows');
+  });
+
   it('mostra o que está gravado e salva as três opções (RF17)', async () => {
     const { fixture, chave, clicar, api } = await montar();
     expect(chave('iniciar-sistema').getAttribute('aria-checked')).toBe('false');

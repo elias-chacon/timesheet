@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 
+import { SISTEMA } from '../../core/sistema';
 import { ConfigSistema, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
 
 /**
- * Configurações > Sistema (RF17): iniciar com o Windows, ícone na bandeja e
+ * Configurações > Sistema (RF17): iniciar com o sistema, ícone na bandeja e
  * minimizar para a bandeja. Regras finais no Go (RN11, RN16); o diálogo chama
  * salvar() junto com as outras abas.
  */
@@ -25,13 +26,13 @@ import { ConfigSistema, TimesheetApi, mensagemDeErro } from '../../core/timeshee
           [disabled]="travarInicio()"
           (change)="iniciar.set($event.checked)"
         >
-          Iniciar com o Windows
+          Iniciar com o {{ sistema }}
         </mat-slide-toggle>
         <p class="hint">
           @if (travarInicio()) {
-            Obrigatório com o lembrete "Ao entrar no Windows" (aba Notificações).
+            Obrigatório com o lembrete "Ao entrar no {{ sistema }}" (aba Notificações).
           } @else {
-            Abre o Timesheet ao entrar no Windows, só com o ícone na bandeja (ou minimizado, sem a bandeja).
+            Abre o Timesheet ao entrar no {{ sistema }}, só com o ícone na bandeja (ou minimizado, sem a bandeja).
           }
         </p>
 
@@ -83,8 +84,10 @@ import { ConfigSistema, TimesheetApi, mensagemDeErro } from '../../core/timeshee
 })
 export class SistemaFormComponent {
   private readonly api = inject(TimesheetApi);
+  /** Nome do sistema nos textos: o Timesheet roda no Windows, no macOS e no Linux. */
+  protected readonly sistema = inject(SISTEMA);
 
-  /** Modo logon escolhido na aba Notificações: Iniciar com o Windows fica ligado e travado (RN11). */
+  /** Modo logon escolhido na aba Notificações: Iniciar com o sistema fica ligado e travado (RN11). */
   readonly travarInicio = input(false);
 
   protected readonly carregando = signal(true);
@@ -93,7 +96,7 @@ export class SistemaFormComponent {
   protected readonly bandeja = signal(true);
   protected readonly minimizar = signal(true);
 
-  /** O que vale agora para Iniciar com o Windows (a aba Notificações mostra o mesmo). */
+  /** O que vale agora para Iniciar com o sistema (a aba Notificações mostra o mesmo). */
   readonly iniciarAtual = computed(() => this.travarInicio() || this.iniciar());
   /** RN16: sem ícone na bandeja não há para onde minimizar. */
   protected readonly minimizarAtual = computed(() => this.bandeja() && this.minimizar());

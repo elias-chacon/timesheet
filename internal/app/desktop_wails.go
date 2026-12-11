@@ -72,6 +72,12 @@ func (b *BandejaWails) Mostrar() {
 	}
 	t := application.Get().SystemTray.New()
 	t.SetTooltip("Timesheet")
+	// Linux: sem rótulo, o Wails publica o Title do StatusNotifierItem como
+	// "Wails" e o painel mostra esse nome (visto na validação no Linux,
+	// 2026-12-11). No macOS o rótulo apareceria escrito ao lado do ícone.
+	if runtime.GOOS == "linux" {
+		t.SetLabel("Timesheet")
+	}
 	if runtime.GOOS != "windows" && len(b.icone) > 0 {
 		t.SetIcon(b.icone)
 	}

@@ -193,3 +193,33 @@ func TestOrigemComDestinoESha256Avulso(t *testing.T) {
 		t.Fatal("origem com destino inexistente deveria falhar")
 	}
 }
+
+// O .desktop entra no .deb, no .rpm e no .tar.gz. Linha só com espaço e CRLF
+// são erro para o desktop-file-validate (achados na validação no Linux, 2026-12-11).
+func TestArquivoDesktop(t *testing.T) {
+	conteudo, err := os.ReadFile(filepath.Join("..", "..", "build", "linux", "desktop"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(conteudo), "\r") {
+		t.Fatal("CRLF: o desktop-file-validate só aceita LF (.gitattributes fixa eol=lf)")
+	}
+	linhas := strings.Split(strings.TrimRight(string(conteudo), "\n"), "\n")
+	if linhas[0] != "[Desktop Entry]" {
+		t.Errorf("primeira linha = %q", linhas[0])
+	}
+	chaves := map[string]bool{}
+	for i, l := range linhas[1:] {
+		chave, _, ok := strings.Cut(l, "=")
+		if !ok || l != strings.TrimSpace(l) || chave == "" {
+			t.Errorf("linha %d inválida: %q", i+2, l)
+			continue
+		}
+		chaves[chave] = true
+	}
+	for _, k := range []string{"Type", "Name", "Exec", "Icon"} {
+		if !chaves[k] {
+			t.Errorf("falta %s", k)
+		}
+	}
+}

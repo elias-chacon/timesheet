@@ -7,6 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
 
+import { SISTEMA } from '../../core/sistema';
 import { ConfigNotificacoes, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
 
 type Modo = 'desligado' | 'logon' | 'horario';
@@ -34,7 +35,7 @@ type Modo = 'desligado' | 'logon' | 'horario';
         <h3 id="sec-lembrete">Lembrete diário</h3>
         <mat-radio-group class="modos" [formControl]="modo" aria-labelledby="sec-lembrete">
           <mat-radio-button value="desligado">Desligado</mat-radio-button>
-          <mat-radio-button value="logon">Ao entrar no Windows</mat-radio-button>
+          <mat-radio-button value="logon">Ao entrar no {{ sistema }}</mat-radio-button>
           <mat-radio-button value="horario">Horário</mat-radio-button>
         </mat-radio-group>
 
@@ -52,13 +53,13 @@ type Modo = 'desligado' | 'logon' | 'horario';
         }
 
         <mat-checkbox [checked]="iniciarMarcado()" disabled data-testid="iniciar-com-sistema">
-          Iniciar com o Windows
+          Iniciar com o {{ sistema }}
         </mat-checkbox>
         <p class="hint">
           @if (modoAtual() === 'logon') {
             Obrigatório neste modo: o app abre no logon e mostra o lembrete.
           } @else {
-            Ligado automaticamente ao escolher "Ao entrar no Windows"; muda na aba Sistema.
+            Ligado automaticamente ao escolher "Ao entrar no {{ sistema }}"; muda na aba Sistema.
           }
         </p>
 
@@ -122,6 +123,8 @@ type Modo = 'desligado' | 'logon' | 'horario';
 })
 export class NotificacoesFormComponent {
   private readonly api = inject(TimesheetApi);
+  /** Nome do sistema nos textos: o Timesheet roda no Windows, no macOS e no Linux. */
+  protected readonly sistema = inject(SISTEMA);
 
   protected readonly modo = new FormControl<Modo>('desligado', { nonNullable: true });
   protected readonly horario = new FormControl('', {
@@ -132,14 +135,14 @@ export class NotificacoesFormComponent {
   protected readonly testando = signal(false);
   protected readonly resultadoTeste = signal('');
   private readonly iniciarGravado = signal(false);
-  /** Iniciar com o Windows como está na aba Sistema (ainda não salvo). */
+  /** Iniciar com o sistema como está na aba Sistema (ainda não salvo). */
   readonly iniciarComSistema = input<boolean | undefined>(undefined);
   private readonly adiarMin = signal(30);
 
   protected readonly modoAtual = toSignal(this.modo.valueChanges, { initialValue: this.modo.value });
-  /** Modo "Ao entrar no Windows" escolhido (a aba Sistema trava Iniciar com o Windows). */
+  /** Modo "Ao entrar no sistema" escolhido (a aba Sistema trava Iniciar com o sistema). */
   readonly modoLogon = computed(() => this.modoAtual() === 'logon');
-  /** RN11: no modo logon, Iniciar com o Windows fica marcado e travado. */
+  /** RN11: no modo logon, Iniciar com o sistema fica marcado e travado. */
   protected readonly iniciarMarcado = computed(() => this.modoLogon() || (this.iniciarComSistema() ?? this.iniciarGravado()));
 
   constructor() {
@@ -178,7 +181,7 @@ export class NotificacoesFormComponent {
     this.resultadoTeste.set('');
     try {
       await this.api.testarNotificacao();
-      this.resultadoTeste.set('Notificação enviada. Se não aparecer, confira as notificações do Windows.');
+      this.resultadoTeste.set(`Notificação enviada. Se não aparecer, confira as notificações do ${this.sistema}.`);
     } catch (e) {
       this.resultadoTeste.set(mensagemDeErro(e));
     } finally {
