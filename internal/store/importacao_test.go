@@ -76,3 +76,27 @@ func TestImportar(t *testing.T) {
 		t.Errorf("rollback projetos = %v", nomes)
 	}
 }
+
+func TestImportarDiasDePlanilhaExistente(t *testing.T) {
+	s, _ := abrir(t)
+	id, err := s.CriarPlanilha(ctx, planilha("2026-10-16", "2026-11-15"), []domain.Lancamento{
+		{Data: dia("2026-10-16"), Ordem: 1, Ticket: "APP-1"},
+		{Data: dia("2026-10-17"), Ordem: 1},
+		{Data: dia("2026-10-17"), Ordem: 2, Ticket: "APP-2"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Só o dia 17 recebe a aba (RN26); o 16 fica como está; dia sem linha é ignorado (RN25).
+	err = s.Importar(ctx, Importacao{Dias: []DiaImportado{
+		{PlanilhaID: id, Lancamentos: []domain.Lancamento{{Data: dia("2026-10-17"), Ordem: 1, Ticket: "XLSX-1"}}},
+		{PlanilhaID: id},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	linhas, _ := s.Lancamentos(ctx, id)
+	if len(linhas) != 2 || linhas[0].Ticket != "APP-1" || linhas[1].Ticket != "XLSX-1" {
+		t.Errorf("linhas = %+v", linhas)
+	}
+}

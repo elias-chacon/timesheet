@@ -2,13 +2,14 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 
 import { expect, test } from './app';
+import { COL, celula, editarInline, linhaDaData } from './painel';
 
 // O xlsx importado é a amostra neutra de internal/xlsx/amostra (layout novo,
 // layout antigo e uma aba fora do padrão), gerada na hora por tools/amostra-xlsx.
 // No e2e o "Importar xlsx" lê TIMESHEET_E2E_IMPORT_FILE sem abrir o diálogo (DT-14).
 const REPOSITORIO = resolve(__dirname, '..', '..');
 
-test('Importar xlsx: relatório com as linhas fora do período, períodos no combobox e substituição pedida (RF12, RN09)', async ({
+test('Importar xlsx: relatório com as linhas fora do período, períodos no combobox e merge só dos dias diferentes (RF12, RN09, RN26)', async ({
   app,
 }) => {
   test.setTimeout(120_000); // go run compila o gerador na primeira vez
@@ -48,17 +49,33 @@ test('Importar xlsx: relatório com as linhas fora do período, períodos no com
   await expect(page.getByRole('option')).toHaveText([/^\s*16-10-2026 a 15-11-2026 mais recente/, /^\s*16-02-2026 a 15-03-2026\s*$/]);
   await page.keyboard.press('Escape');
 
-  // De novo: os períodos já existem e só entram se marcados para substituir (RN09).
+  // De novo, sem mudar nada: os dois períodos já existem e estão iguais (RN26).
   await page.getByRole('button', { name: 'Importar xlsx' }).click();
   dialogo = page.locator('app-import-dialog');
+  await expect(dialogo.getByTestId('situacao-16-10-2026 a 15-11-2026')).toHaveText('sem diferenças');
+  await expect(dialogo.getByTestId('situacao-16-02-2026 a 15-03-2026')).toHaveText('sem diferenças');
+  await expect(dialogo.getByTestId('conflitos')).toHaveCount(0);
+  await expect(dialogo.getByTestId('confirmar-importacao')).toBeDisabled();
+  await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+
+  // O usuário muda o ticket de 16/10 no app: só esse dia diverge e pede escolha.
+  await editarInline(page, '16/10/2026', COL.ticket, 'APP-9');
+  await page.getByRole('button', { name: 'Importar xlsx' }).click();
+  dialogo = page.locator('app-import-dialog');
+  await expect(dialogo.getByTestId('situacao-16-10-2026 a 15-11-2026')).toHaveText('1 dia diferente');
+  const conflito = dialogo.getByTestId('conflito-16-10-2026 a 15-11-2026|2026-10-16');
+  await expect(conflito).toContainText('16/10/2026');
+  await expect(conflito).toContainText('ABC · APP-9');
+  await expect(conflito).toContainText('ABC · ABC-1');
   const confirmar = dialogo.getByTestId('confirmar-importacao');
-  await expect(confirmar).toHaveText('Importar (0)');
-  await expect(confirmar).toBeDisabled();
-  await dialogo.getByTestId('substituir-16-02-2026 a 15-03-2026').getByRole('checkbox').check();
+  await expect(confirmar).toBeDisabled(); // padrão: fica o app
+  await dialogo.getByTestId('usar-xlsx-16-10-2026 a 15-11-2026|2026-10-16').click();
   await expect(confirmar).toHaveText('Importar (1)');
   await confirmar.click();
-  await expect(dialogo.getByTestId('resultado-importacao')).toContainText('1 planilha importada (1 substituída)');
-  await expect(dialogo.getByTestId('resultado-importacao')).toContainText('1 período já existente foi mantido');
+  const resultado = dialogo.getByTestId('resultado-importacao');
+  await expect(resultado).toContainText('1 período existente atualizado (1 dia do xlsx)');
+  await expect(resultado).toContainText('1 período já existente ficou como estava');
   await dialogo.getByRole('button', { name: 'Fechar' }).click();
-  await expect(page.getByTestId('titulo-planilha')).toHaveText('16-02-2026 a 15-03-2026');
+  await expect(page.getByTestId('titulo-planilha')).toHaveText('16-10-2026 a 15-11-2026');
+  await expect(celula(linhaDaData(page, '16/10/2026'), COL.ticket)).toHaveText('ABC-1');
 });

@@ -52,8 +52,37 @@ type AbaAnalisada struct {
 	Linhas      int    `json:"linhas"`      // linhas da aba que entram
 	Descartadas int    `json:"descartadas"` // linhas fora do período ou sem data (RN09)
 	Completados int    `json:"completados"` // dias do período sem linha na aba, incluídos vazios
-	Existe      bool   `json:"existe"`      // período já está no banco: pergunta se substitui (RN09)
 	Ignorada    string `json:"ignorada"`    // por que a aba fica de fora; vazio = importável
+
+	// Período que já está no banco: comparação dia a dia com o app (RN26).
+	Existe    bool          `json:"existe"`
+	Iguais    int           `json:"iguais"`    // dias iguais: nada muda
+	SoNoApp   int           `json:"soNoApp"`   // preenchidos só no app: ficam
+	DoXlsx    int           `json:"doXlsx"`    // vazios no app: recebem a aba sem perguntar
+	Conflitos []ConflitoDia `json:"conflitos"` // preenchidos nos dois e diferentes: o usuário escolhe
+}
+
+// ConflitoDia mostra as linhas preenchidas de um dia no app e na aba (RN26).
+type ConflitoDia struct {
+	Data string        `json:"data"` // aaaa-mm-dd
+	App  []LinhaResumo `json:"app"`
+	Xlsx []LinhaResumo `json:"xlsx"`
+}
+
+// LinhaResumo: campos digitados de uma linha, para comparar na tela.
+type LinhaResumo struct {
+	Ajuste         string `json:"ajuste"`
+	ProjetoSistema string `json:"projetoSistema"`
+	Ticket         string `json:"ticket"`
+	ElementoPEP    string `json:"elementoPep"`
+	Atividade      string `json:"atividade"`
+	Tarefa         string `json:"tarefa"`
+}
+
+// EscolhaImportacao: dias em conflito de uma aba em que o usuário quer a aba (RN26).
+type EscolhaImportacao struct {
+	Aba        string   `json:"aba"`
+	DiasDoXlsx []string `json:"diasDoXlsx"` // aaaa-mm-dd; os demais conflitos ficam com o app
 }
 
 // AnaliseImportacao é o que o arquivo traz, antes de gravar (RF12, RN09).
@@ -68,16 +97,17 @@ type AnaliseImportacao struct {
 
 // ResultadoImportacao diz o que foi gravado.
 type ResultadoImportacao struct {
-	Importadas        int      `json:"importadas"`
-	Substituidas      int      `json:"substituidas"`
-	Mantidas          int      `json:"mantidas"` // já existiam e não foram substituídas
+	Importadas        int      `json:"importadas"` // planilhas novas
+	Mescladas         int      `json:"mescladas"`  // períodos existentes com dias trocados pela aba (RN26)
+	DiasDoXlsx        int      `json:"diasDoXlsx"` // total de dias trocados nesses períodos
+	Mantidas          int      `json:"mantidas"`   // já existiam e nada mudou
 	ProjetosIncluidos []string `json:"projetosIncluidos"`
 	PadraoDe          string   `json:"padraoDe"`
 	PlanilhaID        int64    `json:"planilhaId"` // a mais recente importada, para a tela mostrar
 	Aviso             string   `json:"aviso"`      // o que não pôde ser aplicado (lista, padrão)
 }
 
-// ImportacaoService importa um xlsx existente para o banco (RF12, RN09):
+// ImportacaoService importa um xlsx existente para o banco (RF12, RN09, RN26):
 // AnalisarImportacao lê e mostra o que entra; Importar grava o que o usuário confirmou.
 type ImportacaoService struct {
 	banco *Banco
@@ -142,11 +172,20 @@ func (s *ImportacaoService) AnalisarImportacao(ctx context.Context) (AnaliseImpo
 		noArquivo[a.Planilha.Inicio] = true
 		preparadas = append(preparadas, a)
 		r.Ocorrencias = append(r.Ocorrencias, a.Ocorrencias...)
-		resumo := AbaAnalisada{Titulo: a.Nome, Ignorada: a.Ignorada}
+		resumo := AbaAnalisada{Titulo: a.Nome, Ignorada: a.Ignorada, Conflitos: []ConflitoDia{}}
 		if a.Ignorada == "" {
 			resumo.Linhas = len(a.Lancamentos) - a.Completados
 			resumo.Completados = a.Completados
-			resumo.Existe = existentes[a.Planilha.Inicio]
+			if id, existe := existentes[a.Planilha.Inicio]; existe {
+				m, err := mesclaDoBanco(ctx, st, id, a)
+				if err != nil {
+					return AnaliseImportacao{}, err
+				}
+				resumo.Existe, resumo.Iguais, resumo.SoNoApp, resumo.DoXlsx = true, m.Iguais, m.SoNoApp, len(m.DoXlsx)
+				for _, c := range m.Conflitos {
+					resumo.Conflitos = append(resumo.Conflitos, ConflitoDia{Data: domain.ChaveDoDia(c.Data), App: resumir(c.App), Xlsx: resumir(c.Xlsx)})
+				}
+			}
 		}
 		for _, o := range a.Ocorrencias {
 			if o.Descartada {
@@ -169,11 +208,12 @@ func (s *ImportacaoService) AnalisarImportacao(ctx context.Context) (AnaliseImpo
 	return r, nil
 }
 
-// Importar grava as abas da última análise numa transação (RF12). Período já
-// existente só é substituído se estiver em substituir (RN09); os demais ficam.
+// Importar grava as abas da última análise numa transação (RF12). Período novo
+// entra inteiro; em período existente entram os dias vazios no app e os
+// conflitos escolhidos em escolhas, comparados de novo com o banco agora (RN26).
 // A lista de Projetos/Sistemas ganha os nomes novos e, com o padrão ainda
 // vazio, o cabeçalho da aba mais recente vira o padrão.
-func (s *ImportacaoService) Importar(ctx context.Context, substituir []string) (ResultadoImportacao, error) {
+func (s *ImportacaoService) Importar(ctx context.Context, escolhas []EscolhaImportacao) (ResultadoImportacao, error) {
 	s.mu.Lock()
 	pend := s.pendente
 	s.mu.Unlock()
@@ -196,18 +236,27 @@ func (s *ImportacaoService) Importar(ctx context.Context, substituir []string) (
 		if a.Ignorada != "" {
 			continue
 		}
-		if existentes[a.Planilha.Inicio] {
-			if !slices.Contains(substituir, a.Nome) {
-				r.Mantidas++
-				continue
-			}
-			r.Substituidas++
+		id, existe := existentes[a.Planilha.Inicio]
+		if !existe {
+			gravar = append(gravar, a)
+			imp.Planilhas = append(imp.Planilhas, store.PlanilhaImportada{Planilha: a.Planilha, Lancamentos: a.Lancamentos, Logo: logoValida(a.Logo)})
+			continue
 		}
+		dias, err := diasEscolhidos(ctx, st, id, a, escolhas)
+		if err != nil {
+			return ResultadoImportacao{}, err
+		}
+		if len(dias) == 0 {
+			r.Mantidas++
+			continue
+		}
+		r.Mescladas++
+		r.DiasDoXlsx += len(dias)
 		gravar = append(gravar, a)
-		imp.Planilhas = append(imp.Planilhas, store.PlanilhaImportada{Planilha: a.Planilha, Lancamentos: a.Lancamentos, Logo: logoValida(a.Logo)})
+		imp.Dias = append(imp.Dias, dias...)
 	}
 	r.Importadas = len(imp.Planilhas)
-	if r.Importadas == 0 {
+	if len(gravar) == 0 {
 		return r, nil
 	}
 
@@ -294,16 +343,62 @@ func lerXlsx(caminho string) ([]domain.AbaImportada, error) {
 	return xlsx.Ler(bytes.NewReader(conteudo))
 }
 
-func periodosExistentes(ctx context.Context, st *store.Store) (map[time.Time]bool, error) {
+// periodosExistentes: início do período → id da planilha no banco.
+func periodosExistentes(ctx context.Context, st *store.Store) (map[time.Time]int64, error) {
 	planilhas, err := st.Planilhas(ctx)
 	if err != nil {
 		return nil, err
 	}
-	existe := map[time.Time]bool{}
+	existe := map[time.Time]int64{}
 	for _, p := range planilhas {
-		existe[p.Inicio] = true
+		existe[p.Inicio] = p.ID
 	}
 	return existe, nil
+}
+
+// mesclaDoBanco compara a aba com as linhas que a planilha tem agora (RN26).
+func mesclaDoBanco(ctx context.Context, st *store.Store, planilhaID int64, a domain.AbaPreparada) (domain.Mescla, error) {
+	doApp, err := st.Lancamentos(ctx, planilhaID)
+	if err != nil {
+		return domain.Mescla{}, err
+	}
+	return domain.MesclarDias(doApp, a.Lancamentos), nil
+}
+
+// diasEscolhidos: dias do período existente que recebem a aba — os vazios no
+// app sempre, os em conflito só se o usuário escolheu a aba (RN26).
+func diasEscolhidos(ctx context.Context, st *store.Store, planilhaID int64, a domain.AbaPreparada, escolhas []EscolhaImportacao) ([]store.DiaImportado, error) {
+	m, err := mesclaDoBanco(ctx, st, planilhaID, a)
+	if err != nil {
+		return nil, err
+	}
+	var querXlsx []string
+	for _, e := range escolhas {
+		if e.Aba == a.Nome {
+			querXlsx = append(querXlsx, e.DiasDoXlsx...)
+		}
+	}
+	var dias []store.DiaImportado
+	for _, d := range m.DoXlsx {
+		dias = append(dias, store.DiaImportado{PlanilhaID: planilhaID, Lancamentos: d.Xlsx})
+	}
+	for _, d := range m.Conflitos {
+		if slices.Contains(querXlsx, domain.ChaveDoDia(d.Data)) {
+			dias = append(dias, store.DiaImportado{PlanilhaID: planilhaID, Lancamentos: d.Xlsx})
+		}
+	}
+	return dias, nil
+}
+
+// resumir: só as linhas preenchidas, com os campos que o usuário compara.
+func resumir(linhas []domain.Lancamento) []LinhaResumo {
+	r := []LinhaResumo{}
+	for _, l := range linhas {
+		if !domain.LinhaVazia(l) {
+			r = append(r, LinhaResumo{Ajuste: l.Ajuste, ProjetoSistema: l.ProjetoSistema, Ticket: l.Ticket, ElementoPEP: l.ElementoPEP, Atividade: l.Atividade, Tarefa: l.Tarefa})
+		}
+	}
+	return r
 }
 
 // projetosDas: listas das abas importáveis, na ordem do arquivo.

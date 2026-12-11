@@ -215,7 +215,8 @@ export class DashboardPage {
           })
           .afterClosed(),
       );
-      if (resultado && resultado.importadas > 0) {
+      // Merge (RN26) muda dias de planilha existente sem importar nenhuma nova: recarrega também.
+      if (resultado && resultado.importadas + resultado.mescladas > 0) {
         await this.store.importado(resultado.planilhaId);
         this.avisos.open(resumoDaImportacao(resultado), undefined, { duration: 4000 });
       }

@@ -203,7 +203,7 @@ describe('DashboardPage', () => {
 
   it('Importar xlsx: analisa, abre o relatório e abre a planilha importada (RF12)', async () => {
     const api = apiFalsa([]);
-    const resultado = { importadas: 1, substituidas: 0, mantidas: 0, projetosIncluidos: [], padraoDe: '', planilhaId: 2, aviso: '' };
+    const resultado = { importadas: 1, mescladas: 0, diasDoXlsx: 0, mantidas: 0, projetosIncluidos: [], padraoDe: '', planilhaId: 2, aviso: '' };
     const abrir = vi.fn(() => ({ afterClosed: () => of(resultado) }));
     TestBed.configureTestingModule({ imports: [DashboardPage], providers: [{ provide: TimesheetApi, useValue: api }] });
     TestBed.overrideProvider(MatDialog, { useValue: { open: abrir, openDialogs: [] } });
@@ -219,6 +219,15 @@ describe('DashboardPage', () => {
     expect(abrir).toHaveBeenCalledWith(ImportDialogComponent, expect.objectContaining({ data: analiseImportacao() }));
     fixture.detectChanges();
     expect(el.textContent).not.toContain('Nenhuma planilha ainda');
+
+    // Só merge em período existente (RN26): nenhuma nova, mas a tela recarrega a planilha.
+    api.planilhas.mockResolvedValue([
+      { id: 3, titulo: '16-10-2026 a 15-11-2026', inicio: '', fim: '' },
+      { id: 2, titulo: '16-02-2026 a 15-03-2026', inicio: '', fim: '' },
+    ]);
+    abrir.mockReturnValueOnce({ afterClosed: () => of({ ...resultado, importadas: 0, mescladas: 1, diasDoXlsx: 1, planilhaId: 3 }) });
+    botao().click();
+    await vi.waitFor(() => expect(api.painel).toHaveBeenCalledWith(3));
 
     // Cancelado no diálogo do sistema: nada abre; erro do Go vira aviso.
     abrir.mockClear();

@@ -19,6 +19,7 @@ Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de ne
 - Bandeja e Configurações > Sistema (RF16, RF17): ícone na bandeja com Configurações de notificação, Inserir task, Exportar xlsx (último período fechado), Desativar bandeja e Sair; clique no ícone mostra a janela. Aba Sistema com Iniciar com o Windows (travado no modo "Ao entrar no Windows"), Mostrar ícone na bandeja e Minimizar para a bandeja, aplicados ao salvar. Pedidos da bandeja e do toast ficam guardados até a tela abrir.
 - Sugestões do Jira (RF18–RF20): Configurações > Jira com Usar Jira, URL (só https, reduzida ao site), e-mail, token de API guardado no cofre de senhas do sistema (Gerenciador de Credenciais, Secret Service, Chaveiro), filtro JQL com Restaurar filtro padrão, Testar conexão e Remover token; situação do Jira (Conectado, Token inválido ou expirado, Sem acesso, Jira sem resposta, Não configurado); ajuda "Como criar o token do Jira" com link para a página da Atlassian. Campo Ticket da tela de edição sugere as tasks do Jira (em andamento primeiro) e os tickets recentes; escolher preenche Atividade e Projeto/Sistema. Só leitura (GET), consulta em segundo plano com limite de 5 s e última consulta guardada.
 - Importar xlsx (RF12): botão no estado sem planilha e na barra da tabela abre um `.xlsx` de timesheet já usado (layout novo, com coluna de ajuste, e antigo, sem ela) e mostra, antes de gravar, as abas que entram, as que ficam de fora e por quê, e as linhas descartadas ou ajustadas; períodos já existentes só são substituídos se marcados. Dias do período sem linha entram vazios, a lista de Projetos/Sistemas ganha os nomes da validação da aba e o padrão vazio recebe cabeçalho e logo da aba mais recente. Tudo numa transação.
+- Importar xlsx em período que já existe faz merge por dia: dias iguais não mudam, dia vazio no app recebe o xlsx, dia vazio no xlsx fica como está e só os dias preenchidos e diferentes nos dois lados aparecem para escolher App ou xlsx (padrão: App; "Usar xlsx em todos" e "Manter app em todos"). Sai a opção de substituir o período inteiro.
 - RN08: Nome do arquivo exportado: timesheet-<aaaa>-<mm-dd>-ate-<mm-dd>-<colaborador>-<computador>.xlsx
 - RN10: Lembrete diário: no máximo um por dia (fora adiamentos), não aparece em sábado, domingo nem em dia com ausência; aparece mesmo com o dia lançado
 - RN11: Modo Ao entrar no Windows: liga e trava Iniciar com o Windows; lembrete na primeira verificação do dia após o logon
@@ -36,6 +37,7 @@ Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de ne
 - RN23: URL do Jira só https, normalizada para o site
 - RN24: Ajuda para criar o token com link direto para a página da Atlassian
 - RN09: Importação: linha com data fora do período da aba (ou sem data) fica de fora e é listada; período já existente só é substituído se o usuário marcar; aba repetida no arquivo fica de fora
+- RN26: Importação em período existente: merge por dia, com escolha só nos dias preenchidos e diferentes nos dois lados
 
 ## 1.5.6
 

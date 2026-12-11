@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/elias-chacon/timesheet/internal/domain"
 	"github.com/elias-chacon/timesheet/internal/xlsx/amostra"
@@ -39,7 +40,7 @@ func novaImportacao(t *testing.T, caminho string) (*ImportacaoService, *Planilha
 func TestImportarAmostra(t *testing.T) {
 	ctx := context.Background()
 	s, planilhas, banco := novaImportacao(t, arquivoAmostra(t))
-	// Período da aba nova já existe no banco (criado pelo app): pergunta (RN09).
+	// Período da aba nova já existe no banco (criado pelo app): compara dia a dia (RN26).
 	if _, err := planilhas.NovaPlanilha(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -69,58 +70,85 @@ func TestImportarAmostra(t *testing.T) {
 		t.Errorf("projetos/padrão = %v %q", a.ProjetosNovos, a.PadraoDe)
 	}
 
-	// Sem substituir: a do app fica; só a antiga entra.
+	// A planilha do app está vazia: os dias preenchidos da aba entram sem perguntar (RN26).
+	if nova.Conflitos == nil || len(nova.Conflitos) != 0 || nova.DoXlsx == 0 || nova.Iguais+nova.DoXlsx != 31 || nova.SoNoApp != 0 {
+		t.Errorf("mescla da aba nova = %+v", nova)
+	}
 	r, err := s.Importar(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Importadas != 1 || r.Substituidas != 0 || r.Mantidas != 1 || r.PadraoDe != amostra.AbaAntiga || r.Aviso != "" {
+	if r.Importadas != 1 || r.Mescladas != 1 || r.DiasDoXlsx != nova.DoXlsx || r.Mantidas != 0 || r.Aviso != "" {
 		t.Errorf("resultado = %+v", r)
 	}
-	if len(r.ProjetosIncluidos) != 0 {
-		t.Errorf("aba antiga não tem lista: %v", r.ProjetosIncluidos)
+	if r.PadraoDe != amostra.AbaNova || !slices.Equal(r.ProjetosIncluidos, amostra.Projetos) {
+		t.Errorf("padrão/projetos = %q %v", r.PadraoDe, r.ProjetosIncluidos)
 	}
 	lista, _ := planilhas.Planilhas(ctx)
-	if len(lista) != 2 || lista[1].Titulo != amostra.AbaAntiga {
-		t.Fatalf("planilhas = %+v", lista)
+	if len(lista) != 2 || r.PlanilhaID != lista[0].ID {
+		t.Fatalf("planilhas = %+v (id %d)", lista, r.PlanilhaID)
 	}
-	if r.PlanilhaID != lista[1].ID {
-		t.Errorf("planilhaId = %d", r.PlanilhaID)
+	painel := painelDe(t, planilhas, lista[0].ID)
+	if len(painel.Linhas) != 32 || painel.Linhas[4].Ticket != "123456" || painel.Linhas[4].Ajuste != "+1h" {
+		t.Errorf("linhas = %d, 20/10 = %+v", len(painel.Linhas), painel.Linhas[4])
+	}
+	if painel.Cabecalho.Colaborador != "" {
+		t.Errorf("cabeçalho da planilha existente não muda: %+v", painel.Cabecalho)
 	}
 	if _, err := s.Importar(ctx, nil); !errors.Is(err, ErrSemAnalise) {
 		t.Errorf("sem análise = %v", err)
 	}
 
-	// De novo, substituindo a nova: linhas do arquivo, lista e padrão já preenchido ficam.
-	if _, err := s.AnalisarImportacao(ctx); err != nil {
+	// O usuário muda o dia 20/10 no app: vira conflito; sem escolher, fica o app.
+	st, _ := banco.store()
+	dia20 := painel.Linhas[4]
+	if _, err := st.SalvarLancamento(ctx, domain.Lancamento{ID: dia20.ID, PlanilhaID: lista[0].ID, Data: data(t, "2026-10-20"), Ordem: dia20.Ordem, Ticket: "APP-1", Atividade: "Do app"}); err != nil {
 		t.Fatal(err)
 	}
-	r, err = s.Importar(ctx, []string{amostra.AbaNova, amostra.AbaAntiga})
+	a, err = s.AnalisarImportacao(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Importadas != 2 || r.Substituidas != 2 || r.Mantidas != 0 || r.PadraoDe != "" || !slices.Equal(r.ProjetosIncluidos, amostra.Projetos) {
-		t.Errorf("substituindo = %+v", r)
+	nova = a.Abas[0]
+	if nova.DoXlsx != 0 || len(nova.Conflitos) != 1 || nova.Conflitos[0].Data != "2026-10-20" ||
+		nova.Conflitos[0].App[0].Ticket != "APP-1" || len(nova.Conflitos[0].Xlsx) != 2 {
+		t.Fatalf("conflito = %+v", nova)
 	}
-	lista, _ = planilhas.Planilhas(ctx)
-	if r.PlanilhaID != lista[0].ID {
-		t.Errorf("mais recente = %+v (id %d)", lista[0], r.PlanilhaID)
+	if r, err = s.Importar(ctx, nil); err != nil || r.Importadas != 0 || r.Mescladas != 0 || r.Mantidas != 2 {
+		t.Errorf("sem escolha = %+v, %v", r, err)
 	}
-	painel := painelDe(t, planilhas, lista[0].ID)
-	if painel.Cabecalho.Colaborador != amostra.Colaborador || painel.Logo == "" {
-		t.Errorf("cabeçalho da aba = %+v, logo %v", painel.Cabecalho, painel.Logo != "")
+	if l := painelDe(t, planilhas, lista[0].ID).Linhas[4]; l.Ticket != "APP-1" {
+		t.Errorf("app mantido = %+v", l)
 	}
-	if len(painel.Linhas) != 32 || painel.Linhas[4].Ticket != "123456" || painel.Linhas[4].Ajuste != "+1h" {
-		t.Errorf("linhas = %d, 20/10 = %+v", len(painel.Linhas), painel.Linhas[4])
+
+	// Escolhendo a aba no conflito: só esse dia volta ao xlsx.
+	if _, err := s.AnalisarImportacao(ctx); err != nil {
+		t.Fatal(err)
 	}
-	st, _ := banco.store()
+	r, err = s.Importar(ctx, []EscolhaImportacao{{Aba: amostra.AbaNova, DiasDoXlsx: []string{"2026-10-20"}}, {Aba: "outra", DiasDoXlsx: []string{"2026-10-21"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Mescladas != 1 || r.DiasDoXlsx != 1 || r.Mantidas != 1 || r.PadraoDe != "" || len(r.ProjetosIncluidos) != 0 {
+		t.Errorf("escolhendo a aba = %+v", r)
+	}
+	painel = painelDe(t, planilhas, lista[0].ID)
+	if len(painel.Linhas) != 32 || painel.Linhas[4].Ticket != "123456" {
+		t.Errorf("20/10 = %+v", painel.Linhas[4])
+	}
 	padrao, _ := st.Padrao(ctx)
-	if padrao.Colaborador != amostra.Colaborador || padrao.Logo != nil {
-		t.Errorf("padrão (da aba antiga, sem logo) = %+v", padrao)
+	if padrao.Colaborador != amostra.Colaborador || padrao.Logo == nil {
+		t.Errorf("padrão (da aba nova, com logo) = %+v", padrao)
 	}
-	if nomes, _ := st.ProjetosSistemas(ctx); !slices.Equal(nomes, amostra.Projetos) {
-		t.Errorf("lista = %v", nomes)
+}
+
+func data(t *testing.T, texto string) time.Time {
+	t.Helper()
+	d, err := time.Parse(domain.FormatoData, texto)
+	if err != nil {
+		t.Fatal(err)
 	}
+	return d
 }
 
 func TestImportacaoCanceladaEErros(t *testing.T) {

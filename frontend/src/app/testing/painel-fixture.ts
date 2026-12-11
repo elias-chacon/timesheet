@@ -143,15 +143,45 @@ export function sugestoes(parcial: Partial<Sugestoes> = {}): Sugestoes {
   };
 }
 
-/** Análise de um xlsx com uma aba nova, uma existente, uma fora do padrão e dois descartes. */
+/** Aba sem período no banco: nada a comparar (RN26). */
+function semMescla() {
+  return { existe: false, iguais: 0, soNoApp: 0, doXlsx: 0, conflitos: [] };
+}
+
+/** Análise de um xlsx: aba existente com 2 dias vazios no app e 2 conflitos, aba nova, aba fora do padrão e dois descartes. */
 export function analiseImportacao(parcial: Partial<AnaliseImportacao> = {}): AnaliseImportacao {
   return {
     cancelado: false,
     arquivo: 'timesheet antigo.xlsx',
     abas: [
-      { titulo: '16-10-2026 a 15-11-2026', linhas: 32, descartadas: 2, completados: 0, existe: true, ignorada: '' },
-      { titulo: '16-02-2026 a 15-03-2026', linhas: 28, descartadas: 0, completados: 1, existe: false, ignorada: '' },
-      { titulo: 'Resumo', linhas: 0, descartadas: 0, completados: 0, existe: false, ignorada: 'sem a tabela do timesheet' },
+      {
+        titulo: '16-10-2026 a 15-11-2026',
+        linhas: 32,
+        descartadas: 2,
+        completados: 0,
+        ignorada: '',
+        existe: true,
+        iguais: 26,
+        soNoApp: 1,
+        doXlsx: 2,
+        conflitos: [
+          {
+            data: '2026-10-20',
+            app: [{ ajuste: '', projetoSistema: 'ABC', ticket: 'APP-1', elementoPep: '', atividade: 'Do app', tarefa: '' }],
+            xlsx: [
+              { ajuste: '+1h', projetoSistema: 'XYZ', ticket: '123456', elementoPep: '', atividade: 'Suporte', tarefa: '' },
+              { ajuste: '', projetoSistema: 'ABC', ticket: 'ABC-2', elementoPep: '', atividade: 'Dev', tarefa: '' },
+            ],
+          },
+          {
+            data: '2026-10-21',
+            app: [{ ajuste: '', projetoSistema: 'ABC', ticket: 'APP-2', elementoPep: '', atividade: 'Outro', tarefa: '' }],
+            xlsx: [{ ajuste: '', projetoSistema: 'ABC', ticket: 'ABC-3', elementoPep: '', atividade: 'Dev', tarefa: '' }],
+          },
+        ],
+      },
+      { titulo: '16-02-2026 a 15-03-2026', linhas: 28, descartadas: 0, completados: 1, ignorada: '', ...semMescla() },
+      { titulo: 'Resumo', linhas: 0, descartadas: 0, completados: 0, ignorada: 'sem a tabela do timesheet', ...semMescla() },
     ],
     ocorrencias: [
       { aba: '16-10-2026 a 15-11-2026', linha: 39, data: '16/11/2026', motivo: 'data fora do período da aba', descartada: true },
@@ -213,7 +243,8 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
     analisarImportacao: vi.fn().mockResolvedValue(analiseImportacao()),
     importar: vi.fn().mockResolvedValue({
       importadas: 1,
-      substituidas: 0,
+      mescladas: 0,
+      diasDoXlsx: 0,
       mantidas: 1,
       projetosIncluidos: ['DEF'],
       padraoDe: '',

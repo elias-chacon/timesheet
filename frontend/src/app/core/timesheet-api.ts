@@ -2,7 +2,11 @@ import { Injectable } from '@angular/core';
 import { Events } from '@wailsio/runtime';
 
 import {
+  AbaAnalisada as AbaAnalisadaGo,
   AnaliseImportacao as AnaliseImportacaoGo,
+  ConflitoDia as ConflitoDiaGo,
+  EscolhaImportacao,
+  LinhaResumo,
   ConfigJira,
   ConfigNotificacoes,
   ConfigPadrao as ConfigPadraoGo,
@@ -30,8 +34,9 @@ import {
 } from '../../../bindings/github.com/elias-chacon/timesheet/internal/app';
 
 export type {
-  AbaAnalisada,
   Cabecalho,
+  EscolhaImportacao,
+  LinhaResumo,
   ConfigJira,
   ConfigNotificacoes,
   SituacaoJira,
@@ -75,9 +80,15 @@ function sugestoesDoGo(s: SugestoesGo): Sugestoes {
   return { ...s, jira: s.jira ?? [], recentes: s.recentes ?? [] };
 }
 
-/** Análise do xlsx a importar, com listas sempre presentes (RF12, RN09). */
+/** Dia preenchido no app e na aba com dados diferentes (RN26). */
+export type ConflitoDia = Omit<ConflitoDiaGo, 'app' | 'xlsx'> & { app: LinhaResumo[]; xlsx: LinhaResumo[] };
+
+/** Aba do xlsx na análise; conflitos só em período que já existe (RN26). */
+export type AbaAnalisada = Omit<AbaAnalisadaGo, 'conflitos'> & { conflitos: ConflitoDia[] };
+
+/** Análise do xlsx a importar, com listas sempre presentes (RF12, RN09, RN26). */
 export type AnaliseImportacao = Omit<AnaliseImportacaoGo, 'abas' | 'ocorrencias' | 'projetosNovos'> & {
-  abas: NonNullable<AnaliseImportacaoGo['abas']>;
+  abas: AbaAnalisada[];
   ocorrencias: NonNullable<AnaliseImportacaoGo['ocorrencias']>;
   projetosNovos: string[];
 };
@@ -278,12 +289,19 @@ export class TimesheetApi {
   /** Arquivo > Importar xlsx: pergunta o arquivo e mostra o que entra, sem gravar (RF12, RN09). */
   async analisarImportacao(): Promise<AnaliseImportacao> {
     const a = await ImportacaoService.AnalisarImportacao();
-    return { ...a, abas: a.abas ?? [], ocorrencias: a.ocorrencias ?? [], projetosNovos: a.projetosNovos ?? [] };
+    const abas = (a.abas ?? []).map((aba) => ({
+      ...aba,
+      conflitos: (aba.conflitos ?? []).map((c) => ({ ...c, app: c.app ?? [], xlsx: c.xlsx ?? [] })),
+    }));
+    return { ...a, abas, ocorrencias: a.ocorrencias ?? [], projetosNovos: a.projetosNovos ?? [] };
   }
 
-  /** Grava a última análise; períodos existentes só se estiverem em substituir (RN09). */
-  async importar(substituir: string[]): Promise<ResultadoImportacao> {
-    const r = await ImportacaoService.Importar(substituir);
+  /**
+   * Grava a última análise: períodos novos inteiros; nos existentes, os dias
+   * vazios no app e os conflitos em que o usuário escolheu o xlsx (RN26).
+   */
+  async importar(escolhas: EscolhaImportacao[]): Promise<ResultadoImportacao> {
+    const r = await ImportacaoService.Importar(escolhas);
     return { ...r, projetosIncluidos: r.projetosIncluidos ?? [] };
   }
 
