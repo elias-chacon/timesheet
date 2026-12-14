@@ -2,7 +2,7 @@
 
 Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de negócio (`RN##`) concluída; BUILD sobe a cada build e não zera. A seção da versão marcada em tag vira a descrição da Release no GitHub e no GitLab.
 
-## Não publicado
+## 1.23.24
 
 - Configurações > Padrão da planilha (RF11): cabeçalho com pré-visualização e posição pela coluna inicial (RN06), logo PNG/JPG, jornada diária, rótulos do cabeçalho e das colunas, lista de Projetos/Sistemas; tudo validado no Go e gravado numa transação.
 - Projetos/Sistemas também pela tela de edição do dia ("Editar lista"): incluir, renomear, ordenar e remover; lançamentos gravados mantêm o nome antigo.
