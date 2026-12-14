@@ -16,14 +16,27 @@ import { Destinatario, TimesheetApi, mensagemDeErro } from '../../core/timesheet
 @Component({
   selector: 'app-destinatario-form-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatInputModule],
+  imports: [
+    ReactiveFormsModule,
+    MatDialogModule,
+    MatButtonModule,
+    MatCheckboxModule,
+    MatFormFieldModule,
+    MatInputModule,
+  ],
   template: `
     <h2 mat-dialog-title>{{ original ? 'Editar destinatário' : 'Novo destinatário' }}</h2>
     <form [formGroup]="form" (ngSubmit)="salvar()" id="form-destinatario">
       <mat-dialog-content class="corpo">
         <mat-form-field appearance="outline">
           <mat-label>Nome</mat-label>
-          <input matInput formControlName="nome" autocomplete="off" maxlength="100" cdkFocusInitial />
+          <input
+            matInput
+            formControlName="nome"
+            autocomplete="off"
+            maxlength="100"
+            cdkFocusInitial
+          />
           <mat-error>Obrigatório, até 100 caracteres</mat-error>
         </mat-form-field>
         <mat-form-field appearance="outline">
@@ -44,14 +57,30 @@ import { Destinatario, TimesheetApi, mensagemDeErro } from '../../core/timesheet
     </form>
   `,
   styles: `
-    .corpo { display: flex; flex-direction: column; gap: 4px; min-width: 380px; }
-    .dica { margin: 0; color: var(--ts-text-muted); font-size: 12px; }
-    .erro { margin: 8px 0 0; padding: 8px 12px; border-radius: var(--ts-radius-sm); background: var(--ts-idle-bg); color: var(--ts-idle-fg); }
+    .corpo {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 380px;
+    }
+    .dica {
+      margin: 0;
+      color: var(--ts-text-muted);
+      font-size: 12px;
+    }
+    .erro {
+      margin: 8px 0 0;
+      padding: 8px 12px;
+      border-radius: var(--ts-radius-sm);
+      background: var(--ts-idle-bg);
+      color: var(--ts-idle-fg);
+    }
   `,
 })
 export class DestinatarioFormDialogComponent {
   private readonly api = inject(TimesheetApi);
-  private readonly ref = inject<MatDialogRef<DestinatarioFormDialogComponent, Destinatario>>(MatDialogRef);
+  private readonly ref =
+    inject<MatDialogRef<DestinatarioFormDialogComponent, Destinatario>>(MatDialogRef);
   protected readonly original = inject<Destinatario | null>(MAT_DIALOG_DATA, { optional: true });
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
@@ -76,7 +105,10 @@ export class DestinatarioFormDialogComponent {
     this.ocupado.set(true);
     this.erro.set('');
     try {
-      const salvo = await this.api.salvarDestinatario({ id: this.original?.id ?? 0, ...this.form.getRawValue() });
+      const salvo = await this.api.salvarDestinatario({
+        id: this.original?.id ?? 0,
+        ...this.form.getRawValue(),
+      });
       this.ref.close(salvo);
     } catch (e) {
       const mensagem = mensagemDeErro(e);

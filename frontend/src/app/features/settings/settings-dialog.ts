@@ -1,6 +1,20 @@
-import { ChangeDetectionStrategy, Component, HostListener, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  HostListener,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  FormBuilder,
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -23,7 +37,12 @@ export interface DadosConfiguracoes {
 }
 
 /** Ordem das abas no diálogo. */
-const ABAS: readonly NonNullable<DadosConfiguracoes['aba']>[] = ['padrao', 'notificacoes', 'sistema', 'jira'];
+const ABAS: readonly NonNullable<DadosConfiguracoes['aba']>[] = [
+  'padrao',
+  'notificacoes',
+  'sistema',
+  'jira',
+];
 
 /** Amostras do fundo da logo: tokens do app e cores comuns de marca. */
 const CORES = [
@@ -109,15 +128,22 @@ export class SettingsDialogComponent {
   protected readonly ocupado = signal(false);
   protected readonly erro = signal('');
 
-  private readonly valores = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+  private readonly valores = toSignal(this.form.valueChanges, {
+    initialValue: this.form.getRawValue(),
+  });
   private readonly valoresRotulos = toSignal(this.rotulosForm.valueChanges, { initialValue: {} });
 
-  protected readonly rotulosCabecalho = computed(() => this.rotulos().filter((r) => r.grupo === 'cabecalho'));
-  protected readonly rotulosTabela = computed(() => this.rotulos().filter((r) => r.grupo === 'tabela'));
+  protected readonly rotulosCabecalho = computed(() =>
+    this.rotulos().filter((r) => r.grupo === 'cabecalho'),
+  );
+  protected readonly rotulosTabela = computed(() =>
+    this.rotulos().filter((r) => r.grupo === 'tabela'),
+  );
   protected readonly linhasPrevia = computed(() => {
     const v = this.valores();
     const r = this.valoresRotulos() as Record<string, string | undefined>;
-    const rotulo = (chave: string) => r[chave] || this.rotulos().find((x) => x.chave === chave)?.padrao || '';
+    const rotulo = (chave: string) =>
+      r[chave] || this.rotulos().find((x) => x.chave === chave)?.padrao || '';
     return [
       { rotulo: rotulo('colaborador'), valor: v.colaborador ?? '' },
       { rotulo: rotulo('projeto'), valor: v.projeto ?? '' },
@@ -252,7 +278,10 @@ export class SettingsDialogComponent {
       jornada: config.jornada,
     });
     for (const r of config.rotulos) {
-      this.rotulosForm.addControl(r.chave, new FormControl(r.valor, { nonNullable: true, validators: Validators.maxLength(40) }));
+      this.rotulosForm.addControl(
+        r.chave,
+        new FormControl(r.valor, { nonNullable: true, validators: Validators.maxLength(40) }),
+      );
     }
     this.rotulos.set(config.rotulos);
     this.logo.set(config.logo);

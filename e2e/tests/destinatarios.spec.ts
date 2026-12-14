@@ -9,11 +9,18 @@ async function abrirDestinatarios(page: Page): Promise<Locator> {
   return dialogo;
 }
 
-async function preencher(page: Page, nome: string, email: string, principal = false): Promise<Locator> {
+async function preencher(
+  page: Page,
+  nome: string,
+  email: string,
+  principal = false,
+): Promise<Locator> {
   const form = page.locator('app-destinatario-form-dialog');
   // Espera a animação de abertura e confere os valores: preencher durante a
   // abertura às vezes deixava um campo vazio ("Obrigatório") no Windows do CI.
-  await expect(page.locator('mat-dialog-container.mdc-dialog--open app-destinatario-form-dialog')).toBeVisible();
+  await expect(
+    page.locator('mat-dialog-container.mdc-dialog--open app-destinatario-form-dialog'),
+  ).toBeVisible();
   await expect(async () => {
     await form.getByLabel('Nome').fill(nome);
     await form.getByLabel('E-mail').fill(email);
@@ -31,7 +38,9 @@ function linha(dialogo: Locator, texto: string): Locator {
   return dialogo.locator('tr.mat-mdc-row').filter({ hasText: texto });
 }
 
-test('destinatários: inserir, recusar e-mail inválido ou repetido, editar e excluir (RF07, RF08, RN07)', async ({ app }) => {
+test('destinatários: inserir, recusar e-mail inválido ou repetido, editar e excluir (RF07, RF08, RN07)', async ({
+  app,
+}) => {
   let page = app.page;
   let dialogo = await abrirDestinatarios(page);
   await expect(dialogo.getByText('Nenhum destinatário', { exact: true })).toBeVisible();

@@ -27,7 +27,11 @@ import { ResumoPlanilha } from '../../core/timesheet-api';
     </mat-select>
   `,
   styles: `
-    :host { display: block; flex: none; width: 240px; }
+    :host {
+      display: block;
+      flex: none;
+      width: 240px;
+    }
     mat-select {
       box-sizing: border-box; /* padding e borda dentro dos 240 px: não invade o botão ao lado */
       padding: 6px 12px;
@@ -36,7 +40,11 @@ import { ResumoPlanilha } from '../../core/timesheet-api';
       background: var(--ts-surface);
       font-variant-numeric: tabular-nums;
     }
-    .recente { margin-left: 8px; color: var(--ts-blue-600); font-size: 12px; }
+    .recente {
+      margin-left: 8px;
+      color: var(--ts-blue-600);
+      font-size: 12px;
+    }
   `,
 })
 export class PeriodSelectComponent {

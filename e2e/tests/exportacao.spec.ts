@@ -30,7 +30,9 @@ test('Exportar xlsx grava o período selecionado com o nome da RN08 (RF09)', asy
   await campos.getByLabel('Colaborador').fill('Beltrano Conceição');
   await campos.getByLabel(/^Projeto\W*$/).fill('Projeto X');
   await campos.getByLabel('Perfil').fill('Analista');
-  await dialogo.getByTestId('arquivo-logo').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG_1X1 });
+  await dialogo
+    .getByTestId('arquivo-logo')
+    .setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG_1X1 });
   await dialogo.getByRole('button', { name: 'Laranja #F58220' }).click();
   await dialogo.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(dialogo).toHaveCount(0);

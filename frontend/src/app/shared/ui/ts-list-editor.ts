@@ -28,7 +28,9 @@ import { MatInputModule } from '@angular/material/input';
           <mat-hint class="aviso">Já está na lista</mat-hint>
         }
       </mat-form-field>
-      <button mat-stroked-button type="button" [disabled]="!podeAdicionar()" (click)="adicionar()">Adicionar</button>
+      <button mat-stroked-button type="button" [disabled]="!podeAdicionar()" (click)="adicionar()">
+        Adicionar
+      </button>
     </div>
 
     <ol class="lista" [attr.aria-label]="rotuloLista()">
@@ -44,9 +46,33 @@ import { MatInputModule } from '@angular/material/input';
             (change)="renomear(i, $event)"
             (keydown.enter)="$event.preventDefault(); renomear(i, $event)"
           />
-          <button mat-icon-button type="button" [disabled]="primeiro" [attr.aria-label]="'Subir ' + item" (click)="mover(i, -1)">↑</button>
-          <button mat-icon-button type="button" [disabled]="ultimo" [attr.aria-label]="'Descer ' + item" (click)="mover(i, 1)">↓</button>
-          <button mat-icon-button type="button" class="remover" [attr.aria-label]="'Remover ' + item" (click)="remover(i)">✕</button>
+          <button
+            mat-icon-button
+            type="button"
+            [disabled]="primeiro"
+            [attr.aria-label]="'Subir ' + item"
+            (click)="mover(i, -1)"
+          >
+            ↑
+          </button>
+          <button
+            mat-icon-button
+            type="button"
+            [disabled]="ultimo"
+            [attr.aria-label]="'Descer ' + item"
+            (click)="mover(i, 1)"
+          >
+            ↓
+          </button>
+          <button
+            mat-icon-button
+            type="button"
+            class="remover"
+            [attr.aria-label]="'Remover ' + item"
+            (click)="remover(i)"
+          >
+            ✕
+          </button>
         </li>
       } @empty {
         <li class="vazio">{{ textoVazio() }}</li>
@@ -54,21 +80,78 @@ import { MatInputModule } from '@angular/material/input';
     </ol>
   `,
   styles: `
-    :host { display: block; }
-    .novo { display: flex; align-items: flex-start; gap: 12px; }
-    .novo mat-form-field { flex: 1; }
-    .novo button { margin-top: 10px; }
-    .aviso { color: var(--ts-idle-fg); }
-    .lista { margin: 12px 0 0; padding: 0; list-style: none; border: 1px solid var(--ts-border); border-radius: var(--ts-radius-sm); max-height: 280px; overflow-x: hidden; overflow-y: auto; }
-    .lista button { --mat-icon-button-touch-target-display: none; }
-    li { display: flex; align-items: center; gap: 4px; padding: 2px 8px; border-bottom: 1px solid var(--ts-border); }
-    li:last-child { border-bottom: 0; }
-    .ordem { width: 28px; color: var(--ts-text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-    .nome { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--ts-radius-sm); background: transparent; font: inherit; color: inherit; }
-    .nome:hover { border-color: var(--ts-border); }
-    .nome:focus { border-color: var(--ts-blue-600); outline: none; background: #fff; }
-    .remover { color: #b3261e; }
-    .vazio { padding: 16px; color: var(--ts-text-muted); justify-content: center; }
+    :host {
+      display: block;
+    }
+    .novo {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .novo mat-form-field {
+      flex: 1;
+    }
+    .novo button {
+      margin-top: 10px;
+    }
+    .aviso {
+      color: var(--ts-idle-fg);
+    }
+    .lista {
+      margin: 12px 0 0;
+      padding: 0;
+      list-style: none;
+      border: 1px solid var(--ts-border);
+      border-radius: var(--ts-radius-sm);
+      max-height: 280px;
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+    .lista button {
+      --mat-icon-button-touch-target-display: none;
+    }
+    li {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-bottom: 1px solid var(--ts-border);
+    }
+    li:last-child {
+      border-bottom: 0;
+    }
+    .ordem {
+      width: 28px;
+      color: var(--ts-text-muted);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .nome {
+      flex: 1;
+      min-width: 0;
+      padding: 6px 8px;
+      border: 1px solid transparent;
+      border-radius: var(--ts-radius-sm);
+      background: transparent;
+      font: inherit;
+      color: inherit;
+    }
+    .nome:hover {
+      border-color: var(--ts-border);
+    }
+    .nome:focus {
+      border-color: var(--ts-blue-600);
+      outline: none;
+      background: #fff;
+    }
+    .remover {
+      color: #b3261e;
+    }
+    .vazio {
+      padding: 16px;
+      color: var(--ts-text-muted);
+      justify-content: center;
+    }
   `,
 })
 export class TsListEditorComponent {
@@ -96,7 +179,9 @@ export class TsListEditorComponent {
     const campo = evento.target as HTMLInputElement;
     const atual = this.itens()[indice];
     const novo = campo.value.trim();
-    const repetido = this.itens().some((item, i) => i !== indice && item.toLowerCase() === novo.toLowerCase());
+    const repetido = this.itens().some(
+      (item, i) => i !== indice && item.toLowerCase() === novo.toLowerCase(),
+    );
     if (!novo || repetido) {
       campo.value = atual;
     } else if (novo !== atual) {

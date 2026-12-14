@@ -34,7 +34,12 @@ export async function primeiroDiaPendente(page: Page): Promise<string> {
   return (await celula(linha, COL.data).innerText()).trim();
 }
 
-export async function editarInline(page: Page, data: string, coluna: number, valor: string): Promise<void> {
+export async function editarInline(
+  page: Page,
+  data: string,
+  coluna: number,
+  valor: string,
+): Promise<void> {
   await celula(linhaDaData(page, data), coluna).click();
   const campo = page.locator('ts-inline-edit-cell input');
   await campo.fill(valor);

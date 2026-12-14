@@ -81,20 +81,28 @@ function sugestoesDoGo(s: SugestoesGo): Sugestoes {
 }
 
 /** Dia preenchido no app e na aba com dados diferentes (RN26). */
-export type ConflitoDia = Omit<ConflitoDiaGo, 'app' | 'xlsx'> & { app: LinhaResumo[]; xlsx: LinhaResumo[] };
+export type ConflitoDia = Omit<ConflitoDiaGo, 'app' | 'xlsx'> & {
+  app: LinhaResumo[];
+  xlsx: LinhaResumo[];
+};
 
 /** Aba do xlsx na análise; conflitos só em período que já existe (RN26). */
 export type AbaAnalisada = Omit<AbaAnalisadaGo, 'conflitos'> & { conflitos: ConflitoDia[] };
 
 /** Análise do xlsx a importar, com listas sempre presentes (RF12, RN09, RN26). */
-export type AnaliseImportacao = Omit<AnaliseImportacaoGo, 'abas' | 'ocorrencias' | 'projetosNovos'> & {
+export type AnaliseImportacao = Omit<
+  AnaliseImportacaoGo,
+  'abas' | 'ocorrencias' | 'projetosNovos'
+> & {
   abas: AbaAnalisada[];
   ocorrencias: NonNullable<AnaliseImportacaoGo['ocorrencias']>;
   projetosNovos: string[];
 };
 
 /** O que a importação gravou. */
-export type ResultadoImportacao = Omit<ResultadoImportacaoGo, 'projetosIncluidos'> & { projetosIncluidos: string[] };
+export type ResultadoImportacao = Omit<ResultadoImportacaoGo, 'projetosIncluidos'> & {
+  projetosIncluidos: string[];
+};
 
 /** Página da Atlassian onde o dono da conta cria o token (RN24; domain.PaginaTokensAtlassian). */
 export const PAGINA_TOKENS = 'https://id.atlassian.com/manage-profile/security/api-tokens';

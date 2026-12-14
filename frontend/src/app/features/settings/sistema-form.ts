@@ -32,11 +32,16 @@ import { ConfigSistema, TimesheetApi, mensagemDeErro } from '../../core/timeshee
           @if (travarInicio()) {
             Obrigatório com o lembrete "Ao entrar no {{ sistema }}" (aba Notificações).
           } @else {
-            Abre o Timesheet ao entrar no {{ sistema }}, só com o ícone na bandeja (ou minimizado, sem a bandeja).
+            Abre o Timesheet ao entrar no {{ sistema }}, só com o ícone na bandeja (ou minimizado,
+            sem a bandeja).
           }
         </p>
 
-        <mat-slide-toggle data-testid="mostrar-bandeja" [checked]="bandeja()" (change)="bandeja.set($event.checked)">
+        <mat-slide-toggle
+          data-testid="mostrar-bandeja"
+          [checked]="bandeja()"
+          (change)="bandeja.set($event.checked)"
+        >
           Mostrar ícone na bandeja
         </mat-slide-toggle>
         <p class="hint">Menu com Inserir task, Exportar xlsx e Configurações de notificação.</p>

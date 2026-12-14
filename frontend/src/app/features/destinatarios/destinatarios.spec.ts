@@ -11,7 +11,9 @@ const ana: Destinatario = { id: 1, nome: 'Ana', email: 'ana@empresa.com', princi
 const bruno: Destinatario = { id: 2, nome: 'Bruno', email: 'bruno@empresa.com', principal: false };
 
 const botao = (el: HTMLElement, texto: string) =>
-  [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === texto || b.getAttribute('aria-label') === texto)!;
+  [...el.querySelectorAll('button')].find(
+    (b) => b.textContent?.trim() === texto || b.getAttribute('aria-label') === texto,
+  )!;
 
 describe('DestinatarioFormDialogComponent', () => {
   async function montar(dados: Destinatario | null, api = apiFalsa()) {
@@ -27,7 +29,10 @@ describe('DestinatarioFormDialogComponent', () => {
     const fixture = TestBed.createComponent(DestinatarioFormDialogComponent);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const campo = (nome: string) => el.querySelector<HTMLInputElement>(`[formcontrolname="${nome}"] input, input[formcontrolname="${nome}"]`)!;
+    const campo = (nome: string) =>
+      el.querySelector<HTMLInputElement>(
+        `[formcontrolname="${nome}"] input, input[formcontrolname="${nome}"]`,
+      )!;
     const preencher = (nome: string, valor: string) => {
       campo(nome).value = valor;
       campo(nome).dispatchEvent(new Event('input'));
@@ -44,7 +49,12 @@ describe('DestinatarioFormDialogComponent', () => {
     fixture.detectChanges();
     botao(el, 'Salvar').click();
     await vi.waitFor(() => expect(ref.close).toHaveBeenCalled());
-    expect(api.salvarDestinatario).toHaveBeenCalledWith({ id: 0, nome: 'Carla', email: 'carla@empresa.com', principal: true });
+    expect(api.salvarDestinatario).toHaveBeenCalledWith({
+      id: 0,
+      nome: 'Carla',
+      email: 'carla@empresa.com',
+      principal: true,
+    });
     expect(ref.close.mock.calls[0][0]).toMatchObject({ id: 99, nome: 'Carla' });
   });
 
@@ -91,7 +101,9 @@ describe('DestinatariosDialogComponent', () => {
   async function montar(lista: Destinatario[], respostas: unknown[] = []) {
     const api = apiFalsa();
     api.destinatarios.mockResolvedValue(lista);
-    const abrir = vi.fn((_componente: unknown, _config?: unknown) => ({ afterClosed: () => of(respostas.shift()) }));
+    const abrir = vi.fn((_componente: unknown, _config?: unknown) => ({
+      afterClosed: () => of(respostas.shift()),
+    }));
     TestBed.configureTestingModule({
       imports: [DestinatariosDialogComponent],
       providers: [{ provide: TimesheetApi, useValue: api }],
@@ -117,7 +129,9 @@ describe('DestinatariosDialogComponent', () => {
 
   it('sem nenhum principal mostra o aviso da RN07', async () => {
     const { el } = await montar([bruno]);
-    expect(el.querySelector('[data-testid="sem-principal"]')?.textContent).toContain('Nenhum destinatário principal');
+    expect(el.querySelector('[data-testid="sem-principal"]')?.textContent).toContain(
+      'Nenhum destinatário principal',
+    );
     expect(el.textContent).toContain('1 destinatário');
   });
 

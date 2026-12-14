@@ -26,6 +26,8 @@ describe('imagem', () => {
   });
 
   it('recusa o que não é imagem', async () => {
-    await expect(logoComoDataUrl(new Blob(['x'], { type: 'text/plain' }))).rejects.toThrow('não é uma imagem');
+    await expect(logoComoDataUrl(new Blob(['x'], { type: 'text/plain' }))).rejects.toThrow(
+      'não é uma imagem',
+    );
   });
 });

@@ -25,7 +25,9 @@ async function preencherPadrao(dialogo: Locator): Promise<void> {
   await dialogo.getByRole('tab', { name: 'Notificações' }).click();
 }
 
-test('Notificações: horário validado e gravado; logon trava Iniciar com o Windows (RF13, RN11, RN12)', async ({ app }) => {
+test('Notificações: horário validado e gravado; logon trava Iniciar com o Windows (RF13, RN11, RN12)', async ({
+  app,
+}) => {
   const { page } = app;
   let dialogo = await abrirNotificacoes(page);
   const iniciar = dialogo.getByRole('checkbox', { name: 'Iniciar com o Windows' });
@@ -54,7 +56,9 @@ test('Notificações: horário validado e gravado; logon trava Iniciar com o Win
   await expect(dialogo.getByTestId('lembrete-horario')).toHaveValue('23:59');
 });
 
-test('clique no lembrete abre a tela de hoje, criando a planilha do período (RF14, RN14)', async ({ app }) => {
+test('clique no lembrete abre a tela de hoje, criando a planilha do período (RF14, RN14)', async ({
+  app,
+}) => {
   const { page } = app;
   await expect(page.getByText('Nenhuma planilha ainda')).toBeVisible();
 
@@ -73,5 +77,7 @@ test('clique no lembrete abre a tela de hoje, criando a planilha do período (RF
   await dialogo.getByRole('button', { name: 'Testar notificação' }).click();
   edicao = page.locator('app-entry-dialog');
   await expect(edicao.getByLabel('Ticket')).toHaveValue('PROJ-7');
-  await expect(page.getByText('Dia já tem 1 lançamento(s). Use Dividir dia para incluir outra task')).toBeVisible();
+  await expect(
+    page.getByText('Dia já tem 1 lançamento(s). Use Dividir dia para incluir outra task'),
+  ).toBeVisible();
 });

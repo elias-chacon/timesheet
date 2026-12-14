@@ -52,7 +52,9 @@ test('tela detalhada mostra o cálculo do Go, salva todos os campos e reabre pre
   await expect(dialogo.getByLabel('Tarefa')).toHaveValue('Revisão do diálogo');
 });
 
-test('ajuste inválido mostra o erro do Go e bloqueia Salvar; Cancelar não grava (RN03)', async ({ app }) => {
+test('ajuste inválido mostra o erro do Go e bloqueia Salvar; Cancelar não grava (RN03)', async ({
+  app,
+}) => {
   const { page } = app;
   await criarPrimeiraPlanilha(page);
   const data = await primeiroDiaPendente(page);
@@ -81,10 +83,14 @@ test('ausência escolhida na lista vira chip na tabela (RN04)', async ({ app }) 
   await expect(dialogo.getByLabel('Atividade')).toHaveValue('Atestado');
   await dialogo.getByRole('button', { name: 'Salvar' }).click();
 
-  await expect(celula(linhaDaData(page, data), COL.atividade).locator('ts-status-chip.absence')).toHaveText('Atestado');
+  await expect(
+    celula(linhaDaData(page, data), COL.atividade).locator('ts-status-chip.absence'),
+  ).toHaveText('Atestado');
 });
 
-test('Dividir dia reparte as horas e a linha extra pode ser excluída (RF06, RN02, RN25)', async ({ app }) => {
+test('Dividir dia reparte as horas e a linha extra pode ser excluída (RF06, RN02, RN25)', async ({
+  app,
+}) => {
   const { page } = app;
   await criarPrimeiraPlanilha(page);
   const data = await primeiroDiaPendente(page);

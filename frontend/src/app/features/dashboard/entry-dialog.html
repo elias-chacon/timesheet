@@ -3,7 +3,9 @@
     <h2 mat-dialog-title>Lançamento</h2>
     <p class="sub" data-testid="subtitulo">{{ subtitulo() }}</p>
   </div>
-  <button mat-icon-button type="button" class="fechar" mat-dialog-close aria-label="Fechar">✕</button>
+  <button mat-icon-button type="button" class="fechar" mat-dialog-close aria-label="Fechar">
+    ✕
+  </button>
 </header>
 
 <form [formGroup]="form" (ngSubmit)="salvarEFechar()" id="form-lancamento">
@@ -39,15 +41,41 @@
 
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo-ticket">
       <mat-label>Ticket</mat-label>
-      <input matInput formControlName="ticket" class="mono" maxlength="50" autocomplete="off" data-testid="ticket" [matAutocomplete]="listaTickets" />
-      <mat-autocomplete #listaTickets="matAutocomplete" class="sugestoes-ticket" panelWidth="560px" [hideSingleSelectionIndicator]="true">
+      <input
+        matInput
+        formControlName="ticket"
+        class="mono"
+        maxlength="50"
+        autocomplete="off"
+        data-testid="ticket"
+        [matAutocomplete]="listaTickets"
+      />
+      <mat-autocomplete
+        #listaTickets="matAutocomplete"
+        class="sugestoes-ticket"
+        panelWidth="560px"
+        [hideSingleSelectionIndicator]="true"
+      >
         @if (sugestoesJira().length) {
           <mat-optgroup label="Jira">
             @for (s of sugestoesJira(); track s.ticket) {
-              <mat-option [value]="s.ticket" (onSelectionChange)="escolherSugestao($event, s)" [attr.data-testid]="'sugestao-' + s.ticket">
+              <mat-option
+                [value]="s.ticket"
+                (onSelectionChange)="escolherSugestao($event, s)"
+                [attr.data-testid]="'sugestao-' + s.ticket"
+              >
                 <span class="opcao">
                   <span class="chave mono">{{ s.ticket }}</span>
-                  <ts-status-chip [tipo]="s.categoria === 'indeterminate' ? 'info' : s.categoria === 'done' ? 'success' : 'weekend'">{{ s.situacao }}</ts-status-chip>
+                  <ts-status-chip
+                    [tipo]="
+                      s.categoria === 'indeterminate'
+                        ? 'info'
+                        : s.categoria === 'done'
+                          ? 'success'
+                          : 'weekend'
+                    "
+                    >{{ s.situacao }}</ts-status-chip
+                  >
                   <span class="resumo" [title]="s.resumo">{{ s.resumo }}</span>
                 </span>
               </mat-option>
@@ -57,7 +85,11 @@
         @if (sugestoesRecentes().length) {
           <mat-optgroup label="Recentes">
             @for (s of sugestoesRecentes(); track s.ticket) {
-              <mat-option [value]="s.ticket" (onSelectionChange)="escolherSugestao($event, s)" [attr.data-testid]="'recente-' + s.ticket">
+              <mat-option
+                [value]="s.ticket"
+                (onSelectionChange)="escolherSugestao($event, s)"
+                [attr.data-testid]="'recente-' + s.ticket"
+              >
                 <span class="opcao">
                   <span class="chave mono">{{ s.ticket }}</span>
                   @if (s.projetoSistema) {
@@ -72,7 +104,15 @@
       </mat-autocomplete>
       <mat-hint class="jira-hint">
         <app-jira-status-badge [situacao]="situacaoJira()" />
-        <button type="button" class="link" data-testid="atualizar-sugestoes" [disabled]="consultando()" (click)="atualizarSugestoes()">Atualizar</button>
+        <button
+          type="button"
+          class="link"
+          data-testid="atualizar-sugestoes"
+          [disabled]="consultando()"
+          (click)="atualizarSugestoes()"
+        >
+          Atualizar
+        </button>
       </mat-hint>
     </mat-form-field>
 
@@ -114,8 +154,12 @@
   </mat-dialog-content>
 
   <mat-dialog-actions class="acoes">
-    <button mat-button type="button" class="excluir" [disabled]="ocupado()" (click)="excluir()">Excluir linha</button>
-    <button mat-stroked-button type="button" [disabled]="ocupado()" (click)="dividirDia()">Dividir dia</button>
+    <button mat-button type="button" class="excluir" [disabled]="ocupado()" (click)="excluir()">
+      Excluir linha
+    </button>
+    <button mat-stroked-button type="button" [disabled]="ocupado()" (click)="dividirDia()">
+      Dividir dia
+    </button>
     <span class="espaco"></span>
     <button mat-button type="button" mat-dialog-close>Cancelar</button>
     <button mat-flat-button type="submit" [disabled]="!podeSalvar()">Salvar</button>

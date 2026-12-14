@@ -3,10 +3,13 @@
   "private": true,
   "description": "Testes e2e do Timesheet: Playwright conectado por CDP ao WebView2 do executável real (DT-14)",
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "format": "prettier --write tests playwright.config.ts",
+    "format:check": "prettier --check tests playwright.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
-    "@types/node": "^22.0.0"
+    "@types/node": "^22.0.0",
+    "prettier": "^3.10.3"
   }
 }

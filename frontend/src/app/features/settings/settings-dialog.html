@@ -1,12 +1,21 @@
 <h2 mat-dialog-title>Configurações</h2>
 
 <mat-dialog-content class="corpo">
-  <mat-tab-group mat-stretch-tabs="false" animationDuration="0ms" preserveContent [selectedIndex]="aba()" (selectedIndexChange)="aba.set($event)">
+  <mat-tab-group
+    mat-stretch-tabs="false"
+    animationDuration="0ms"
+    preserveContent
+    [selectedIndex]="aba()"
+    (selectedIndexChange)="aba.set($event)"
+  >
     <mat-tab label="Padrão da planilha">
       @if (carregando()) {
         <p class="carregando">Carregando…</p>
       } @else {
-        <p class="dica">Vale para as próximas planilhas e para as do período em aberto; as de períodos encerrados mantêm o cabeçalho que tinham. A jornada vale para todas.</p>
+        <p class="dica">
+          Vale para as próximas planilhas e para as do período em aberto; as de períodos encerrados
+          mantêm o cabeçalho que tinham. A jornada vale para todas.
+        </p>
 
         <section aria-labelledby="sec-cabecalho">
           <h3 id="sec-cabecalho">Cabeçalho</h3>
@@ -20,12 +29,24 @@
 
           <div class="logo">
             <span class="rotulo-logo">Logo</span>
-            <input #arquivo hidden type="file" accept="image/*" data-testid="arquivo-logo" (change)="escolherLogo($event)" />
-            <button mat-stroked-button type="button" (click)="arquivo.click()">Escolher imagem</button>
+            <input
+              #arquivo
+              hidden
+              type="file"
+              accept="image/*"
+              data-testid="arquivo-logo"
+              (change)="escolherLogo($event)"
+            />
+            <button mat-stroked-button type="button" (click)="arquivo.click()">
+              Escolher imagem
+            </button>
             @if (logo()) {
               <button mat-button type="button" (click)="logo.set('')">Remover logo</button>
             }
-            <span class="hint">ou cole uma imagem copiada (Ctrl+V). PNG ou JPG até 2 MB; outros formatos viram PNG.</span>
+            <span class="hint"
+              >ou cole uma imagem copiada (Ctrl+V). PNG ou JPG até 2 MB; outros formatos viram
+              PNG.</span
+            >
           </div>
           <div class="logo fundo" role="group" aria-labelledby="rotulo-fundo">
             <span class="rotulo-logo" id="rotulo-fundo">Fundo da logo</span>
@@ -55,9 +76,13 @@
               (keydown.enter)="$event.preventDefault(); digitarFundo($event)"
             />
             @if (logo()) {
-              <button mat-button type="button" (click)="fundoDoCanto()">Cor do canto da logo</button>
+              <button mat-button type="button" (click)="fundoDoCanto()">
+                Cor do canto da logo
+              </button>
             }
-            <span class="valor-fundo mono" data-testid="logo-fundo-valor">{{ logoFundo() || 'Sem cor' }}</span>
+            <span class="valor-fundo mono" data-testid="logo-fundo-valor">{{
+              logoFundo() || 'Sem cor'
+            }}</span>
             @if (logoFundo()) {
               <button mat-button type="button" (click)="definirFundo('')">Sem cor</button>
             }
@@ -123,7 +148,13 @@
             @for (r of rotulosCabecalho(); track r.chave) {
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ r.padrao }}</mat-label>
-                <input matInput [formControlName]="r.chave" [placeholder]="r.padrao" autocomplete="off" maxlength="40" />
+                <input
+                  matInput
+                  [formControlName]="r.chave"
+                  [placeholder]="r.padrao"
+                  autocomplete="off"
+                  maxlength="40"
+                />
               </mat-form-field>
             }
           </div>
@@ -132,7 +163,13 @@
             @for (r of rotulosTabela(); track r.chave) {
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ r.padrao || 'Ajuste (sem rótulo)' }}</mat-label>
-                <input matInput [formControlName]="r.chave" [placeholder]="r.padrao" autocomplete="off" maxlength="40" />
+                <input
+                  matInput
+                  [formControlName]="r.chave"
+                  [placeholder]="r.padrao"
+                  autocomplete="off"
+                  maxlength="40"
+                />
               </mat-form-field>
             }
           </div>
@@ -157,5 +194,7 @@
 
 <mat-dialog-actions align="end" class="acoes">
   <button mat-button type="button" mat-dialog-close>Cancelar</button>
-  <button mat-flat-button type="button" [disabled]="carregando() || ocupado()" (click)="salvar()">Salvar</button>
+  <button mat-flat-button type="button" [disabled]="carregando() || ocupado()" (click)="salvar()">
+    Salvar
+  </button>
 </mat-dialog-actions>

@@ -1,6 +1,12 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
-import { ConfigPadrao, Linha, Painel, ResumoPlanilha, TimesheetApi } from '../../core/timesheet-api';
+import {
+  ConfigPadrao,
+  Linha,
+  Painel,
+  ResumoPlanilha,
+  TimesheetApi,
+} from '../../core/timesheet-api';
 
 /** Campos que o dashboard edita inline (RF06). */
 export type CampoInline = 'projetoSistema' | 'ticket' | 'atividade';
@@ -69,7 +75,10 @@ export class PeriodStore {
 
   /** Depois de importar: recarrega períodos e lista e abre a planilha importada mais recente (RF12). */
   async importado(planilhaId: number): Promise<void> {
-    const [planilhas, projetos] = await Promise.all([this.api.planilhas(), this.api.projetosSistemas()]);
+    const [planilhas, projetos] = await Promise.all([
+      this.api.planilhas(),
+      this.api.projetosSistemas(),
+    ]);
     this.planilhas.set(planilhas);
     this.projetosSistemas.set(projetos);
     this.painel.set(await this.api.painel(planilhaId));

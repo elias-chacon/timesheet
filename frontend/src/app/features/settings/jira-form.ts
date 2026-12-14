@@ -20,7 +20,14 @@ import { abrirAjudaDoToken } from '../jira/jira-token-help-dialog';
 @Component({
   selector: 'app-jira-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatSlideToggleModule, JiraStatusBadgeComponent],
+  imports: [
+    ReactiveFormsModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatSlideToggleModule,
+    JiraStatusBadgeComponent,
+  ],
   template: `
     @if (carregando()) {
       <p class="carregando">Carregando…</p>
@@ -31,18 +38,36 @@ import { abrirAjudaDoToken } from '../jira/jira-token-help-dialog';
             <h3 id="sec-jira">Jira</h3>
             <app-jira-status-badge [situacao]="situacao()" />
           </div>
-          <mat-slide-toggle data-testid="usar-jira" formControlName="ativo">Usar Jira</mat-slide-toggle>
-          <p class="hint">Sugere suas tasks no campo Ticket da tela de edição. Só leitura: o app nunca altera o Jira.</p>
+          <mat-slide-toggle data-testid="usar-jira" formControlName="ativo"
+            >Usar Jira</mat-slide-toggle
+          >
+          <p class="hint">
+            Sugere suas tasks no campo Ticket da tela de edição. Só leitura: o app nunca altera o
+            Jira.
+          </p>
 
           <div class="grade">
             <mat-form-field appearance="outline" class="inteira" subscriptSizing="dynamic">
               <mat-label>URL do Jira</mat-label>
-              <input matInput type="url" formControlName="url" data-testid="jira-url" placeholder="https://empresa.atlassian.net" autocomplete="off" />
+              <input
+                matInput
+                type="url"
+                formControlName="url"
+                data-testid="jira-url"
+                placeholder="https://empresa.atlassian.net"
+                autocomplete="off"
+              />
               <mat-hint>Só https. Caminho depois do site é removido ao salvar.</mat-hint>
             </mat-form-field>
             <mat-form-field appearance="outline">
               <mat-label>E-mail da conta</mat-label>
-              <input matInput type="email" formControlName="email" data-testid="jira-email" autocomplete="off" />
+              <input
+                matInput
+                type="email"
+                formControlName="email"
+                data-testid="jira-email"
+                autocomplete="off"
+              />
             </mat-form-field>
             <div class="token">
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -77,20 +102,46 @@ import { abrirAjudaDoToken } from '../jira/jira-token-help-dialog';
             </div>
           </div>
           @if (tokenSalvo()) {
-            <button mat-button type="button" data-testid="remover-token" [disabled]="ocupado()" (click)="remover()">Remover token</button>
+            <button
+              mat-button
+              type="button"
+              data-testid="remover-token"
+              [disabled]="ocupado()"
+              (click)="remover()"
+            >
+              Remover token
+            </button>
           }
 
           <mat-form-field appearance="outline" class="jql">
             <mat-label>Filtro (JQL)</mat-label>
             <textarea matInput formControlName="jql" data-testid="jira-jql" rows="3"></textarea>
-            <mat-hint>Padrão: tasks atribuídas a você atualizadas nos últimos 30 dias (máx. 50).</mat-hint>
+            <mat-hint
+              >Padrão: tasks atribuídas a você atualizadas nos últimos 30 dias (máx. 50).</mat-hint
+            >
           </mat-form-field>
-          <button mat-button type="button" data-testid="restaurar-jql" (click)="restaurarJql()">Restaurar filtro padrão</button>
+          <button mat-button type="button" data-testid="restaurar-jql" (click)="restaurarJql()">
+            Restaurar filtro padrão
+          </button>
 
           <div class="teste">
-            <button mat-stroked-button type="button" data-testid="testar-conexao" [disabled]="ocupado()" (click)="testar()">Testar conexão</button>
+            <button
+              mat-stroked-button
+              type="button"
+              data-testid="testar-conexao"
+              [disabled]="ocupado()"
+              (click)="testar()"
+            >
+              Testar conexão
+            </button>
             @if (resultado(); as r) {
-              <span class="resultado" [class.falha]="!r.ok" data-testid="resultado-conexao" role="status">{{ r.texto }}</span>
+              <span
+                class="resultado"
+                [class.falha]="!r.ok"
+                data-testid="resultado-conexao"
+                role="status"
+                >{{ r.texto }}</span
+              >
             }
           </div>
         </section>
@@ -175,7 +226,12 @@ export class JiraFormComponent {
   protected readonly ocupado = signal(false);
   protected readonly erro = signal('');
   protected readonly tokenSalvo = signal(false);
-  protected readonly situacao = signal<SituacaoJira>({ estado: 'nao-configurado', em: '', ultimaBoa: '', detalhe: '' });
+  protected readonly situacao = signal<SituacaoJira>({
+    estado: 'nao-configurado',
+    em: '',
+    ultimaBoa: '',
+    detalhe: '',
+  });
   protected readonly resultado = signal<{ ok: boolean; texto: string } | null>(null);
   private jqlPadrao = '';
   /** Só grava o que veio do Go: falha ao carregar não pode apagar a configuração salva. */
@@ -233,7 +289,8 @@ export class JiraFormComponent {
   protected async remover(): Promise<void> {
     const ok = await confirmar(this.dialog, {
       titulo: 'Remover token',
-      mensagem: 'Apagar o token do Jira do cofre do sistema? O Jira fica desligado até salvar outro token.',
+      mensagem:
+        'Apagar o token do Jira do cofre do sistema? O Jira fica desligado até salvar outro token.',
       confirmar: 'Remover',
       perigo: true,
     });

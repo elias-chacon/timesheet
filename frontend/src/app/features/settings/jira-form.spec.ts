@@ -39,9 +39,13 @@ describe('JiraFormComponent', () => {
     expect(campo('jira-url').value).toBe('');
     expect(campo('jira-jql').value).toBe(JQL_PADRAO);
     expect(campo('jira-token').type).toBe('password');
-    expect(el.querySelector('[data-testid="usar-jira"] button')?.getAttribute('aria-checked')).toBe('false');
+    expect(el.querySelector('[data-testid="usar-jira"] button')?.getAttribute('aria-checked')).toBe(
+      'false',
+    );
     expect(el.querySelector('[data-testid="remover-token"]')).toBeNull();
-    expect(el.querySelector('[data-testid="situacao-jira"]')?.textContent).toContain('Não configurado');
+    expect(el.querySelector('[data-testid="situacao-jira"]')?.textContent).toContain(
+      'Não configurado',
+    );
 
     clicar('ajuda-token');
     expect(abrir).toHaveBeenCalledWith(JiraTokenHelpDialogComponent, expect.anything());
@@ -60,7 +64,13 @@ describe('JiraFormComponent', () => {
     fixture.detectChanges();
 
     expect(api.salvarJira).toHaveBeenCalledWith(
-      expect.objectContaining({ ativo: true, url: 'empresa.atlassian.net', email: 'a@b.com', token: 'segredo', jql: 'project = ABC' }),
+      expect.objectContaining({
+        ativo: true,
+        url: 'empresa.atlassian.net',
+        email: 'a@b.com',
+        token: 'segredo',
+        jql: 'project = ABC',
+      }),
     );
     expect(campo('jira-token').value).toBe('');
     expect(campo('jira-token').placeholder).toBe('Token salvo');
@@ -77,7 +87,9 @@ describe('JiraFormComponent', () => {
     clicar('testar-conexao');
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(el.querySelector('[data-testid="resultado-conexao"]')?.textContent).toContain('Conectado como Fulano de Tal');
+      expect(el.querySelector('[data-testid="resultado-conexao"]')?.textContent).toContain(
+        'Conectado como Fulano de Tal',
+      );
     });
     expect(api.testarConexao).toHaveBeenCalledWith(expect.objectContaining({ token: 'novo' }));
 
@@ -94,7 +106,13 @@ describe('JiraFormComponent', () => {
   it('Remover token pede confirmação e desliga o Jira', async () => {
     const api = apiFalsa();
     api.jira.mockResolvedValue(
-      configJira({ ativo: true, url: 'https://x.net', email: 'a@b.com', tokenSalvo: true, situacao: situacaoJira({ estado: 'conectado' }) }),
+      configJira({
+        ativo: true,
+        url: 'https://x.net',
+        email: 'a@b.com',
+        tokenSalvo: true,
+        situacao: situacaoJira({ estado: 'conectado' }),
+      }),
     );
     const { fixture, el, clicar } = await montar(api);
     expect(el.querySelector('[data-testid="situacao-jira"]')?.textContent).toContain('Conectado');
@@ -104,7 +122,9 @@ describe('JiraFormComponent', () => {
       expect(el.querySelector('[data-testid="remover-token"]')).toBeNull();
     });
     expect(api.removerToken).toHaveBeenCalled();
-    expect(el.querySelector('[data-testid="usar-jira"] button')?.getAttribute('aria-checked')).toBe('false');
+    expect(el.querySelector('[data-testid="usar-jira"] button')?.getAttribute('aria-checked')).toBe(
+      'false',
+    );
   });
 
   it('cancelar a remoção não apaga; falhas aparecem na tela', async () => {
@@ -130,12 +150,17 @@ describe('JiraFormComponent', () => {
   it('erro ao carregar aparece e salvar não chama o Go', async () => {
     const api = apiFalsa();
     api.jira.mockRejectedValueOnce(new Error('banco fechado'));
-    TestBed.configureTestingModule({ imports: [JiraFormComponent], providers: [{ provide: TimesheetApi, useValue: api }] });
+    TestBed.configureTestingModule({
+      imports: [JiraFormComponent],
+      providers: [{ provide: TimesheetApi, useValue: api }],
+    });
     const fixture = TestBed.createComponent(JiraFormComponent);
     fixture.detectChanges();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent).toContain('banco fechado');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent,
+      ).toContain('banco fechado');
     });
     await fixture.componentInstance.salvar();
     expect(api.salvarJira).not.toHaveBeenCalled(); // não apaga a configuração salva

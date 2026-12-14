@@ -13,7 +13,14 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
       }
     </span>
     @if (percentual() !== null) {
-      <span class="barra" role="progressbar" [attr.aria-valuenow]="percentual()" aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="rotulo()">
+      <span
+        class="barra"
+        role="progressbar"
+        [attr.aria-valuenow]="percentual()"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        [attr.aria-label]="rotulo()"
+      >
         <span [style.width.%]="percentual()"></span>
       </span>
     }
@@ -32,12 +39,36 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
       background: var(--ts-navy-800);
       color: #fff;
     }
-    .rotulo { font-size: 12px; opacity: 0.8; }
-    .valor { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
-    small { font-size: 14px; font-weight: 400; opacity: 0.8; }
-    .barra { height: 4px; border-radius: 2px; background: rgb(255 255 255 / 18%); overflow: hidden; }
-    .barra span { display: block; height: 100%; background: #fff; }
-    .dica { font-size: 12px; opacity: 0.8; }
+    .rotulo {
+      font-size: 12px;
+      opacity: 0.8;
+    }
+    .valor {
+      font-size: 28px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+    small {
+      font-size: 14px;
+      font-weight: 400;
+      opacity: 0.8;
+    }
+    .barra {
+      height: 4px;
+      border-radius: 2px;
+      background: rgb(255 255 255 / 18%);
+      overflow: hidden;
+    }
+    .barra span {
+      display: block;
+      height: 100%;
+      background: #fff;
+    }
+    .dica {
+      font-size: 12px;
+      opacity: 0.8;
+    }
   `,
 })
 export class TsStatTileComponent {

@@ -58,7 +58,10 @@ async function redesenharEmPng(arquivo: Blob): Promise<Blob> {
   canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Não foi possível converter a imagem.'))), 'image/png'),
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error('Não foi possível converter a imagem.'))),
+      'image/png',
+    ),
   );
 }
 
@@ -79,5 +82,11 @@ export async function corDoCanto(dataUrl: string): Promise<string> {
   ctx.drawImage(bitmap, 0, 0, 1, 1, 0, 0, 1, 1);
   bitmap.close();
   const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
-  return '#' + [r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('').toUpperCase();
+  return (
+    '#' +
+    [r, g, b]
+      .map((n) => n.toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase()
+  );
 }

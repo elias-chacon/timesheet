@@ -41,7 +41,9 @@ function dataBr(iso: string): string {
 
 /** Uma linha do dia em texto curto: ajuste · projeto · ticket · atividade · tarefa · PEP. */
 export function textoDaLinha(l: LinhaResumo): string {
-  return [l.ajuste, l.projetoSistema, l.ticket, l.atividade, l.tarefa, l.elementoPep].filter((c) => c.trim()).join(' · ');
+  return [l.ajuste, l.projetoSistema, l.ticket, l.atividade, l.tarefa, l.elementoPep]
+    .filter((c) => c.trim())
+    .join(' · ');
 }
 
 /** Situação de um período que já existe: o que muda e o que espera escolha (RN26). */
@@ -78,7 +80,13 @@ export function situacaoDoExistente(aba: AbaAnalisada): string {
         <section class="resultado" role="status" data-testid="resultado-importacao">
           <p class="destaque">{{ resumo() }}</p>
           @if (r.mantidas > 0) {
-            <p>{{ r.mantidas === 1 ? '1 período já existente ficou como estava' : r.mantidas + ' períodos já existentes ficaram como estavam' }}.</p>
+            <p>
+              {{
+                r.mantidas === 1
+                  ? '1 período já existente ficou como estava'
+                  : r.mantidas + ' períodos já existentes ficaram como estavam'
+              }}.
+            </p>
           }
           @if (r.projetosIncluidos.length) {
             <p>Projetos/Sistemas incluídos na lista: {{ r.projetosIncluidos.join(', ') }}.</p>
@@ -92,8 +100,9 @@ export function situacaoDoExistente(aba: AbaAnalisada): string {
         </section>
       } @else {
         <p class="dica">
-          Nada é gravado até clicar em Importar. Linhas com data fora do período da aba ficam de fora (RN09). Em período que já existe,
-          dias vazios no app recebem o xlsx e só os dias diferentes nos dois lados esperam sua escolha.
+          Nada é gravado até clicar em Importar. Linhas com data fora do período da aba ficam de
+          fora (RN09). Em período que já existe, dias vazios no app recebem o xlsx e só os dias
+          diferentes nos dois lados esperam sua escolha.
         </p>
       }
 
@@ -114,16 +123,23 @@ export function situacaoDoExistente(aba: AbaAnalisada): string {
               <td class="num">{{ aba.ignorada ? '—' : aba.descartadas }}</td>
               <td>
                 @if (aba.ignorada) {
-                  <ts-status-chip tipo="weekend" [title]="aba.ignorada">Fica de fora</ts-status-chip>
+                  <ts-status-chip tipo="weekend" [title]="aba.ignorada"
+                    >Fica de fora</ts-status-chip
+                  >
                   <span class="motivo">{{ aba.ignorada }}</span>
                 } @else if (aba.existe) {
                   <ts-status-chip tipo="weekend">Já existe</ts-status-chip>
-                  <span class="motivo" [attr.data-testid]="'situacao-' + aba.titulo">{{ situacao(aba) }}</span>
+                  <span class="motivo" [attr.data-testid]="'situacao-' + aba.titulo">{{
+                    situacao(aba)
+                  }}</span>
                 } @else {
                   <ts-status-chip tipo="info">Nova</ts-status-chip>
                 }
                 @if (aba.completados > 0) {
-                  <span class="motivo">+{{ aba.completados }} {{ aba.completados === 1 ? 'dia vazio' : 'dias vazios' }}</span>
+                  <span class="motivo"
+                    >+{{ aba.completados }}
+                    {{ aba.completados === 1 ? 'dia vazio' : 'dias vazios' }}</span
+                  >
                 }
               </td>
             </tr>
@@ -133,10 +149,14 @@ export function situacaoDoExistente(aba: AbaAnalisada): string {
 
       @if (!resultado()) {
         @if (analise.projetosNovos.length) {
-          <p class="nota">Projetos/Sistemas novos entram na lista: {{ analise.projetosNovos.join(', ') }}.</p>
+          <p class="nota">
+            Projetos/Sistemas novos entram na lista: {{ analise.projetosNovos.join(', ') }}.
+          </p>
         }
         @if (analise.padraoDe) {
-          <p class="nota">O padrão da planilha ainda está vazio: recebe o cabeçalho de {{ analise.padraoDe }}.</p>
+          <p class="nota">
+            O padrão da planilha ainda está vazio: recebe o cabeçalho de {{ analise.padraoDe }}.
+          </p>
         }
       }
 
@@ -146,15 +166,31 @@ export function situacaoDoExistente(aba: AbaAnalisada): string {
             <h3 id="sec-conflitos">Dias diferentes no app e no xlsx ({{ conflitos().length }})</h3>
             @if (conflitos().length > 1 && !resultado()) {
               <span class="todos">
-                <button mat-button type="button" [disabled]="ocupado()" (click)="escolherTodos(false)">Manter app em todos</button>
-                <button mat-button type="button" [disabled]="ocupado()" (click)="escolherTodos(true)">Usar xlsx em todos</button>
+                <button
+                  mat-button
+                  type="button"
+                  [disabled]="ocupado()"
+                  (click)="escolherTodos(false)"
+                >
+                  Manter app em todos
+                </button>
+                <button
+                  mat-button
+                  type="button"
+                  [disabled]="ocupado()"
+                  (click)="escolherTodos(true)"
+                >
+                  Usar xlsx em todos
+                </button>
               </span>
             }
           </div>
           <ul class="conflitos">
             @for (c of conflitos(); track c.chave) {
               <li [attr.data-testid]="'conflito-' + c.chave">
-                <span class="onde">{{ c.dataBr }}<small>{{ c.aba }}</small></span>
+                <span class="onde"
+                  >{{ c.dataBr }}<small>{{ c.aba }}</small></span
+                >
                 <div class="lado" [class.escolhido]="!usarXlsx().has(c.chave)">
                   <span class="rotulo">App</span>
                   @for (l of c.app; track $index) {
@@ -175,7 +211,9 @@ export function situacaoDoExistente(aba: AbaAnalisada): string {
                   (change)="escolher(c.chave, $event.value === 'xlsx')"
                 >
                   <mat-button-toggle value="app">App</mat-button-toggle>
-                  <mat-button-toggle value="xlsx" [attr.data-testid]="'usar-xlsx-' + c.chave">xlsx</mat-button-toggle>
+                  <mat-button-toggle value="xlsx" [attr.data-testid]="'usar-xlsx-' + c.chave"
+                    >xlsx</mat-button-toggle
+                  >
                 </mat-button-toggle-group>
               </li>
             }
@@ -185,12 +223,18 @@ export function situacaoDoExistente(aba: AbaAnalisada): string {
 
       @if (analise.ocorrencias.length) {
         <section aria-labelledby="sec-ocorrencias">
-          <h3 id="sec-ocorrencias">Linhas descartadas ou ajustadas ({{ analise.ocorrencias.length }})</h3>
+          <h3 id="sec-ocorrencias">
+            Linhas descartadas ou ajustadas ({{ analise.ocorrencias.length }})
+          </h3>
           <ul class="ocorrencias" data-testid="ocorrencias">
             @for (o of analise.ocorrencias; track $index) {
               <li>
-                <ts-status-chip [tipo]="o.descartada ? 'idle' : 'info'">{{ o.descartada ? 'Descartada' : 'Ajustada' }}</ts-status-chip>
-                <span class="onde">{{ o.aba }} · linha {{ o.linha }} · {{ o.data || 'sem data' }}</span>
+                <ts-status-chip [tipo]="o.descartada ? 'idle' : 'info'">{{
+                  o.descartada ? 'Descartada' : 'Ajustada'
+                }}</ts-status-chip>
+                <span class="onde"
+                  >{{ o.aba }} · linha {{ o.linha }} · {{ o.data || 'sem data' }}</span
+                >
                 <span class="motivo">{{ o.motivo }}</span>
               </li>
             }
@@ -207,7 +251,13 @@ export function situacaoDoExistente(aba: AbaAnalisada): string {
         <button mat-flat-button type="button" (click)="fechar()" cdkFocusInitial>Fechar</button>
       } @else {
         <button mat-button type="button" mat-dialog-close [disabled]="ocupado()">Cancelar</button>
-        <button mat-flat-button type="button" data-testid="confirmar-importacao" [disabled]="aImportar() === 0 || ocupado()" (click)="importar()">
+        <button
+          mat-flat-button
+          type="button"
+          data-testid="confirmar-importacao"
+          [disabled]="aImportar() === 0 || ocupado()"
+          (click)="importar()"
+        >
           {{ ocupado() ? 'Importando…' : 'Importar (' + aImportar() + ')' }}
         </button>
       }
@@ -364,7 +414,8 @@ export function situacaoDoExistente(aba: AbaAnalisada): string {
 })
 export class ImportDialogComponent {
   private readonly api = inject(TimesheetApi);
-  private readonly ref = inject<MatDialogRef<ImportDialogComponent, ResultadoImportacao>>(MatDialogRef);
+  private readonly ref =
+    inject<MatDialogRef<ImportDialogComponent, ResultadoImportacao>>(MatDialogRef);
   protected readonly analise = inject<AnaliseImportacao>(MAT_DIALOG_DATA);
 
   /** Conflitos em que o usuário escolheu o xlsx, como "aba|aaaa-mm-dd"; os demais ficam com o app. */
@@ -397,7 +448,11 @@ export class ImportDialogComponent {
   protected readonly aImportar = computed(
     () =>
       this.analise.abas.filter(
-        (a) => !a.ignorada && (!a.existe || a.doXlsx > 0 || a.conflitos.some((c) => this.usarXlsx().has(`${a.titulo}|${c.data}`))),
+        (a) =>
+          !a.ignorada &&
+          (!a.existe ||
+            a.doXlsx > 0 ||
+            a.conflitos.some((c) => this.usarXlsx().has(`${a.titulo}|${c.data}`))),
       ).length,
   );
 

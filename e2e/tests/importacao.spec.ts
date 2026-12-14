@@ -13,7 +13,10 @@ test('Importar xlsx: relatório com as linhas fora do período, períodos no com
   app,
 }) => {
   test.setTimeout(120_000); // go run compila o gerador na primeira vez
-  execFileSync('go', ['run', './tools/amostra-xlsx', app.importacao], { cwd: REPOSITORIO, stdio: 'ignore' });
+  execFileSync('go', ['run', './tools/amostra-xlsx', app.importacao], {
+    cwd: REPOSITORIO,
+    stdio: 'ignore',
+  });
   const { page } = app;
   await expect(page.getByText('Nenhuma planilha ainda')).toBeVisible();
 
@@ -46,14 +49,21 @@ test('Importar xlsx: relatório com as linhas fora do período, períodos no com
   await expect(page.getByText('Pessoa Exemplo')).toBeVisible();
   await expect(page.getByText('123456')).toBeVisible();
   await page.locator('app-period-select mat-select').click();
-  await expect(page.getByRole('option')).toHaveText([/^\s*16-10-2026 a 15-11-2026 mais recente/, /^\s*16-02-2026 a 15-03-2026\s*$/]);
+  await expect(page.getByRole('option')).toHaveText([
+    /^\s*16-10-2026 a 15-11-2026 mais recente/,
+    /^\s*16-02-2026 a 15-03-2026\s*$/,
+  ]);
   await page.keyboard.press('Escape');
 
   // De novo, sem mudar nada: os dois períodos já existem e estão iguais (RN26).
   await page.getByRole('button', { name: 'Importar xlsx' }).click();
   dialogo = page.locator('app-import-dialog');
-  await expect(dialogo.getByTestId('situacao-16-10-2026 a 15-11-2026')).toHaveText('sem diferenças');
-  await expect(dialogo.getByTestId('situacao-16-02-2026 a 15-03-2026')).toHaveText('sem diferenças');
+  await expect(dialogo.getByTestId('situacao-16-10-2026 a 15-11-2026')).toHaveText(
+    'sem diferenças',
+  );
+  await expect(dialogo.getByTestId('situacao-16-02-2026 a 15-03-2026')).toHaveText(
+    'sem diferenças',
+  );
   await expect(dialogo.getByTestId('conflitos')).toHaveCount(0);
   await expect(dialogo.getByTestId('confirmar-importacao')).toBeDisabled();
   await dialogo.getByRole('button', { name: 'Cancelar' }).click();
@@ -62,7 +72,9 @@ test('Importar xlsx: relatório com as linhas fora do período, períodos no com
   await editarInline(page, '16/10/2026', COL.ticket, 'APP-9');
   await page.getByRole('button', { name: 'Importar xlsx' }).click();
   dialogo = page.locator('app-import-dialog');
-  await expect(dialogo.getByTestId('situacao-16-10-2026 a 15-11-2026')).toHaveText('1 dia diferente');
+  await expect(dialogo.getByTestId('situacao-16-10-2026 a 15-11-2026')).toHaveText(
+    '1 dia diferente',
+  );
   const conflito = dialogo.getByTestId('conflito-16-10-2026 a 15-11-2026|2026-10-16');
   await expect(conflito).toContainText('16/10/2026');
   await expect(conflito).toContainText('ABC · APP-9');

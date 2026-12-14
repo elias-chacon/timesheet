@@ -34,6 +34,8 @@ jobs:
           go-version-file: go.mod
       # main.go embute frontend/dist; para compilar basta a pasta existir.
       - run: mkdir -p frontend/dist && touch frontend/dist/.keep
+      - name: gofmt
+        run: test -z "$(gofmt -l $(git ls-files '*.go'))" || { gofmt -l $(git ls-files '*.go'); exit 1; }
       - run: go vet -tags purego ./...
       - run: go test -tags purego -coverprofile=coverage.out ./...
       - id: cobertura
@@ -56,7 +58,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: |
+            frontend/package-lock.json
+            e2e/package-lock.json
       - run: go install github.com/wailsapp/wails/v3/cmd/wails3@$WAILS_VERSION
       - name: Bindings
         run: |
@@ -64,6 +68,12 @@ jobs:
           wails3 generate bindings -f '-tags production,purego' -clean=true -ts -i
       - run: npm ci
         working-directory: frontend
+      - name: Lint e formatação
+        run: npm run lint && npm run format:check
+        working-directory: frontend
+      - name: Formatação do e2e
+        run: npm ci && npm run format:check
+        working-directory: e2e
       - run: npx ng test --watch=false --coverage --coverage-reporters=json-summary --coverage-reporters=text-summary
         working-directory: frontend
       - run: npm run build

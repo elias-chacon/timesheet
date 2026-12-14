@@ -21,11 +21,27 @@ export type TsChipTipo = 'absence' | 'weekend' | 'idle' | 'info' | 'success';
       line-height: 20px;
       white-space: nowrap;
     }
-    :host(.absence) { background: var(--ts-absence-bg); color: var(--ts-absence-fg); }
-    :host(.weekend) { background: var(--ts-surface); color: var(--ts-text-muted); box-shadow: inset 0 0 0 1px var(--ts-border); }
-    :host(.idle) { background: var(--ts-idle-bg); color: var(--ts-idle-fg); }
-    :host(.info) { background: var(--ts-blue-50); color: var(--ts-navy-900); }
-    :host(.success) { background: var(--ts-absence-bg); color: var(--ts-absence-fg); }
+    :host(.absence) {
+      background: var(--ts-absence-bg);
+      color: var(--ts-absence-fg);
+    }
+    :host(.weekend) {
+      background: var(--ts-surface);
+      color: var(--ts-text-muted);
+      box-shadow: inset 0 0 0 1px var(--ts-border);
+    }
+    :host(.idle) {
+      background: var(--ts-idle-bg);
+      color: var(--ts-idle-fg);
+    }
+    :host(.info) {
+      background: var(--ts-blue-50);
+      color: var(--ts-navy-900);
+    }
+    :host(.success) {
+      background: var(--ts-absence-bg);
+      color: var(--ts-absence-fg);
+    }
   `,
 })
 export class TsStatusChipComponent {

@@ -18,12 +18,22 @@ import { DestinatarioFormDialogComponent } from './destinatario-form-dialog';
 @Component({
   selector: 'app-destinatarios-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatDialogModule, MatButtonModule, TsDataTableComponent, TsCellDef, TsEmptyStateComponent, TsStatusChipComponent],
+  imports: [
+    MatDialogModule,
+    MatButtonModule,
+    TsDataTableComponent,
+    TsCellDef,
+    TsEmptyStateComponent,
+    TsStatusChipComponent,
+  ],
   template: `
     <h2 mat-dialog-title>Destinatários</h2>
     <mat-dialog-content class="corpo">
       @if (!carregando() && lista().length === 0) {
-        <ts-empty-state titulo="Nenhum destinatário" texto="Cadastre quem recebe o timesheet; o envio por e-mail virá depois.">
+        <ts-empty-state
+          titulo="Nenhum destinatário"
+          texto="Cadastre quem recebe o timesheet; o envio por e-mail virá depois."
+        >
           <button mat-flat-button type="button" (click)="inserir()">Inserir novo</button>
         </ts-empty-state>
       } @else {
@@ -39,7 +49,9 @@ import { DestinatarioFormDialogComponent } from './destinatario-form-dialog';
         >
           <div tsTableTitle>
             @if (semPrincipal()) {
-              <ts-status-chip tipo="idle" data-testid="sem-principal">Nenhum destinatário principal</ts-status-chip>
+              <ts-status-chip tipo="idle" data-testid="sem-principal"
+                >Nenhum destinatário principal</ts-status-chip
+              >
             }
           </div>
           <div tsTableActions>
@@ -51,8 +63,23 @@ import { DestinatarioFormDialogComponent } from './destinatario-form-dialog';
             }
           </ng-template>
           <ng-template tsCell="acoes" let-d>
-            <button mat-button type="button" [attr.aria-label]="'Editar ' + d.nome" (click)="editar(d)">Editar</button>
-            <button mat-button type="button" class="perigo" [attr.aria-label]="'Excluir ' + d.nome" (click)="excluir(d)">Excluir</button>
+            <button
+              mat-button
+              type="button"
+              [attr.aria-label]="'Editar ' + d.nome"
+              (click)="editar(d)"
+            >
+              Editar
+            </button>
+            <button
+              mat-button
+              type="button"
+              class="perigo"
+              [attr.aria-label]="'Excluir ' + d.nome"
+              (click)="excluir(d)"
+            >
+              Excluir
+            </button>
           </ng-template>
         </ts-data-table>
       }
@@ -65,9 +92,19 @@ import { DestinatarioFormDialogComponent } from './destinatario-form-dialog';
     </mat-dialog-actions>
   `,
   styles: `
-    .corpo { min-height: 320px; }
-    .perigo { color: #b3261e; }
-    .erro { margin: 12px 0 0; padding: 8px 12px; border-radius: var(--ts-radius-sm); background: var(--ts-idle-bg); color: var(--ts-idle-fg); }
+    .corpo {
+      min-height: 320px;
+    }
+    .perigo {
+      color: #b3261e;
+    }
+    .erro {
+      margin: 12px 0 0;
+      padding: 8px 12px;
+      border-radius: var(--ts-radius-sm);
+      background: var(--ts-idle-bg);
+      color: var(--ts-idle-fg);
+    }
   `,
 })
 export class DestinatariosDialogComponent {
@@ -85,7 +122,9 @@ export class DestinatariosDialogComponent {
   protected readonly lista = signal<Destinatario[]>([]);
   protected readonly carregando = signal(true);
   protected readonly erro = signal('');
-  protected readonly semPrincipal = computed(() => this.lista().length > 0 && !this.lista().some((d) => d.principal));
+  protected readonly semPrincipal = computed(
+    () => this.lista().length > 0 && !this.lista().some((d) => d.principal),
+  );
   protected readonly total = computed(() => {
     const n = this.lista().length;
     return `${n} ${n === 1 ? 'destinatário' : 'destinatários'}`;
@@ -122,10 +161,11 @@ export class DestinatariosDialogComponent {
   }
 
   private async abrirFormulario(d: Destinatario | null): Promise<void> {
-    const ref = this.dialog.open<DestinatarioFormDialogComponent, Destinatario | null, Destinatario>(
+    const ref = this.dialog.open<
       DestinatarioFormDialogComponent,
-      { data: d, width: '460px' },
-    );
+      Destinatario | null,
+      Destinatario
+    >(DestinatarioFormDialogComponent, { data: d, width: '460px' });
     if (await firstValueFrom(ref.afterClosed())) {
       await this.recarregar();
     }

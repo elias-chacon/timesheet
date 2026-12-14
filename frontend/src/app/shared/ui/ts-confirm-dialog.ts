@@ -22,13 +22,21 @@ export interface TsConfirmacao {
     <mat-dialog-content>{{ dados.mensagem }}</mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button type="button" [mat-dialog-close]="false">Cancelar</button>
-      <button mat-flat-button type="button" [class.perigo]="dados.perigo" [mat-dialog-close]="true" cdkFocusInitial>
+      <button
+        mat-flat-button
+        type="button"
+        [class.perigo]="dados.perigo"
+        [mat-dialog-close]="true"
+        cdkFocusInitial
+      >
         {{ dados.confirmar }}
       </button>
     </mat-dialog-actions>
   `,
   styles: `
-    .perigo { --mat-button-filled-container-color: #b3261e; }
+    .perigo {
+      --mat-button-filled-container-color: #b3261e;
+    }
   `,
 })
 export class TsConfirmDialogComponent {
@@ -37,9 +45,12 @@ export class TsConfirmDialogComponent {
 
 /** Abre a confirmação e resolve true só se o usuário confirmar. */
 export async function confirmar(dialog: MatDialog, dados: TsConfirmacao): Promise<boolean> {
-  const ref = dialog.open<TsConfirmDialogComponent, TsConfirmacao, boolean>(TsConfirmDialogComponent, {
-    data: dados,
-    width: '420px',
-  });
+  const ref = dialog.open<TsConfirmDialogComponent, TsConfirmacao, boolean>(
+    TsConfirmDialogComponent,
+    {
+      data: dados,
+      width: '420px',
+    },
+  );
   return (await firstValueFrom(ref.afterClosed())) === true;
 }

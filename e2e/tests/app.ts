@@ -28,7 +28,11 @@ function portaLivre(): Promise<number> {
     servidor.on('error', falha);
     servidor.listen(0, '127.0.0.1', () => {
       const endereco = servidor.address();
-      servidor.close(() => (typeof endereco === 'object' && endereco ? ok(endereco.port) : falha(new Error('sem porta'))));
+      servidor.close(() =>
+        typeof endereco === 'object' && endereco
+          ? ok(endereco.port)
+          : falha(new Error('sem porta')),
+      );
     });
   });
 }
@@ -71,13 +75,17 @@ class Execucao {
     const limite = Date.now() + 30_000;
     while (!this.browser) {
       if (saiu) {
-        throw new Error('O Timesheet de teste encerrou ao abrir (o app do usuário aberto não atrapalha: ID de instância próprio no e2e).');
+        throw new Error(
+          'O Timesheet de teste encerrou ao abrir (o app do usuário aberto não atrapalha: ID de instância próprio no e2e).',
+        );
       }
       if (Date.now() > limite) {
         throw new Error(`Porta de depuração ${porta} não abriu em 30 s`);
       }
       try {
-        this.browser = await chromium.connectOverCDP(`http://127.0.0.1:${porta}`, { timeout: 2_000 });
+        this.browser = await chromium.connectOverCDP(`http://127.0.0.1:${porta}`, {
+          timeout: 2_000,
+        });
       } catch {
         await esperar(300);
       }
@@ -88,7 +96,9 @@ class Execucao {
   /** O WebView2 começa em about:blank e só depois carrega o frontend. */
   private async paginaDoApp(limite: number): Promise<Page> {
     while (Date.now() < limite) {
-      const page = this.browser!.contexts().flatMap((c) => c.pages()).find((p) => !p.url().startsWith('about:'));
+      const page = this.browser!.contexts()
+        .flatMap((c) => c.pages())
+        .find((p) => !p.url().startsWith('about:'));
       if (page) {
         await page.locator('app-root').waitFor();
         return page;

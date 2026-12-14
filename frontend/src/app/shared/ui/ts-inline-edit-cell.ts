@@ -43,11 +43,32 @@ import { MatSelect, MatSelectModule } from '@angular/material/select';
         [attr.maxlength]="maximo()"
       />
     }
-    <button type="button" class="ok" (click)="salvar.emit(atual())" aria-label="Salvar" title="Salvar (Enter)">✓</button>
-    <button type="button" class="nao" (click)="cancelar.emit()" aria-label="Cancelar" title="Cancelar (Esc)">✕</button>
+    <button
+      type="button"
+      class="ok"
+      (click)="salvar.emit(atual())"
+      aria-label="Salvar"
+      title="Salvar (Enter)"
+    >
+      ✓
+    </button>
+    <button
+      type="button"
+      class="nao"
+      (click)="cancelar.emit()"
+      aria-label="Cancelar"
+      title="Cancelar (Esc)"
+    >
+      ✕
+    </button>
   `,
   styles: `
-    :host { display: flex; align-items: center; gap: 4px; min-width: 0; }
+    :host {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
     .campo {
       flex: 1;
       min-width: 0;
@@ -60,7 +81,10 @@ import { MatSelect, MatSelectModule } from '@angular/material/select';
       font: inherit;
       color: inherit;
     }
-    mat-select.campo { display: flex; align-items: center; }
+    mat-select.campo {
+      display: flex;
+      align-items: center;
+    }
     button {
       width: 28px;
       height: 28px;
@@ -69,8 +93,14 @@ import { MatSelect, MatSelectModule } from '@angular/material/select';
       cursor: pointer;
       font-size: 14px;
     }
-    .ok { background: var(--ts-blue-600); color: #fff; }
-    .nao { background: var(--ts-weekend-bg); color: var(--ts-text); }
+    .ok {
+      background: var(--ts-blue-600);
+      color: #fff;
+    }
+    .nao {
+      background: var(--ts-weekend-bg);
+      color: var(--ts-text);
+    }
   `,
 })
 export class TsInlineEditCellComponent implements AfterViewInit {

@@ -20,14 +20,18 @@ async function montar(api = apiFalsa()) {
   const fixture = TestBed.createComponent(ProjetosDialogComponent);
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
-  const botao = (texto: string) => [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === texto)!;
+  const botao = (texto: string) =>
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === texto)!;
   return { fixture, el, api, ref, store, botao };
 }
 
 describe('ProjetosDialogComponent', () => {
   it('edita a lista do store e grava no Go ao salvar', async () => {
     const { fixture, el, api, ref, store, botao } = await montar();
-    expect([...el.querySelectorAll<HTMLInputElement>('.nome')].map((i) => i.value)).toEqual(['ABC', 'XYZ']);
+    expect([...el.querySelectorAll<HTMLInputElement>('.nome')].map((i) => i.value)).toEqual([
+      'ABC',
+      'XYZ',
+    ]);
     el.querySelector<HTMLButtonElement>('button[aria-label="Remover ABC"]')!.click();
     fixture.detectChanges();
     expect(store.projetosSistemas()).toEqual(['ABC', 'XYZ']); // só muda ao salvar

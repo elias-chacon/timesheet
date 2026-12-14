@@ -22,7 +22,8 @@ async function montar(api = apiFalsa(), travarInicio = false, sistema: NomeDoSis
   await fixture.whenStable();
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
-  const chave = (id: string) => el.querySelector(`[data-testid="${id}"] button[role="switch"]`) as HTMLButtonElement;
+  const chave = (id: string) =>
+    el.querySelector(`[data-testid="${id}"] button[role="switch"]`) as HTMLButtonElement;
   const clicar = (id: string) => {
     chave(id).click();
     fixture.detectChanges();
@@ -47,7 +48,11 @@ describe('SistemaFormComponent', () => {
     clicar('iniciar-sistema');
     clicar('minimizar-bandeja');
     await fixture.componentInstance.salvar();
-    expect(api.salvarSistema).toHaveBeenCalledWith({ iniciarComSistema: true, mostrarBandeja: true, minimizarParaBandeja: false });
+    expect(api.salvarSistema).toHaveBeenCalledWith({
+      iniciarComSistema: true,
+      mostrarBandeja: true,
+      minimizarParaBandeja: false,
+    });
   });
 
   it('sem ícone na bandeja, Minimizar para a bandeja fica desligado e travado (RN16)', async () => {
@@ -57,7 +62,11 @@ describe('SistemaFormComponent', () => {
     expect(chave('minimizar-bandeja').getAttribute('aria-checked')).toBe('false');
     expect(el.textContent).toContain('Exige o ícone na bandeja');
     await fixture.componentInstance.salvar();
-    expect(api.salvarSistema).toHaveBeenCalledWith({ iniciarComSistema: false, mostrarBandeja: false, minimizarParaBandeja: false });
+    expect(api.salvarSistema).toHaveBeenCalledWith({
+      iniciarComSistema: false,
+      mostrarBandeja: false,
+      minimizarParaBandeja: false,
+    });
   });
 
   it('modo logon na aba Notificações liga e trava Iniciar com o Windows (RN11)', async () => {

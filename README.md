@@ -37,6 +37,8 @@ wails3 dev                 # desenvolvimento com recarga automática
 wails3 task build          # build do sistema atual em bin/
 go test ./...              # testes Go
 cd frontend; npm test      # testes Angular (Vitest, sem navegador)
+cd frontend; npm run lint; npm run format:check  # ESLint (angular-eslint) e Prettier; npm run format corrige
+cd e2e; npm run format:check   # Prettier dos testes e2e
 wails3 task e2e            # e2e no executável real (Windows; Playwright por CDP, ver e2e/README.md)
 go run ./tools/amostra-xlsx amostra.xlsx  # xlsx de exemplo para testar o "Importar xlsx" (dados fictícios)
 ```

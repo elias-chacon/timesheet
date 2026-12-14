@@ -20,15 +20,22 @@ type Modo = 'desligado' | 'logon' | 'horario';
 @Component({
   selector: 'app-notificacoes-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatInputModule, MatRadioModule],
+  imports: [
+    ReactiveFormsModule,
+    MatButtonModule,
+    MatCheckboxModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatRadioModule,
+  ],
   template: `
     @if (carregando()) {
       <p class="carregando">Carregando…</p>
     } @else {
       <p class="dica">
-        Toast "No que estamos trabalhando hoje?" uma vez por dia útil, mesmo com o dia já lançado; não aparece em
-        sábado, domingo nem em dia com ausência lançada. Clicar abre a tela de edição de hoje; "Adiar 30 min" lembra de
-        novo depois.
+        Toast "No que estamos trabalhando hoje?" uma vez por dia útil, mesmo com o dia já lançado;
+        não aparece em sábado, domingo nem em dia com ausência lançada. Clicar abre a tela de edição
+        de hoje; "Adiar 30 min" lembra de novo depois.
       </p>
 
       <section aria-labelledby="sec-lembrete">
@@ -42,7 +49,13 @@ type Modo = 'desligado' | 'logon' | 'horario';
         @if (modoAtual() === 'horario') {
           <mat-form-field class="horario">
             <mat-label>Horário</mat-label>
-            <input matInput [formControl]="horario" placeholder="HH:MM" maxlength="5" data-testid="lembrete-horario" />
+            <input
+              matInput
+              [formControl]="horario"
+              placeholder="HH:MM"
+              maxlength="5"
+              data-testid="lembrete-horario"
+            />
             <mat-hint>Ex.: 09:30</mat-hint>
             @if (horario.hasError('required')) {
               <mat-error>Informe o horário</mat-error>
@@ -65,13 +78,16 @@ type Modo = 'desligado' | 'logon' | 'horario';
 
         @if (modoAtual() === 'horario' && !iniciarMarcado()) {
           <p class="aviso" role="note" data-testid="aviso-app-aberto">
-            O lembrete depende do app aberto. Se estiver fechado no horário, ele aparece na próxima abertura do dia.
+            O lembrete depende do app aberto. Se estiver fechado no horário, ele aparece na próxima
+            abertura do dia.
           </p>
         }
       </section>
 
       <div class="testar">
-        <button mat-stroked-button type="button" [disabled]="testando()" (click)="testar()">Testar notificação</button>
+        <button mat-stroked-button type="button" [disabled]="testando()" (click)="testar()">
+          Testar notificação
+        </button>
         @if (resultadoTeste(); as texto) {
           <span class="hint" role="status">{{ texto }}</span>
         }
@@ -139,11 +155,15 @@ export class NotificacoesFormComponent {
   readonly iniciarComSistema = input<boolean | undefined>(undefined);
   private readonly adiarMin = signal(30);
 
-  protected readonly modoAtual = toSignal(this.modo.valueChanges, { initialValue: this.modo.value });
+  protected readonly modoAtual = toSignal(this.modo.valueChanges, {
+    initialValue: this.modo.value,
+  });
   /** Modo "Ao entrar no sistema" escolhido (a aba Sistema trava Iniciar com o sistema). */
   readonly modoLogon = computed(() => this.modoAtual() === 'logon');
   /** RN11: no modo logon, Iniciar com o sistema fica marcado e travado. */
-  protected readonly iniciarMarcado = computed(() => this.modoLogon() || (this.iniciarComSistema() ?? this.iniciarGravado()));
+  protected readonly iniciarMarcado = computed(
+    () => this.modoLogon() || (this.iniciarComSistema() ?? this.iniciarGravado()),
+  );
 
   constructor() {
     this.api
@@ -169,7 +189,12 @@ export class NotificacoesFormComponent {
     }
     const salvo = await this.api.salvarNotificacoes({
       modo: this.modo.value,
-      horario: this.modo.value === 'horario' ? this.horario.value : this.horario.valid ? this.horario.value : '',
+      horario:
+        this.modo.value === 'horario'
+          ? this.horario.value
+          : this.horario.valid
+            ? this.horario.value
+            : '',
       iniciarComSistema: this.iniciarMarcado(),
       adiarMin: this.adiarMin(),
     });
@@ -181,7 +206,9 @@ export class NotificacoesFormComponent {
     this.resultadoTeste.set('');
     try {
       await this.api.testarNotificacao();
-      this.resultadoTeste.set(`Notificação enviada. Se não aparecer, confira as notificações do ${this.sistema}.`);
+      this.resultadoTeste.set(
+        `Notificação enviada. Se não aparecer, confira as notificações do ${this.sistema}.`,
+      );
     } catch (e) {
       this.resultadoTeste.set(mensagemDeErro(e));
     } finally {

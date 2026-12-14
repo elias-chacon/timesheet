@@ -56,33 +56,52 @@ describe('NotificacoesFormComponent', () => {
     expect(atualizar().querySelector('[data-testid="aviso-app-aberto"]')).not.toBeNull();
 
     await comp.salvar();
-    expect(api.salvarNotificacoes).toHaveBeenCalledWith({ modo: 'horario', horario: '9:30', iniciarComSistema: false, adiarMin: 30 });
+    expect(api.salvarNotificacoes).toHaveBeenCalledWith({
+      modo: 'horario',
+      horario: '9:30',
+      iniciarComSistema: false,
+      adiarMin: 30,
+    });
   });
 
   it('modo Ao entrar no Windows marca e trava Iniciar com o Windows (RN11)', async () => {
     const { comp, api, atualizar } = await montar();
     comp.modo.setValue('logon');
-    const caixa = atualizar().querySelector('[data-testid="iniciar-com-sistema"] input') as HTMLInputElement;
+    const caixa = atualizar().querySelector(
+      '[data-testid="iniciar-com-sistema"] input',
+    ) as HTMLInputElement;
     expect(caixa.checked).toBe(true);
     expect(caixa.disabled).toBe(true);
     await comp.salvar();
-    expect(api.salvarNotificacoes).toHaveBeenCalledWith(expect.objectContaining({ modo: 'logon', iniciarComSistema: true }));
+    expect(api.salvarNotificacoes).toHaveBeenCalledWith(
+      expect.objectContaining({ modo: 'logon', iniciarComSistema: true }),
+    );
     // Horário inválido digitado antes não vai fora do modo Horário.
     comp.horario.setValue('99:99');
     comp.modo.setValue('desligado');
     await comp.salvar();
-    expect(api.salvarNotificacoes).toHaveBeenLastCalledWith(expect.objectContaining({ modo: 'desligado', horario: '' }));
+    expect(api.salvarNotificacoes).toHaveBeenLastCalledWith(
+      expect.objectContaining({ modo: 'desligado', horario: '' }),
+    );
   });
 
   it('Testar notificação mostra o resultado ou o erro do Go', async () => {
     const api = apiFalsa();
     const { el, atualizar } = await montar(api);
-    const botao = [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Testar notificação'))!;
+    const botao = [...el.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Testar notificação'),
+    )!;
     botao.click();
-    await vi.waitFor(() => expect(atualizar().querySelector('[role="status"]')?.textContent).toContain('Notificação enviada'));
+    await vi.waitFor(() =>
+      expect(atualizar().querySelector('[role="status"]')?.textContent).toContain(
+        'Notificação enviada',
+      ),
+    );
     api.testarNotificacao.mockRejectedValueOnce(new Error('notificações desativadas no Windows'));
     botao.click();
-    await vi.waitFor(() => expect(atualizar().querySelector('[role="status"]')?.textContent).toContain('desativadas'));
+    await vi.waitFor(() =>
+      expect(atualizar().querySelector('[role="status"]')?.textContent).toContain('desativadas'),
+    );
   });
 
   it('no macOS os textos e o resultado do teste citam o macOS', async () => {
@@ -90,9 +109,13 @@ describe('NotificacoesFormComponent', () => {
     expect(el.textContent).toContain('Ao entrar no macOS');
     expect(el.textContent).toContain('Iniciar com o macOS');
     expect(el.textContent).not.toContain('Windows');
-    [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Testar notificação'))!.click();
+    [...el.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Testar notificação'))!
+      .click();
     await vi.waitFor(() =>
-      expect(atualizar().querySelector('[role="status"]')?.textContent).toContain('confira as notificações do macOS'),
+      expect(atualizar().querySelector('[role="status"]')?.textContent).toContain(
+        'confira as notificações do macOS',
+      ),
     );
   });
 });

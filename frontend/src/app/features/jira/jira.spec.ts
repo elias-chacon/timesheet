@@ -17,16 +17,37 @@ describe('situação do Jira (RN22)', () => {
   });
 
   it('texto, cor e ajuda de cada situação', () => {
-    expect(textoDaSituacao(situacaoJira({ estado: 'conectado', em: '' }))).toEqual({ texto: 'Conectado', tipo: 'success', ajuda: false });
-    expect(textoDaSituacao(situacaoJira({ estado: 'conectado', em: new Date().toISOString() })).texto).toMatch(/^Conectado \d\d:\d\d$/);
-    expect(textoDaSituacao(situacaoJira({ estado: 'token-invalido' }))).toEqual({ texto: 'Token inválido ou expirado', tipo: 'idle', ajuda: true });
-    expect(textoDaSituacao(situacaoJira({ estado: 'sem-acesso' })).texto).toBe('Sem acesso ao site');
-    expect(textoDaSituacao(situacaoJira({ estado: 'sem-resposta' })).texto).toBe('Jira sem resposta');
-    expect(textoDaSituacao(situacaoJira({ estado: 'sem-resposta', ultimaBoa: new Date().toISOString() })).texto).toMatch(
-      /^Jira sem resposta · última consulta \d\d:\d\d$/,
+    expect(textoDaSituacao(situacaoJira({ estado: 'conectado', em: '' }))).toEqual({
+      texto: 'Conectado',
+      tipo: 'success',
+      ajuda: false,
+    });
+    expect(
+      textoDaSituacao(situacaoJira({ estado: 'conectado', em: new Date().toISOString() })).texto,
+    ).toMatch(/^Conectado \d\d:\d\d$/);
+    expect(textoDaSituacao(situacaoJira({ estado: 'token-invalido' }))).toEqual({
+      texto: 'Token inválido ou expirado',
+      tipo: 'idle',
+      ajuda: true,
+    });
+    expect(textoDaSituacao(situacaoJira({ estado: 'sem-acesso' })).texto).toBe(
+      'Sem acesso ao site',
     );
-    expect(textoDaSituacao(situacaoJira({ estado: 'consultando' })).texto).toBe('Consultando o Jira…');
-    expect(textoDaSituacao(situacaoJira())).toEqual({ texto: 'Não configurado', tipo: 'weekend', ajuda: true });
+    expect(textoDaSituacao(situacaoJira({ estado: 'sem-resposta' })).texto).toBe(
+      'Jira sem resposta',
+    );
+    expect(
+      textoDaSituacao(situacaoJira({ estado: 'sem-resposta', ultimaBoa: new Date().toISOString() }))
+        .texto,
+    ).toMatch(/^Jira sem resposta · última consulta \d\d:\d\d$/);
+    expect(textoDaSituacao(situacaoJira({ estado: 'consultando' })).texto).toBe(
+      'Consultando o Jira…',
+    );
+    expect(textoDaSituacao(situacaoJira())).toEqual({
+      texto: 'Não configurado',
+      tipo: 'weekend',
+      ajuda: true,
+    });
   });
 });
 
@@ -52,19 +73,26 @@ describe('JiraStatusBadgeComponent', () => {
   it('sem acesso não é clicável', () => {
     const { el } = montar('sem-acesso');
     expect(el.querySelector('button')).toBeNull();
-    expect(el.querySelector('[data-testid="situacao-jira"]')?.textContent).toContain('Sem acesso ao site');
+    expect(el.querySelector('[data-testid="situacao-jira"]')?.textContent).toContain(
+      'Sem acesso ao site',
+    );
   });
 });
 
 describe('JiraTokenHelpDialogComponent', () => {
   it('mostra os passos e o link; o botão abre a página no navegador (RN24)', async () => {
     const api = apiFalsa();
-    TestBed.configureTestingModule({ imports: [JiraTokenHelpDialogComponent], providers: [{ provide: TimesheetApi, useValue: api }] });
+    TestBed.configureTestingModule({
+      imports: [JiraTokenHelpDialogComponent],
+      providers: [{ provide: TimesheetApi, useValue: api }],
+    });
     const fixture = TestBed.createComponent(JiraTokenHelpDialogComponent);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Create API token');
-    expect(el.querySelector('[data-testid="link-tokens"]')?.textContent).toBe('https://id.atlassian.com/manage-profile/security/api-tokens');
+    expect(el.querySelector('[data-testid="link-tokens"]')?.textContent).toBe(
+      'https://id.atlassian.com/manage-profile/security/api-tokens',
+    );
 
     (el.querySelector('[data-testid="abrir-pagina-tokens"]') as HTMLButtonElement).click();
     await vi.waitFor(() => expect(api.abrirPaginaTokens).toHaveBeenCalled());

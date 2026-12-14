@@ -12,7 +12,11 @@ import { PeriodStripComponent } from './period-strip';
   template: `
     <div class="identidade">
       @if (painel().logo) {
-        <img [src]="painel().logo" alt="Logomarca" [style.background]="painel().logoFundo || null" />
+        <img
+          [src]="painel().logo"
+          alt="Logomarca"
+          [style.background]="painel().logoFundo || null"
+        />
       }
       <div>
         <h1>{{ painel().cabecalho.titulo }}</h1>
@@ -41,7 +45,11 @@ import { PeriodStripComponent } from './period-strip';
         [progresso]="progressoDias()"
         [dica]="dicaAusencias()"
       />
-      <ts-stat-tile rotulo="Pendências" [valor]="ind().pendencias" dica="dias úteis sem ticket nem ausência" />
+      <ts-stat-tile
+        rotulo="Pendências"
+        [valor]="ind().pendencias"
+        dica="dias úteis sem ticket nem ausência"
+      />
     </div>
     <app-period-strip [dias]="painel().dias" (daySelect)="daySelect.emit($event)" />
   `,
@@ -54,11 +62,33 @@ import { PeriodStripComponent } from './period-strip';
       background: var(--ts-navy-900);
       color: #fff;
     }
-    .identidade { display: flex; align-items: center; gap: 16px; }
-    img { max-height: 44px; max-width: 140px; padding: 4px 8px; border-radius: var(--ts-radius-sm); background: #fff; }
-    h1 { margin: 0; font-size: 20px; font-weight: 600; }
-    p { margin: 2px 0 0; font-size: 13px; opacity: 0.8; }
-    .indicadores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .identidade {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    img {
+      max-height: 44px;
+      max-width: 140px;
+      padding: 4px 8px;
+      border-radius: var(--ts-radius-sm);
+      background: #fff;
+    }
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+    }
+    p {
+      margin: 2px 0 0;
+      font-size: 13px;
+      opacity: 0.8;
+    }
+    .indicadores {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
   `,
 })
 export class PeriodHeaderComponent {
@@ -66,8 +96,12 @@ export class PeriodHeaderComponent {
   readonly daySelect = output<string>();
 
   protected readonly ind = computed(() => this.painel().indicadores);
-  protected readonly progressoHoras = computed(() => fracao(this.ind().minutosLancados, this.ind().minutosPrevistos));
-  protected readonly progressoDias = computed(() => fracao(this.ind().diasComTicket, this.ind().diasEsperados));
+  protected readonly progressoHoras = computed(() =>
+    fracao(this.ind().minutosLancados, this.ind().minutosPrevistos),
+  );
+  protected readonly progressoDias = computed(() =>
+    fracao(this.ind().diasComTicket, this.ind().diasEsperados),
+  );
   protected readonly dicaAusencias = computed(() => {
     const n = this.ind().ausencias;
     return n === 0 ? 'sem ausências' : n === 1 ? '1 ausência' : `${n} ausências`;

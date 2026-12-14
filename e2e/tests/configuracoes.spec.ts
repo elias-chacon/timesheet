@@ -35,9 +35,13 @@ test('Padrão da planilha: cabeçalho, logo e Projetos/Sistemas valem para a nov
   const dialogo = await abrirConfiguracoes(page);
 
   await campos(dialogo).getByLabel('Colaborador').fill('Beltrano da Silva');
-  await campos(dialogo).getByLabel(/^Projeto\W*$/).fill('Projeto X');
+  await campos(dialogo)
+    .getByLabel(/^Projeto\W*$/)
+    .fill('Projeto X');
   await campos(dialogo).getByLabel('Perfil').fill('Analista');
-  await dialogo.getByTestId('arquivo-logo').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG_1X1 });
+  await dialogo
+    .getByTestId('arquivo-logo')
+    .setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG_1X1 });
   await expect(dialogo.getByTestId('previa-cabecalho').locator('img')).toBeVisible();
   await expect(dialogo.getByTestId('previa-cabecalho')).toContainText('Beltrano da Silva');
   await incluirNaLista(dialogo, 'ABC');
@@ -75,7 +79,9 @@ test('Padrão recusado: campo obrigatório na tela e jornada inválida pelo Go',
   await expect(dialogo.getByRole('alert')).toContainText('Corrija os campos destacados');
 
   await campos(dialogo).getByLabel('Colaborador').fill('Fulano');
-  await campos(dialogo).getByLabel(/^Projeto\W*$/).fill('P');
+  await campos(dialogo)
+    .getByLabel(/^Projeto\W*$/)
+    .fill('P');
   await campos(dialogo).getByLabel('Perfil').fill('Dev');
   await campos(dialogo).getByLabel('Jornada diária').fill('25:00');
   await salvar.click();
@@ -134,7 +140,12 @@ function distanciaDe(esperada: string, obtida: string): number {
 }
 
 /** Cola uma imagem gerada no canvas, como o Ctrl+V de um print ou de um navegador. */
-async function colarImagem(page: Page, largura: number, altura: number, tipo: string): Promise<void> {
+async function colarImagem(
+  page: Page,
+  largura: number,
+  altura: number,
+  tipo: string,
+): Promise<void> {
   await page.evaluate(
     async ({ largura, altura, tipo }) => {
       const canvas = document.createElement('canvas');
@@ -147,13 +158,17 @@ async function colarImagem(page: Page, largura: number, altura: number, tipo: st
       const dados = new DataTransfer();
       dados.setData('text/html', '<img src="logo">');
       dados.items.add(new File([blob], 'colada', { type: blob.type }));
-      document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dados, bubbles: true, cancelable: true }));
+      document.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: dados, bubbles: true, cancelable: true }),
+      );
     },
     { largura, altura, tipo },
   );
 }
 
-test('logo colada com Ctrl+V, célula do tamanho da logo e cor de fundo na planilha', async ({ app }) => {
+test('logo colada com Ctrl+V, célula do tamanho da logo e cor de fundo na planilha', async ({
+  app,
+}) => {
   const { page } = app;
   const dialogo = await abrirConfiguracoes(page);
   const celulaLogo = dialogo.getByTestId('previa-logo');
@@ -174,17 +189,24 @@ test('logo colada com Ctrl+V, célula do tamanho da logo e cor de fundo na plani
 
   // Texto colado num campo continua sendo texto.
   await campos(dialogo).getByLabel('Colaborador').fill('Fulano');
-  await campos(dialogo).getByLabel(/^Projeto\W*$/).fill('P');
+  await campos(dialogo)
+    .getByLabel(/^Projeto\W*$/)
+    .fill('P');
   await campos(dialogo).getByLabel('Perfil').fill('Dev');
 
   // Fundo: cor do canto da logo colada (laranja), amostra clicada e cor digitada.
   // A última logo colada é WebP (com perda): o canto fica perto do laranja #F58220.
   await dialogo.getByRole('button', { name: 'Cor do canto da logo' }).click();
   await expect
-    .poll(async () => distanciaDe('#F58220', await dialogo.getByTestId('logo-fundo-valor').innerText()))
+    .poll(async () =>
+      distanciaDe('#F58220', await dialogo.getByTestId('logo-fundo-valor').innerText()),
+    )
     .toBeLessThanOrEqual(6);
   await dialogo.getByRole('button', { name: 'Navy #0B1641' }).click();
-  await expect(dialogo.getByRole('button', { name: 'Navy #0B1641' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialogo.getByRole('button', { name: 'Navy #0B1641' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(celulaLogo).toHaveCSS('background-color', 'rgb(11, 22, 65)');
   const hex = dialogo.getByTestId('logo-fundo');
   await hex.fill('0068cc');
@@ -197,7 +219,10 @@ test('logo colada com Ctrl+V, célula do tamanho da logo e cor de fundo na plani
   await expect(dialogo).toHaveCount(0);
 
   await criarPrimeiraPlanilha(page);
-  await expect(page.locator('app-period-header img')).toHaveCSS('background-color', 'rgb(0, 104, 204)');
+  await expect(page.locator('app-period-header img')).toHaveCSS(
+    'background-color',
+    'rgb(0, 104, 204)',
+  );
 
   const deNovo = await abrirConfiguracoes(page);
   await expect(deNovo.getByTestId('logo-fundo-valor')).toHaveText('#0068CC');
@@ -205,7 +230,9 @@ test('logo colada com Ctrl+V, célula do tamanho da logo e cor de fundo na plani
   await expect(deNovo.getByTestId('logo-fundo-valor')).toHaveText('Sem cor');
 });
 
-test('barra da tabela: combobox, botões e título não se sobrepõem, nem na largura mínima', async ({ app }) => {
+test('barra da tabela: combobox, botões e título não se sobrepõem, nem na largura mínima', async ({
+  app,
+}) => {
   const { page } = app;
   await criarPrimeiraPlanilha(page);
   const combo = await page.locator('app-period-select mat-select').boundingBox();
@@ -225,7 +252,11 @@ test('barra da tabela: combobox, botões e título não se sobrepõem, nem na la
     for (let i = 0; i < caixas.length; i++) {
       for (let j = i + 1; j < caixas.length; j++) {
         const [a, b] = [caixas[i], caixas[j]];
-        const sobrepoe = a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+        const sobrepoe =
+          a.x < b.x + b.width &&
+          b.x < a.x + a.width &&
+          a.y < b.y + b.height &&
+          b.y < a.y + a.height;
         expect(sobrepoe, `itens ${i} e ${j} em ${largura} px`).toBe(false);
       }
     }

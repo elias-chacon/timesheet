@@ -74,6 +74,7 @@ go:
   dependencies: []
   script:
     - mkdir -p frontend/dist && touch frontend/dist/.keep
+    - test -z "$(gofmt -l $(git ls-files '*.go'))"
     - go vet -tags purego ./...
     - go test -tags purego -coverprofile=coverage.out ./...
     - go tool cover -func=coverage.out | tail -1
@@ -88,6 +89,9 @@ angular:
     - cd frontend
     # Cache do npm no padrão ($HOME/.npm), fora da pasta limpa a cada job.
     - npm ci --prefer-offline
+    - npm run lint
+    - npm run format:check
+    - (cd ../e2e && npm ci --prefer-offline && npm run format:check)
     - npx ng test --watch=false --coverage --coverage-reporters=text-summary
     - npm run build
   artifacts:

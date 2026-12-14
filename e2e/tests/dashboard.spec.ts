@@ -12,20 +12,26 @@ import {
   primeiroDiaPendente,
 } from './painel';
 
-test('sem planilha mostra o estado vazio e cria a do período de hoje (RF02, RN01)', async ({ app }) => {
+test('sem planilha mostra o estado vazio e cria a do período de hoje (RF02, RN01)', async ({
+  app,
+}) => {
   const { page } = app;
   await expect(page.getByText('Nenhuma planilha ainda')).toBeVisible();
 
   await criarPrimeiraPlanilha(page);
 
-  const [inicio, fim] = tituloDoPeriodo().split(' a ').map((t) => t.split('-').reverse().join('-'));
+  const [inicio, fim] = tituloDoPeriodo()
+    .split(' a ')
+    .map((t) => t.split('-').reverse().join('-'));
   const dias = (Date.parse(fim) - Date.parse(inicio)) / 86_400_000 + 1;
   await expect(linhas(page)).toHaveCount(dias);
   await expect(page.locator('app-period-strip button')).toHaveCount(dias);
   await expect(page.getByText('Planilha criada')).toBeVisible();
 });
 
-test('ticket inline calcula as horas e atualiza indicadores e faixa (RF06, RN02)', async ({ app }) => {
+test('ticket inline calcula as horas e atualiza indicadores e faixa (RF06, RN02)', async ({
+  app,
+}) => {
   const { page } = app;
   await criarPrimeiraPlanilha(page);
   const antes = await pendencias(page);
@@ -69,7 +75,9 @@ test('Projeto/Sistema é escolhido na lista cadastrada e grava ao selecionar', a
   await expect(celula(linhaDaData(page, data), COL.projeto).locator('.etiqueta')).toHaveText('ABC');
 });
 
-test('ausência digitada vira grafia canônica, chip e sai das pendências (RN04)', async ({ app }) => {
+test('ausência digitada vira grafia canônica, chip e sai das pendências (RN04)', async ({
+  app,
+}) => {
   const { page } = app;
   await criarPrimeiraPlanilha(page);
   const antes = await pendencias(page);
@@ -77,7 +85,9 @@ test('ausência digitada vira grafia canônica, chip e sai das pendências (RN04
 
   await editarInline(page, data, COL.atividade, 'feriado');
 
-  await expect(celula(linhaDaData(page, data), COL.atividade).locator('ts-status-chip.absence')).toHaveText('Feriado');
+  await expect(
+    celula(linhaDaData(page, data), COL.atividade).locator('ts-status-chip.absence'),
+  ).toHaveText('Feriado');
   expect(await pendencias(page)).toBe(antes - 1);
   await expect(indicador(page, 'Dias úteis com lançamento')).toContainText('1 ausência');
 });
@@ -95,7 +105,9 @@ test('lançamentos continuam lá ao reabrir o app', async ({ app }) => {
   await expect(celula(linhaDaData(page, data), COL.horas)).toHaveText('08:00');
 });
 
-test('Nova planilha cria o período seguinte e o combobox volta ao anterior (RF05)', async ({ app }) => {
+test('Nova planilha cria o período seguinte e o combobox volta ao anterior (RF05)', async ({
+  app,
+}) => {
   const { page } = app;
   await criarPrimeiraPlanilha(page);
   const atual = tituloDoPeriodo();

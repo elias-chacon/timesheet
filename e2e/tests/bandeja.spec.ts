@@ -8,7 +8,11 @@ import { expect, test } from './app';
  */
 async function pedirPelaBandeja(page: Page, pedido: string): Promise<void> {
   await page.evaluate((dado) => {
-    const wails = (window as unknown as { _wails: { dispatchWailsEvent(e: { name: string; data: string }): void } })._wails;
+    const wails = (
+      window as unknown as {
+        _wails: { dispatchWailsEvent(e: { name: string; data: string }): void };
+      }
+    )._wails;
     wails.dispatchWailsEvent({ name: 'janela:pedido', data: dado });
   }, pedido);
 }
@@ -31,7 +35,9 @@ async function preencherPadrao(dialogo: Locator): Promise<void> {
 
 const chave = (dialogo: Locator, id: string) => dialogo.getByTestId(id).getByRole('switch');
 
-test('Sistema: bandeja, minimizar e iniciar com o Windows gravados; logon trava o início (RF17, RN11, RN16)', async ({ app }) => {
+test('Sistema: bandeja, minimizar e iniciar com o Windows gravados; logon trava o início (RF17, RN11, RN16)', async ({
+  app,
+}) => {
   const { page } = app;
   let dialogo = await abrirAba(page, 'Sistema');
   await expect(chave(dialogo, 'iniciar-sistema')).not.toBeChecked();
@@ -69,7 +75,9 @@ test('Sistema: bandeja, minimizar e iniciar com o Windows gravados; logon trava 
   await expect(chave(dialogo, 'mostrar-bandeja')).toBeChecked();
 });
 
-test('menu da bandeja: Configurações de notificação, Inserir task e Exportar xlsx (RF16)', async ({ app }) => {
+test('menu da bandeja: Configurações de notificação, Inserir task e Exportar xlsx (RF16)', async ({
+  app,
+}) => {
   const { page } = app;
   await expect(page.getByText('Nenhuma planilha ainda')).toBeVisible();
 

@@ -24,7 +24,9 @@ interface Item {
 })
 class Hospedeiro {
   readonly tabela = viewChild.required(TsDataTableComponent);
-  readonly dados = signal<Item[]>(Array.from({ length: 25 }, (_, i) => ({ id: i + 1, nome: `item ${i + 1}` })));
+  readonly dados = signal<Item[]>(
+    Array.from({ length: 25 }, (_, i) => ({ id: i + 1, nome: `item ${i + 1}` })),
+  );
   readonly carregando = signal(false);
   readonly colunas: TsColumn<Item>[] = [
     { chave: 'id', rotulo: 'ID', alinhamento: 'direita' },
@@ -58,7 +60,9 @@ describe('TsDataTableComponent', () => {
 
   it('duplo clique ativa a linha sem entrar em edição', async () => {
     const { fixture, host, el } = await montar();
-    const celula = el.querySelectorAll('tr.mat-mdc-row')[1].querySelectorAll('td')[1] as HTMLElement;
+    const celula = el
+      .querySelectorAll('tr.mat-mdc-row')[1]
+      .querySelectorAll('td')[1] as HTMLElement;
     celula.click();
     celula.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     await esperar(300);
@@ -70,18 +74,23 @@ describe('TsDataTableComponent', () => {
 
   it('Esc cancela a edição e valor igual não salva', async () => {
     const { fixture, host, el } = await montar();
-    const celula = () => el.querySelectorAll('tr.mat-mdc-row')[0].querySelectorAll('td')[1] as HTMLElement;
+    const celula = () =>
+      el.querySelectorAll('tr.mat-mdc-row')[0].querySelectorAll('td')[1] as HTMLElement;
     celula().click();
     await esperar(300);
     fixture.detectChanges();
-    el.querySelector('ts-inline-edit-cell input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    el.querySelector('ts-inline-edit-cell input')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape' }),
+    );
     fixture.detectChanges();
     expect(el.querySelector('ts-inline-edit-cell')).toBeNull();
 
     celula().click();
     await esperar(300);
     fixture.detectChanges();
-    el.querySelector('ts-inline-edit-cell input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    el.querySelector('ts-inline-edit-cell input')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter' }),
+    );
     fixture.detectChanges();
     expect(host.salvo).toBeUndefined();
   });

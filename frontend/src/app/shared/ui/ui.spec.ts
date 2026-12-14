@@ -19,7 +19,9 @@ describe('utilitários de UI', () => {
   });
 
   it('troca listas nulas do Go por listas vazias', () => {
-    const p = painelDoGo({ dias: null, linhas: null } as unknown as Parameters<typeof painelDoGo>[0]);
+    const p = painelDoGo({ dias: null, linhas: null } as unknown as Parameters<
+      typeof painelDoGo
+    >[0]);
     expect(p.dias).toEqual([]);
     expect(p.linhas).toEqual([]);
   });

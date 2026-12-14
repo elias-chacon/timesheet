@@ -30,7 +30,11 @@ const DESCRICAO: Record<string, string> = {
     }
   `,
   styles: `
-    :host { display: grid; grid-template-columns: repeat(auto-fit, minmax(22px, 1fr)); gap: 4px; }
+    :host {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(22px, 1fr));
+      gap: 4px;
+    }
     button {
       display: flex;
       flex-direction: column;
@@ -43,14 +47,35 @@ const DESCRICAO: Record<string, string> = {
       font: inherit;
       cursor: pointer;
     }
-    button:hover { filter: brightness(1.15); }
-    .letra { font-size: 10px; opacity: 0.75; }
-    .numero { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
-    .ticket { background: var(--ts-blue-600); }
-    .ausencia { background: var(--ts-absence); }
-    .fimDeSemana { background: rgb(255 255 255 / 6%); color: rgb(255 255 255 / 55%); }
-    .pendente { background: var(--ts-idle-bg); color: var(--ts-idle-fg); }
-    .hoje { border-color: var(--ts-today); }
+    button:hover {
+      filter: brightness(1.15);
+    }
+    .letra {
+      font-size: 10px;
+      opacity: 0.75;
+    }
+    .numero {
+      font-size: 13px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .ticket {
+      background: var(--ts-blue-600);
+    }
+    .ausencia {
+      background: var(--ts-absence);
+    }
+    .fimDeSemana {
+      background: rgb(255 255 255 / 6%);
+      color: rgb(255 255 255 / 55%);
+    }
+    .pendente {
+      background: var(--ts-idle-bg);
+      color: var(--ts-idle-fg);
+    }
+    .hoje {
+      border-color: var(--ts-today);
+    }
   `,
 })
 export class PeriodStripComponent {

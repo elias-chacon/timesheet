@@ -16,7 +16,8 @@ function montar() {
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
   const nomes = () => [...el.querySelectorAll<HTMLInputElement>('.nome')].map((i) => i.value);
-  const botao = (rotulo: string) => el.querySelector<HTMLButtonElement>(`button[aria-label="${rotulo}"]`)!;
+  const botao = (rotulo: string) =>
+    el.querySelector<HTMLButtonElement>(`button[aria-label="${rotulo}"]`)!;
   const digitarNovo = (texto: string) => {
     const campo = el.querySelector<HTMLInputElement>('[data-testid="novo-item"]')!;
     campo.value = texto;
@@ -37,7 +38,9 @@ describe('TsListEditorComponent', () => {
     expect(nomes()).toEqual(['ABC', 'XYZ', 'Novo 1']);
 
     digitarNovo('abc');
-    const adicionar = [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Adicionar')!;
+    const adicionar = [...el.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Adicionar',
+    )!;
     expect(adicionar.disabled).toBe(true);
     expect(el.textContent).toContain('Já está na lista');
   });

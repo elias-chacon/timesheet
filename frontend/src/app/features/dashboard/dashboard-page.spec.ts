@@ -25,7 +25,9 @@ describe('DashboardPage', () => {
     const { el, api } = await montar();
 
     expect(api.painel).toHaveBeenCalledWith(1);
-    expect(el.querySelector('[data-testid="titulo-planilha"]')?.textContent).toContain('16-10-2026 a 15-11-2026');
+    expect(el.querySelector('[data-testid="titulo-planilha"]')?.textContent).toContain(
+      '16-10-2026 a 15-11-2026',
+    );
     expect(el.textContent).toContain('1 pendência');
     expect(el.textContent).toContain('Horas lançadas');
     expect(el.textContent).toContain('de 16:00');
@@ -44,7 +46,9 @@ describe('DashboardPage', () => {
     const { fixture, el } = await montar(api);
     expect(el.textContent).toContain('Nenhuma planilha ainda');
 
-    api.planilhas.mockResolvedValue([{ id: 2, titulo: '16-11-2026 a 15-12-2026', inicio: '', fim: '' }]);
+    api.planilhas.mockResolvedValue([
+      { id: 2, titulo: '16-11-2026 a 15-12-2026', inicio: '', fim: '' },
+    ]);
     (el.querySelector('ts-empty-state button') as HTMLButtonElement).click();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -61,7 +65,9 @@ describe('DashboardPage', () => {
     );
     const { fixture, el } = await montar(api);
 
-    const celulaTicket = el.querySelectorAll('tr.mat-mdc-row')[3].querySelectorAll('td')[4] as HTMLElement;
+    const celulaTicket = el
+      .querySelectorAll('tr.mat-mdc-row')[3]
+      .querySelectorAll('td')[4] as HTMLElement;
     celulaTicket.click();
     await esperar(300);
     fixture.detectChanges();
@@ -74,7 +80,9 @@ describe('DashboardPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(api.salvarLinha).toHaveBeenCalledWith(expect.objectContaining({ id: 4, ticket: ' PROJ-9 ' }));
+    expect(api.salvarLinha).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 4, ticket: ' PROJ-9 ' }),
+    );
     expect(el.textContent).toContain('PROJ-9');
     expect(el.querySelector('ts-inline-edit-cell')).toBeNull();
   });
@@ -84,7 +92,9 @@ describe('DashboardPage', () => {
     api.salvarLinha.mockRejectedValue(new Error('ajuste inválido'));
     const { fixture, el } = await montar(api);
 
-    const celula = el.querySelectorAll('tr.mat-mdc-row')[3].querySelectorAll('td')[5] as HTMLElement;
+    const celula = el
+      .querySelectorAll('tr.mat-mdc-row')[3]
+      .querySelectorAll('td')[5] as HTMLElement;
     celula.click();
     await esperar(300);
     fixture.detectChanges();
@@ -109,30 +119,43 @@ describe('DashboardPage', () => {
 
   it('exporta o período selecionado e mostra o arquivo na pasta', async () => {
     const { fixture, api, el } = await montar();
-    const botao = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Exportar xlsx'))!;
+    const botao = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Exportar xlsx'),
+    )!;
     botao.click();
     await fixture.whenStable();
     await esperar(0);
 
     expect(api.exportarPlanilha).toHaveBeenCalledWith(1);
-    expect(document.body.textContent).toContain('Planilha exportada: timesheet-2026-10-16-ate-11-15-fulano-de-tal-PC-01.xlsx');
-    const mostrar = Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.includes('Mostrar na pasta'))!;
+    expect(document.body.textContent).toContain(
+      'Planilha exportada: timesheet-2026-10-16-ate-11-15-fulano-de-tal-PC-01.xlsx',
+    );
+    const mostrar = Array.from(document.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Mostrar na pasta'),
+    )!;
     mostrar.click();
     await esperar(0);
-    expect(api.mostrarNaPasta).toHaveBeenCalledWith('C:/Docs/timesheet-2026-10-16-ate-11-15-fulano-de-tal-PC-01.xlsx');
+    expect(api.mostrarNaPasta).toHaveBeenCalledWith(
+      'C:/Docs/timesheet-2026-10-16-ate-11-15-fulano-de-tal-PC-01.xlsx',
+    );
   });
 
   it('não avisa quando a exportação é cancelada e mostra o erro do Go', async () => {
     const api = apiFalsa();
     api.exportarPlanilha.mockResolvedValueOnce({ cancelado: true, caminho: '', arquivo: '' });
     const { fixture } = await montar(api);
-    const pagina = fixture.componentInstance as unknown as { exportar(): Promise<void>; exportando(): boolean };
+    const pagina = fixture.componentInstance as unknown as {
+      exportar(): Promise<void>;
+      exportando(): boolean;
+    };
 
     await pagina.exportar();
     expect(document.body.textContent).not.toContain('Planilha exportada');
     expect(pagina.exportando()).toBe(false);
 
-    api.exportarPlanilha.mockRejectedValueOnce(new Error('o arquivo está aberto em outro programa'));
+    api.exportarPlanilha.mockRejectedValueOnce(
+      new Error('o arquivo está aberto em outro programa'),
+    );
     await pagina.exportar();
     await esperar(0);
     expect(document.body.textContent).toContain('o arquivo está aberto em outro programa');
@@ -152,7 +175,12 @@ describe('DashboardPage', () => {
     const aoPedir = api.aoPedido.mock.calls[0][0] as (pedido: string) => void;
     const aoClicar = () => aoPedir('abrir-dia');
     api.abrirHoje.mockResolvedValueOnce({
-      planilha: { id: 1, titulo: '16-10-2026 a 15-11-2026', inicio: '2026-10-16', fim: '2026-11-15' },
+      planilha: {
+        id: 1,
+        titulo: '16-10-2026 a 15-11-2026',
+        inicio: '2026-10-16',
+        fim: '2026-11-15',
+      },
       linhaId: 4,
       criada: true,
       aviso: 'Dia já tem 1 lançamento(s). Use Dividir dia para incluir outra task',
@@ -182,15 +210,23 @@ describe('DashboardPage', () => {
     expect(document.querySelectorAll('app-settings-dialog').length).toBe(1);
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(document.querySelector('[role=tab][aria-selected=true]')?.textContent).toContain('Notificações');
+    expect(document.querySelector('[role=tab][aria-selected=true]')?.textContent).toContain(
+      'Notificações',
+    );
 
     aoPedir('exportar-fechado');
-    await vi.waitFor(() => expect(document.body.textContent).toContain('Planilha exportada: fechado.xlsx'));
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('Planilha exportada: fechado.xlsx'),
+    );
     expect(api.exportarUltimoFechado).toHaveBeenCalled();
 
-    api.exportarUltimoFechado.mockRejectedValueOnce(new Error('nenhum período fechado para exportar'));
+    api.exportarUltimoFechado.mockRejectedValueOnce(
+      new Error('nenhum período fechado para exportar'),
+    );
     aoPedir('exportar-fechado');
-    await vi.waitFor(() => expect(document.body.textContent).toContain('nenhum período fechado para exportar'));
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('nenhum período fechado para exportar'),
+    );
   });
 
   it('pedido feito antes de a tela abrir é atendido depois de carregar (RF14)', async () => {
@@ -203,20 +239,38 @@ describe('DashboardPage', () => {
 
   it('Importar xlsx: analisa, abre o relatório e abre a planilha importada (RF12)', async () => {
     const api = apiFalsa([]);
-    const resultado = { importadas: 1, mescladas: 0, diasDoXlsx: 0, mantidas: 0, projetosIncluidos: [], padraoDe: '', planilhaId: 2, aviso: '' };
+    const resultado = {
+      importadas: 1,
+      mescladas: 0,
+      diasDoXlsx: 0,
+      mantidas: 0,
+      projetosIncluidos: [],
+      padraoDe: '',
+      planilhaId: 2,
+      aviso: '',
+    };
     const abrir = vi.fn(() => ({ afterClosed: () => of(resultado) }));
-    TestBed.configureTestingModule({ imports: [DashboardPage], providers: [{ provide: TimesheetApi, useValue: api }] });
+    TestBed.configureTestingModule({
+      imports: [DashboardPage],
+      providers: [{ provide: TimesheetApi, useValue: api }],
+    });
     TestBed.overrideProvider(MatDialog, { useValue: { open: abrir, openDialogs: [] } });
     const fixture = TestBed.createComponent(DashboardPage);
     await fixture.whenStable();
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const botao = () => [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Importar xlsx')!;
+    const botao = () =>
+      [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Importar xlsx')!;
 
-    api.planilhas.mockResolvedValue([{ id: 2, titulo: '16-02-2026 a 15-03-2026', inicio: '', fim: '' }]);
+    api.planilhas.mockResolvedValue([
+      { id: 2, titulo: '16-02-2026 a 15-03-2026', inicio: '', fim: '' },
+    ]);
     botao().click();
     await vi.waitFor(() => expect(api.painel).toHaveBeenCalledWith(2));
-    expect(abrir).toHaveBeenCalledWith(ImportDialogComponent, expect.objectContaining({ data: analiseImportacao() }));
+    expect(abrir).toHaveBeenCalledWith(
+      ImportDialogComponent,
+      expect.objectContaining({ data: analiseImportacao() }),
+    );
     fixture.detectChanges();
     expect(el.textContent).not.toContain('Nenhuma planilha ainda');
 
@@ -225,7 +279,10 @@ describe('DashboardPage', () => {
       { id: 3, titulo: '16-10-2026 a 15-11-2026', inicio: '', fim: '' },
       { id: 2, titulo: '16-02-2026 a 15-03-2026', inicio: '', fim: '' },
     ]);
-    abrir.mockReturnValueOnce({ afterClosed: () => of({ ...resultado, importadas: 0, mescladas: 1, diasDoXlsx: 1, planilhaId: 3 }) });
+    abrir.mockReturnValueOnce({
+      afterClosed: () =>
+        of({ ...resultado, importadas: 0, mescladas: 1, diasDoXlsx: 1, planilhaId: 3 }),
+    });
     botao().click();
     await vi.waitFor(() => expect(api.painel).toHaveBeenCalledWith(3));
 
@@ -235,8 +292,12 @@ describe('DashboardPage', () => {
     botao().click();
     await fixture.whenStable();
     expect(abrir).not.toHaveBeenCalled();
-    api.analisarImportacao.mockRejectedValueOnce(new Error('o arquivo não é uma planilha xlsx válida'));
+    api.analisarImportacao.mockRejectedValueOnce(
+      new Error('o arquivo não é uma planilha xlsx válida'),
+    );
     botao().click();
-    await vi.waitFor(() => expect(document.body.textContent).toContain('não é uma planilha xlsx válida'));
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('não é uma planilha xlsx válida'),
+    );
   });
 });

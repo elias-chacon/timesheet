@@ -83,7 +83,9 @@ test('Jira: URL normalizada, Testar conexão e sugestões no Ticket preenchem At
   await expect(opcoes).toHaveCount(1);
   await opcoes.first().click();
   await expect(edicao.getByTestId('ticket')).toHaveValue('E2E-1');
-  await expect(edicao.getByLabel('Atividade')).toHaveValue('[SR-1234- ABC] Ajustar relatório mensal');
+  await expect(edicao.getByLabel('Atividade')).toHaveValue(
+    '[SR-1234- ABC] Ajustar relatório mensal',
+  );
   await expect(edicao.getByLabel('Projeto/Sistema')).toContainText('ABC');
   await edicao.getByRole('button', { name: 'Salvar' }).click();
   await expect(edicao).toHaveCount(0);
@@ -92,10 +94,14 @@ test('Jira: URL normalizada, Testar conexão e sugestões no Ticket preenchem At
   // O ticket salvo vira Recente na próxima edição.
   const deNovo = await abrirHoje(page);
   await deNovo.getByTestId('ticket').fill('');
-  await expect(page.locator('.sugestoes-ticket mat-optgroup[label="Recentes"]')).toContainText('E2E-1');
+  await expect(page.locator('.sugestoes-ticket mat-optgroup[label="Recentes"]')).toContainText(
+    'E2E-1',
+  );
 });
 
-test('Jira: token vencido mostra o erro claro e a situação abre a ajuda sem fechar a edição (RF18, RF20, RN22, RN24)', async ({ app }) => {
+test('Jira: token vencido mostra o erro claro e a situação abre a ajuda sem fechar a edição (RF18, RF20, RN22, RN24)', async ({
+  app,
+}) => {
   const { page } = app;
   const dialogo = await abrirConfiguracoes(page);
   await preencherPadrao(dialogo);
@@ -107,7 +113,9 @@ test('Jira: token vencido mostra o erro claro e a situação abre a ajuda sem fe
   await dialogo.getByTestId('ajuda-token').click();
   const ajuda = page.locator('app-jira-token-help-dialog');
   await expect(ajuda.getByRole('heading', { name: 'Como criar o token do Jira' })).toBeVisible();
-  await expect(ajuda.getByTestId('link-tokens')).toHaveText('https://id.atlassian.com/manage-profile/security/api-tokens');
+  await expect(ajuda.getByTestId('link-tokens')).toHaveText(
+    'https://id.atlassian.com/manage-profile/security/api-tokens',
+  );
   await ajuda.getByRole('button', { name: 'Abrir página de tokens' }).click();
   await ajuda.getByRole('button', { name: 'Fechar' }).click();
   await expect(ajuda).toHaveCount(0);

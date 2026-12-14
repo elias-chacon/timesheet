@@ -75,9 +75,30 @@ export function painel(parcial: Partial<Painel> = {}): Painel {
       { data: '2026-10-20', dia: 'ter', numero: 20, situacao: 'pendente', hoje: true },
     ],
     linhas: [
-      linha({ id: 1, data: '2026-10-16', situacaoDia: 'ticket', horas: '08:00', projetoSistema: 'ABC', ticket: 'PROJ-7', atividade: 'Desenvolvimento' }),
-      linha({ id: 2, data: '2026-10-17', dia: 'sáb', fimDeSemana: true, situacaoDia: 'fimDeSemana' }),
-      linha({ id: 3, data: '2026-10-19', dia: 'seg', situacaoDia: 'ausencia', ausencia: true, atividade: 'Feriado' }),
+      linha({
+        id: 1,
+        data: '2026-10-16',
+        situacaoDia: 'ticket',
+        horas: '08:00',
+        projetoSistema: 'ABC',
+        ticket: 'PROJ-7',
+        atividade: 'Desenvolvimento',
+      }),
+      linha({
+        id: 2,
+        data: '2026-10-17',
+        dia: 'sáb',
+        fimDeSemana: true,
+        situacaoDia: 'fimDeSemana',
+      }),
+      linha({
+        id: 3,
+        data: '2026-10-19',
+        dia: 'seg',
+        situacaoDia: 'ausencia',
+        ausencia: true,
+        atividade: 'Feriado',
+      }),
       linha({ id: 4, data: '2026-10-20', dia: 'ter', situacaoDia: 'pendente' }),
     ],
     ...parcial,
@@ -133,12 +154,39 @@ export function configJira(parcial: Partial<ConfigJira> = {}): ConfigJira {
 /** Sugestões do Ticket com uma task em andamento, uma a fazer e um recente. */
 export function sugestoes(parcial: Partial<Sugestoes> = {}): Sugestoes {
   return {
-    situacao: situacaoJira({ estado: 'conectado', em: '2026-10-20T12:00:00Z', ultimaBoa: '2026-10-20T12:00:00Z' }),
+    situacao: situacaoJira({
+      estado: 'conectado',
+      em: '2026-10-20T12:00:00Z',
+      ultimaBoa: '2026-10-20T12:00:00Z',
+    }),
     jira: [
-      { ticket: 'ABC-1', resumo: '[SR-1- ABC] Ajustar relatório', situacao: 'Em andamento', categoria: 'indeterminate', projetoSistema: 'ABC', atividade: '[SR-1- ABC] Ajustar relatório' },
-      { ticket: 'ABC-2', resumo: 'Revisar XYZ', situacao: 'A fazer', categoria: 'new', projetoSistema: 'XYZ', atividade: 'Revisar XYZ' },
+      {
+        ticket: 'ABC-1',
+        resumo: '[SR-1- ABC] Ajustar relatório',
+        situacao: 'Em andamento',
+        categoria: 'indeterminate',
+        projetoSistema: 'ABC',
+        atividade: '[SR-1- ABC] Ajustar relatório',
+      },
+      {
+        ticket: 'ABC-2',
+        resumo: 'Revisar XYZ',
+        situacao: 'A fazer',
+        categoria: 'new',
+        projetoSistema: 'XYZ',
+        atividade: 'Revisar XYZ',
+      },
     ],
-    recentes: [{ ticket: 'PROJ-7', resumo: 'Desenvolvimento', situacao: '', categoria: '', projetoSistema: 'ABC', atividade: 'Desenvolvimento' }],
+    recentes: [
+      {
+        ticket: 'PROJ-7',
+        resumo: 'Desenvolvimento',
+        situacao: '',
+        categoria: '',
+        projetoSistema: 'ABC',
+        atividade: 'Desenvolvimento',
+      },
+    ],
     ...parcial,
   };
 }
@@ -167,25 +215,92 @@ export function analiseImportacao(parcial: Partial<AnaliseImportacao> = {}): Ana
         conflitos: [
           {
             data: '2026-10-20',
-            app: [{ ajuste: '', projetoSistema: 'ABC', ticket: 'APP-1', elementoPep: '', atividade: 'Do app', tarefa: '' }],
+            app: [
+              {
+                ajuste: '',
+                projetoSistema: 'ABC',
+                ticket: 'APP-1',
+                elementoPep: '',
+                atividade: 'Do app',
+                tarefa: '',
+              },
+            ],
             xlsx: [
-              { ajuste: '+1h', projetoSistema: 'XYZ', ticket: '123456', elementoPep: '', atividade: 'Suporte', tarefa: '' },
-              { ajuste: '', projetoSistema: 'ABC', ticket: 'ABC-2', elementoPep: '', atividade: 'Dev', tarefa: '' },
+              {
+                ajuste: '+1h',
+                projetoSistema: 'XYZ',
+                ticket: '123456',
+                elementoPep: '',
+                atividade: 'Suporte',
+                tarefa: '',
+              },
+              {
+                ajuste: '',
+                projetoSistema: 'ABC',
+                ticket: 'ABC-2',
+                elementoPep: '',
+                atividade: 'Dev',
+                tarefa: '',
+              },
             ],
           },
           {
             data: '2026-10-21',
-            app: [{ ajuste: '', projetoSistema: 'ABC', ticket: 'APP-2', elementoPep: '', atividade: 'Outro', tarefa: '' }],
-            xlsx: [{ ajuste: '', projetoSistema: 'ABC', ticket: 'ABC-3', elementoPep: '', atividade: 'Dev', tarefa: '' }],
+            app: [
+              {
+                ajuste: '',
+                projetoSistema: 'ABC',
+                ticket: 'APP-2',
+                elementoPep: '',
+                atividade: 'Outro',
+                tarefa: '',
+              },
+            ],
+            xlsx: [
+              {
+                ajuste: '',
+                projetoSistema: 'ABC',
+                ticket: 'ABC-3',
+                elementoPep: '',
+                atividade: 'Dev',
+                tarefa: '',
+              },
+            ],
           },
         ],
       },
-      { titulo: '16-02-2026 a 15-03-2026', linhas: 28, descartadas: 0, completados: 1, ignorada: '', ...semMescla() },
-      { titulo: 'Resumo', linhas: 0, descartadas: 0, completados: 0, ignorada: 'sem a tabela do timesheet', ...semMescla() },
+      {
+        titulo: '16-02-2026 a 15-03-2026',
+        linhas: 28,
+        descartadas: 0,
+        completados: 1,
+        ignorada: '',
+        ...semMescla(),
+      },
+      {
+        titulo: 'Resumo',
+        linhas: 0,
+        descartadas: 0,
+        completados: 0,
+        ignorada: 'sem a tabela do timesheet',
+        ...semMescla(),
+      },
     ],
     ocorrencias: [
-      { aba: '16-10-2026 a 15-11-2026', linha: 39, data: '16/11/2026', motivo: 'data fora do período da aba', descartada: true },
-      { aba: '16-10-2026 a 15-11-2026', linha: 12, data: '19/10/2026', motivo: 'ajuste ignorado: "x"', descartada: false },
+      {
+        aba: '16-10-2026 a 15-11-2026',
+        linha: 39,
+        data: '16/11/2026',
+        motivo: 'data fora do período da aba',
+        descartada: true,
+      },
+      {
+        aba: '16-10-2026 a 15-11-2026',
+        linha: 12,
+        data: '19/10/2026',
+        motivo: 'ajuste ignorado: "x"',
+        descartada: false,
+      },
     ],
     projetosNovos: ['DEF'],
     padraoDe: '',
@@ -199,8 +314,14 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
     versao: vi.fn().mockResolvedValue('1.0.1'),
     planilhas: vi.fn().mockResolvedValue(planilhas),
     projetosSistemas: vi.fn().mockResolvedValue(['ABC', 'XYZ']),
-    ausencias: vi.fn().mockResolvedValue(['Férias', 'Feriado', 'Atestado', 'Declaração', 'Sem Atuação']),
-    previaHoras: vi.fn().mockResolvedValue({ horas: '08:00', motivo: '8h ÷ 1 linha no dia, sem ajuste', erroAjuste: '' }),
+    ausencias: vi
+      .fn()
+      .mockResolvedValue(['Férias', 'Feriado', 'Atestado', 'Declaração', 'Sem Atuação']),
+    previaHoras: vi.fn().mockResolvedValue({
+      horas: '08:00',
+      motivo: '8h ÷ 1 linha no dia, sem ajuste',
+      erroAjuste: '',
+    }),
     painel: vi.fn().mockResolvedValue(painel()),
     novaPlanilha: vi.fn().mockResolvedValue(planilhaNovembro),
     salvarLinha: vi.fn().mockResolvedValue(painel()),
@@ -210,7 +331,9 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
     salvarPadrao: vi.fn().mockImplementation(async (c: ConfigPadrao) => c),
     salvarProjetosSistemas: vi.fn().mockImplementation(async (nomes: string[]) => nomes),
     destinatarios: vi.fn().mockResolvedValue([] as Destinatario[]),
-    salvarDestinatario: vi.fn().mockImplementation(async (d: Destinatario) => ({ ...d, id: d.id || 99 })),
+    salvarDestinatario: vi
+      .fn()
+      .mockImplementation(async (d: Destinatario) => ({ ...d, id: d.id || 99 })),
     excluirDestinatario: vi.fn().mockResolvedValue(undefined),
     exportarPlanilha: vi.fn().mockResolvedValue({
       cancelado: false,
@@ -218,22 +341,42 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
       arquivo: 'timesheet-2026-10-16-ate-11-15-fulano-de-tal-PC-01.xlsx',
     }),
     mostrarNaPasta: vi.fn().mockResolvedValue(undefined),
-    notificacoes: vi.fn().mockResolvedValue({ modo: 'desligado', horario: '', iniciarComSistema: false, adiarMin: 30 }),
+    notificacoes: vi.fn().mockResolvedValue({
+      modo: 'desligado',
+      horario: '',
+      iniciarComSistema: false,
+      adiarMin: 30,
+    }),
     salvarNotificacoes: vi.fn().mockImplementation(async (c: ConfigNotificacoes) => ({
       ...c,
       horario: c.horario.length === 4 ? '0' + c.horario : c.horario,
       iniciarComSistema: c.iniciarComSistema || c.modo === 'logon',
     })),
     testarNotificacao: vi.fn().mockResolvedValue(undefined),
-    abrirHoje: vi.fn().mockResolvedValue({ planilha: planilhaOutubro, linhaId: 4, criada: false, aviso: '' }),
-    sistema: vi.fn().mockResolvedValue({ iniciarComSistema: false, mostrarBandeja: true, minimizarParaBandeja: true }),
+    abrirHoje: vi
+      .fn()
+      .mockResolvedValue({ planilha: planilhaOutubro, linhaId: 4, criada: false, aviso: '' }),
+    sistema: vi.fn().mockResolvedValue({
+      iniciarComSistema: false,
+      mostrarBandeja: true,
+      minimizarParaBandeja: true,
+    }),
     salvarSistema: vi.fn().mockImplementation((c: unknown) => Promise.resolve(c)),
-    exportarUltimoFechado: vi.fn().mockResolvedValue({ cancelado: false, caminho: 'C:/Docs/fechado.xlsx', arquivo: 'fechado.xlsx' }),
+    exportarUltimoFechado: vi.fn().mockResolvedValue({
+      cancelado: false,
+      caminho: 'C:/Docs/fechado.xlsx',
+      arquivo: 'fechado.xlsx',
+    }),
     proximoPedido: vi.fn().mockResolvedValue(null),
     aoPedido: vi.fn().mockReturnValue(() => undefined),
     jira: vi.fn().mockResolvedValue(configJira()),
     salvarJira: vi.fn().mockImplementation(async (c: ConfigJira) =>
-      configJira({ ...c, token: '', tokenSalvo: c.tokenSalvo || !!c.token, jqlPadrao: JQL_PADRAO }),
+      configJira({
+        ...c,
+        token: '',
+        tokenSalvo: c.tokenSalvo || !!c.token,
+        jqlPadrao: JQL_PADRAO,
+      }),
     ),
     removerToken: vi.fn().mockResolvedValue(configJira()),
     testarConexao: vi.fn().mockResolvedValue('Conectado como Fulano de Tal'),

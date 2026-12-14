@@ -14,7 +14,7 @@ interface Acesso {
   rotulosForm: { controls: Record<string, { setValue(v: string): void }> };
   projetos: { set(v: string[]): void };
   logo: { set(v: string): void; (): string };
-  logoFundo: { (): string };
+  logoFundo: () => string;
   definirFundo(cor: string): void;
   escolherLogo(e: Event): void;
 }
@@ -27,7 +27,8 @@ function colar(itens: { kind: string; type: string; getAsFile(): File | null }[]
   return evento;
 }
 
-const PNG = () => new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'logo.png', { type: 'image/png' });
+const PNG = () =>
+  new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'logo.png', { type: 'image/png' });
 
 async function montar(api = apiFalsa(), dados: DadosConfiguracoes | null = null) {
   const ref = { close: vi.fn() };
@@ -46,7 +47,8 @@ async function montar(api = apiFalsa(), dados: DadosConfiguracoes | null = null)
   await fixture.whenStable();
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
-  const salvar = () => [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Salvar')!;
+  const salvar = () =>
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Salvar')!;
   return { fixture, el, api, ref, comp: fixture.componentInstance as unknown as Acesso, salvar };
 }
 
@@ -57,7 +59,9 @@ describe('SettingsDialogComponent', () => {
     expect(previa).toContain('Timesheet');
     expect(previa).toContain('Fulano de Tal');
     expect(el.querySelector('[data-testid="posicao-cabecalho"]')!.textContent).toContain('B3:J6');
-    expect([...el.querySelectorAll<HTMLInputElement>('ts-list-editor .nome')].map((i) => i.value)).toEqual(['ABC', 'XYZ']);
+    expect(
+      [...el.querySelectorAll<HTMLInputElement>('ts-list-editor .nome')].map((i) => i.value),
+    ).toEqual(['ABC', 'XYZ']);
     expect(el.textContent).toContain('Ajuste (sem rótulo)');
   });
 
@@ -72,10 +76,19 @@ describe('SettingsDialogComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('C3:K6');
 
     salvar().click();
-    await vi.waitFor(() => expect(ref.close).toHaveBeenCalledWith(expect.objectContaining({ colaborador: expect.any(String) })));
+    await vi.waitFor(() =>
+      expect(ref.close).toHaveBeenCalledWith(
+        expect.objectContaining({ colaborador: expect.any(String) }),
+      ),
+    );
 
     const enviado = api.salvarPadrao.mock.calls[0][0] as ConfigPadrao;
-    expect(enviado).toMatchObject({ colaborador: 'Beltrano', colunaInicial: 'C', logo: 'data:image/png;base64,AAAA', projetosSistemas: ['ABC'] });
+    expect(enviado).toMatchObject({
+      colaborador: 'Beltrano',
+      colunaInicial: 'C',
+      logo: 'data:image/png;base64,AAAA',
+      projetosSistemas: ['ABC'],
+    });
     expect(enviado.rotulos.find((r) => r.chave === 'colaborador')?.valor).toBe('Nome');
     expect(TestBed.inject(PeriodStore).projetosSistemas()).toEqual(['ABC']);
     expect(api.painel).toHaveBeenCalledTimes(2); // jornada pode ter mudado: painel recalculado
@@ -101,7 +114,9 @@ describe('SettingsDialogComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(api.salvarPadrao).not.toHaveBeenCalled();
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain('Corrija os campos destacados');
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'Corrija os campos destacados',
+    );
   });
 
   it('recusa arquivo que não é imagem', async () => {
@@ -117,10 +132,14 @@ describe('SettingsDialogComponent', () => {
 
   it('formato que o navegador não decodifica vira erro, sem trocar a logo', async () => {
     const { fixture, el, comp } = await montar();
-    comp.escolherLogo({ target: { files: [new File(['x'], 'a.tif', { type: 'image/tiff' })], value: 'x' } } as unknown as Event);
+    comp.escolherLogo({
+      target: { files: [new File(['x'], 'a.tif', { type: 'image/tiff' })], value: 'x' },
+    } as unknown as Event);
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(el.querySelector('[role="alert"]')?.textContent).toContain('Formato de imagem não reconhecido');
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+        'Formato de imagem não reconhecido',
+      );
     });
     expect(comp.logo()).toBe('');
   });
@@ -152,8 +171,12 @@ describe('SettingsDialogComponent', () => {
     el.querySelector<HTMLButtonElement>('button[aria-label="Laranja #F58220"]')!.click();
     fixture.detectChanges();
     expect(comp.logoFundo()).toBe('#F58220');
-    expect(el.querySelector('button[aria-label="Laranja #F58220"]')!.getAttribute('aria-pressed')).toBe('true');
-    expect(el.querySelector<HTMLElement>('[data-testid="previa-logo"]')!.style.background).toBe('rgb(245, 130, 32)');
+    expect(
+      el.querySelector('button[aria-label="Laranja #F58220"]')!.getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(el.querySelector<HTMLElement>('[data-testid="previa-logo"]')!.style.background).toBe(
+      'rgb(245, 130, 32)',
+    );
 
     const hex = el.querySelector<HTMLInputElement>('[data-testid="logo-fundo"]')!;
     hex.value = 'zzz';
@@ -190,10 +213,14 @@ describe('SettingsDialogComponent', () => {
         return api;
       })(),
     );
-    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Cor do canto da logo')!.click();
+    [...el.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'Cor do canto da logo')!
+      .click();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(el.querySelector('[role="alert"]')?.textContent).toContain('Não foi possível ler a cor da logo');
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+        'Não foi possível ler a cor da logo',
+      );
     });
     expect(comp.logoFundo()).toBe('');
   });
@@ -254,14 +281,18 @@ describe('SettingsDialogComponent', () => {
     horario.dispatchEvent(new Event('input'));
     salvar().click();
     await vi.waitFor(() => expect(ref.close).toHaveBeenCalled());
-    expect(api.salvarNotificacoes).toHaveBeenCalledWith(expect.objectContaining({ modo: 'horario', horario: '08:15' }));
+    expect(api.salvarNotificacoes).toHaveBeenCalledWith(
+      expect.objectContaining({ modo: 'horario', horario: '08:15' }),
+    );
     expect(api.salvarPadrao).toHaveBeenCalled();
   });
 
   it('aba Sistema: modo logon trava Iniciar com o Windows e as abas salvam em ordem (RF17, RN11)', async () => {
     const api = apiFalsa();
     const ordem: string[] = [];
-    api.salvarNotificacoes.mockImplementation(async (c) => (ordem.push('notificacoes'), { ...c, iniciarComSistema: true }));
+    api.salvarNotificacoes.mockImplementation(
+      async (c) => (ordem.push('notificacoes'), { ...c, iniciarComSistema: true }),
+    );
     api.salvarSistema.mockImplementation(async (c) => (ordem.push('sistema'), c));
     api.salvarPadrao.mockImplementation(async (c) => (ordem.push('padrao'), c));
     const { fixture, el, ref, salvar } = await montar(api, { aba: 'sistema' });
@@ -272,7 +303,9 @@ describe('SettingsDialogComponent', () => {
     expect(el.querySelector('[role=tab][aria-selected=true]')?.textContent).toContain('Sistema');
 
     const aba = (nome: string) =>
-      [...el.querySelectorAll<HTMLElement>('[role=tab]')].find((t) => t.textContent?.includes(nome))!.click();
+      [...el.querySelectorAll<HTMLElement>('[role=tab]')]
+        .find((t) => t.textContent?.includes(nome))!
+        .click();
     aba('Notificações');
     await vi.waitFor(() => {
       fixture.detectChanges();
@@ -291,7 +324,9 @@ describe('SettingsDialogComponent', () => {
     salvar().click();
     await vi.waitFor(() => expect(ref.close).toHaveBeenCalled());
     expect(ordem).toEqual(['notificacoes', 'sistema', 'padrao']);
-    expect(api.salvarSistema).toHaveBeenCalledWith(expect.objectContaining({ iniciarComSistema: true }));
+    expect(api.salvarSistema).toHaveBeenCalledWith(
+      expect.objectContaining({ iniciarComSistema: true }),
+    );
   });
 
   it('aba Jira: salva primeiro e, recusada, volta para ela sem salvar as outras (RF18)', async () => {
@@ -315,7 +350,9 @@ describe('SettingsDialogComponent', () => {
     digitar('jira-url', 'http://empresa.atlassian.net');
     digitar('jira-email', 'a@b.com');
     digitar('jira-token', 'segredo');
-    [...el.querySelectorAll<HTMLElement>('[role=tab]')].find((t) => t.textContent?.includes('Padrão'))!.click();
+    [...el.querySelectorAll<HTMLElement>('[role=tab]')]
+      .find((t) => t.textContent?.includes('Padrão'))!
+      .click();
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -329,10 +366,18 @@ describe('SettingsDialogComponent', () => {
     expect(ordem).toEqual([]);
     expect(ref.close).not.toHaveBeenCalled();
 
-    api.salvarJira.mockImplementation(async (c) => (ordem.push('jira'), { ...c, token: '', tokenSalvo: true }));
+    api.salvarJira.mockImplementation(
+      async (c) => (ordem.push('jira'), { ...c, token: '', tokenSalvo: true }),
+    );
     salvar().click();
     await vi.waitFor(() => expect(ref.close).toHaveBeenCalled());
     expect(ordem).toEqual(['jira', 'padrao']);
-    expect(api.salvarJira).toHaveBeenLastCalledWith(expect.objectContaining({ url: 'http://empresa.atlassian.net', email: 'a@b.com', token: 'segredo' }));
+    expect(api.salvarJira).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        url: 'http://empresa.atlassian.net',
+        email: 'a@b.com',
+        token: 'segredo',
+      }),
+    );
   });
 });

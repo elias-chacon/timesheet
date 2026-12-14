@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -15,7 +23,12 @@ import {
   mensagemDeErro,
 } from '../../core/timesheet-api';
 import { DateBrPipe, dataBr } from '../../shared/ui/date-br.pipe';
-import { TsCellDef, TsCellSave, TsColumn, TsDataTableComponent } from '../../shared/ui/ts-data-table';
+import {
+  TsCellDef,
+  TsCellSave,
+  TsColumn,
+  TsDataTableComponent,
+} from '../../shared/ui/ts-data-table';
 import { TsEmptyStateComponent } from '../../shared/ui/ts-empty-state';
 import { TsStatusChipComponent } from '../../shared/ui/ts-status-chip';
 import { DestinatariosDialogComponent } from '../destinatarios/destinatarios-dialog';
@@ -135,18 +148,23 @@ export class DashboardPage {
   }
 
   protected salvarCelula(evento: TsCellSave<Linha>): void {
-    this.executar(() => this.store.salvarCampo(evento.linha, evento.chave as CampoInline, evento.valor));
+    this.executar(() =>
+      this.store.salvarCampo(evento.linha, evento.chave as CampoInline, evento.valor),
+    );
   }
 
   /** Duplo clique ou Enter na linha abre a tela detalhada (RF06). */
   protected abrir(linha: Linha): void {
-    const ref = this.dialog.open<EntryDialogComponent, Linha, ResultadoEdicao>(EntryDialogComponent, {
-      data: linha,
-      width: '680px',
-      maxWidth: 'calc(100vw - 32px)',
-      maxHeight: 'calc(100vh - 32px)',
-      autoFocus: 'first-tabbable',
-    });
+    const ref = this.dialog.open<EntryDialogComponent, Linha, ResultadoEdicao>(
+      EntryDialogComponent,
+      {
+        data: linha,
+        width: '680px',
+        maxWidth: 'calc(100vw - 32px)',
+        maxHeight: 'calc(100vh - 32px)',
+        autoFocus: 'first-tabbable',
+      },
+    );
     ref.afterClosed().subscribe((resultado) => {
       const avisos: Record<ResultadoEdicao, string> = {
         salvo: 'Lançamento salvo',
@@ -207,12 +225,15 @@ export class DashboardPage {
       }
       const resultado = await firstValueFrom(
         this.dialog
-          .open<ImportDialogComponent, AnaliseImportacao, ResultadoImportacao>(ImportDialogComponent, {
-            data: analise,
-            width: '760px',
-            maxWidth: 'calc(100vw - 32px)',
-            maxHeight: 'calc(100vh - 32px)',
-          })
+          .open<ImportDialogComponent, AnaliseImportacao, ResultadoImportacao>(
+            ImportDialogComponent,
+            {
+              data: analise,
+              width: '760px',
+              maxWidth: 'calc(100vw - 32px)',
+              maxHeight: 'calc(100vh - 32px)',
+            },
+          )
           .afterClosed(),
       );
       // Merge (RN26) muda dias de planilha existente sem importar nenhuma nova: recarrega também.
@@ -238,7 +259,9 @@ export class DashboardPage {
 
   /** Editar > Configurações (o menu nativo ainda não existe): padrão da planilha (RF11). */
   protected configuracoes(aba: DadosConfiguracoes['aba'] = 'padrao'): void {
-    if (this.dialog.openDialogs.some((d) => d.componentInstance instanceof SettingsDialogComponent)) {
+    if (
+      this.dialog.openDialogs.some((d) => d.componentInstance instanceof SettingsDialogComponent)
+    ) {
       return; // já aberto (pedido repetido pela bandeja)
     }
     this.dialog
@@ -252,7 +275,9 @@ export class DashboardPage {
       .afterClosed()
       .subscribe((salvo) => {
         if (salvo) {
-          this.avisos.open(avisoDoPadrao(salvo.planilhasAtualizadas), undefined, { duration: 4000 });
+          this.avisos.open(avisoDoPadrao(salvo.planilhasAtualizadas), undefined, {
+            duration: 4000,
+          });
         }
       });
   }

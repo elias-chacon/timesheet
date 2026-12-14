@@ -26,7 +26,10 @@ async function montar(opcoes: { confirma?: boolean; api?: ReturnType<typeof apiF
     imports: [EntryDialogComponent],
     providers: [
       { provide: TimesheetApi, useValue: api },
-      { provide: MAT_DIALOG_DATA, useValue: linha({ id: 4, data: '2026-10-20', dia: 'ter', ticket: 'PROJ-7' }) },
+      {
+        provide: MAT_DIALOG_DATA,
+        useValue: linha({ id: 4, data: '2026-10-20', dia: 'ter', ticket: 'PROJ-7' }),
+      },
       { provide: MatDialogRef, useValue: ref },
     ],
   });
@@ -45,13 +48,17 @@ async function montar(opcoes: { confirma?: boolean; api?: ReturnType<typeof apiF
 }
 
 function botao(el: HTMLElement, texto: string): HTMLButtonElement {
-  return [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === texto) as HTMLButtonElement;
+  return [...el.querySelectorAll('button')].find(
+    (b) => b.textContent?.trim() === texto,
+  ) as HTMLButtonElement;
 }
 
 describe('EntryDialogComponent', () => {
   it('mostra data, horas calculadas e o motivo vindos do Go', async () => {
     const { el, api } = await montar();
-    expect(api.previaHoras).toHaveBeenCalledWith(expect.objectContaining({ id: 4, ticket: 'PROJ-7' }));
+    expect(api.previaHoras).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 4, ticket: 'PROJ-7' }),
+    );
     expect(el.querySelector('[data-testid="subtitulo"]')?.textContent).toContain('ter, 20/10/2026');
     const calculo = el.querySelector('[data-testid="horas-calculadas"]')?.textContent ?? '';
     expect(calculo).toContain('08:00');
@@ -61,7 +68,11 @@ describe('EntryDialogComponent', () => {
   it('ajuste inválido mostra o erro no campo e bloqueia Salvar (RN03)', async () => {
     const api = apiFalsa();
     const { fixture, el, comp } = await montar({ api });
-    api.previaHoras.mockResolvedValue({ horas: '', motivo: '', erroAjuste: 'ajuste inválido: use sinal' });
+    api.previaHoras.mockResolvedValue({
+      horas: '',
+      motivo: '',
+      erroAjuste: 'ajuste inválido: use sinal',
+    });
 
     comp.form.controls['ajuste'].setValue('1h');
     await vi.waitFor(() => {
@@ -122,7 +133,9 @@ describe('EntryDialogComponent', () => {
       expect(el.querySelector('[role="alert"]')).not.toBeNull();
     });
 
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain('o dia precisa de ao menos uma linha');
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'o dia precisa de ao menos uma linha',
+    );
     expect(ref.close).not.toHaveBeenCalled();
   });
 
@@ -145,7 +158,9 @@ describe('EntryDialogComponent', () => {
     fixture.detectChanges();
     const opcoes = (fixture.componentInstance as unknown as { projetos(): string[] }).projetos();
     expect(opcoes).toEqual(['ABC', 'XYZ']);
-    expect(el.querySelector('[data-testid="editar-projetos"]')!.textContent).toContain('Editar lista');
+    expect(el.querySelector('[data-testid="editar-projetos"]')!.textContent).toContain(
+      'Editar lista',
+    );
   });
 
   describe('sugestões do Ticket (RF19, RN21)', () => {
@@ -160,7 +175,8 @@ describe('EntryDialogComponent', () => {
       fixture.detectChanges();
     }
     const opcoes = () => [...document.querySelectorAll<HTMLElement>('mat-option')];
-    const grupos = () => [...document.querySelectorAll('mat-optgroup')].map((g) => g.getAttribute('label'));
+    const grupos = () =>
+      [...document.querySelectorAll('mat-optgroup')].map((g) => g.getAttribute('label'));
 
     it('carrega a guardada na hora e depois pede a consulta sem forçar', async () => {
       const { api, el } = await montar();
@@ -182,7 +198,9 @@ describe('EntryDialogComponent', () => {
       expect(opcoes()[0].textContent).toContain('ABC-1');
       expect(opcoes()[0].textContent).toContain('Em andamento');
 
-      opcoes().find((o) => o.textContent?.includes('ABC-2'))!.click();
+      opcoes()
+        .find((o) => o.textContent?.includes('ABC-2'))!
+        .click();
       fixture.detectChanges();
       expect(comp.form.controls['ticket'].value).toBe('ABC-2');
       expect(comp.form.controls['atividade'].value).toBe('Revisar XYZ');
@@ -202,7 +220,9 @@ describe('EntryDialogComponent', () => {
       comp.form.controls['atividade'].setValue('Reunião');
       (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
       await vi.waitFor(() => expect(ref.close).toHaveBeenCalledWith('salvo'));
-      expect(api.salvarLinha).toHaveBeenCalledWith(expect.objectContaining({ ticket: 'ABC-999', atividade: 'Reunião' }));
+      expect(api.salvarLinha).toHaveBeenCalledWith(
+        expect.objectContaining({ ticket: 'ABC-999', atividade: 'Reunião' }),
+      );
     });
 
     it('filtrarSugestoes busca na chave, no resumo e na atividade', () => {
@@ -221,12 +241,18 @@ describe('EntryDialogComponent', () => {
       (el.querySelector('[data-testid="atualizar-sugestoes"]') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(api.atualizarSugestoes).toHaveBeenLastCalledWith(true);
-      expect(el.querySelector('[data-testid="situacao-jira"]')?.textContent).toContain('Consultando');
-      expect((el.querySelector('[data-testid="atualizar-sugestoes"]') as HTMLButtonElement).disabled).toBe(true);
+      expect(el.querySelector('[data-testid="situacao-jira"]')?.textContent).toContain(
+        'Consultando',
+      );
+      expect(
+        (el.querySelector('[data-testid="atualizar-sugestoes"]') as HTMLButtonElement).disabled,
+      ).toBe(true);
       responder(sugestoes({ situacao: situacaoJira({ estado: 'sem-resposta' }) }));
       await vi.waitFor(() => {
         fixture.detectChanges();
-        expect(el.querySelector('[data-testid="situacao-jira"]')?.textContent).toContain('Jira sem resposta');
+        expect(el.querySelector('[data-testid="situacao-jira"]')?.textContent).toContain(
+          'Jira sem resposta',
+        );
       });
     });
 
@@ -250,7 +276,9 @@ describe('EntryDialogComponent', () => {
       api.sugestoes.mockRejectedValueOnce(new Error('banco fechado'));
       const { el } = await montar({ api });
       expect(api.atualizarSugestoes).not.toHaveBeenCalled();
-      expect(el.querySelector('[data-testid="situacao-jira"]')?.textContent).toContain('Não configurado');
+      expect(el.querySelector('[data-testid="situacao-jira"]')?.textContent).toContain(
+        'Não configurado',
+      );
       expect(el.querySelector('[role="alert"]')).toBeNull();
 
       TestBed.resetTestingModule();
@@ -259,7 +287,9 @@ describe('EntryDialogComponent', () => {
       const tela = await montar({ api: outra });
       await vi.waitFor(() => expect(outra.atualizarSugestoes).toHaveBeenCalled());
       tela.fixture.detectChanges();
-      expect(tela.el.querySelector('[data-testid="situacao-jira"]')?.textContent).toContain('Conectado');
+      expect(tela.el.querySelector('[data-testid="situacao-jira"]')?.textContent).toContain(
+        'Conectado',
+      );
     });
   });
 });

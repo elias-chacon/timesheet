@@ -39,14 +39,57 @@ const COLUNAS_DA_TABELA = 9;
   `,
   styles: `
     /* Célula da logo acompanha a imagem (até 300×150 px), sem ficar menor que a coluna/linha padrão. */
-    .folha { display: grid; grid-template-columns: minmax(123px, max-content) 1fr; border: 1px solid var(--ts-border); background: #fff; font-family: Calibri, 'Segoe UI', sans-serif; }
-    .folha > div { padding: 4px 10px; border-right: 1px solid var(--ts-border); border-bottom: 1px solid var(--ts-border); }
-    .logo { display: flex; align-items: center; justify-content: center; min-height: 65px; box-sizing: border-box; padding: 2px !important; color: var(--ts-text-muted); font-size: 12px; }
-    .logo img { display: block; max-width: 300px; max-height: 150px; object-fit: contain; }
-    .titulo { display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; color: #000; }
-    .rotulo { text-align: right; font-weight: 700; font-size: 12px; }
-    .valor { text-align: center; font-weight: 700; font-size: 14px; }
-    .posicao { margin: 6px 0 0; color: var(--ts-text-muted); font-size: 12px; }
+    .folha {
+      display: grid;
+      grid-template-columns: minmax(123px, max-content) 1fr;
+      border: 1px solid var(--ts-border);
+      background: #fff;
+      font-family: Calibri, 'Segoe UI', sans-serif;
+    }
+    .folha > div {
+      padding: 4px 10px;
+      border-right: 1px solid var(--ts-border);
+      border-bottom: 1px solid var(--ts-border);
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 65px;
+      box-sizing: border-box;
+      padding: 2px !important;
+      color: var(--ts-text-muted);
+      font-size: 12px;
+    }
+    .logo img {
+      display: block;
+      max-width: 300px;
+      max-height: 150px;
+      object-fit: contain;
+    }
+    .titulo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 700;
+      color: #000;
+    }
+    .rotulo {
+      text-align: right;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .valor {
+      text-align: center;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .posicao {
+      margin: 6px 0 0;
+      color: var(--ts-text-muted);
+      font-size: 12px;
+    }
   `,
 })
 export class HeaderPreviewComponent {

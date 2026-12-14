@@ -17,7 +17,9 @@ import { PeriodStore } from './period-store';
   template: `
     <h2 mat-dialog-title>Projetos/Sistemas</h2>
     <mat-dialog-content>
-      <p class="dica">Opções do campo Projeto/Sistema. Lançamentos já gravados mantêm o nome que tinham.</p>
+      <p class="dica">
+        Opções do campo Projeto/Sistema. Lançamentos já gravados mantêm o nome que tinham.
+      </p>
       <ts-list-editor
         [(itens)]="lista"
         rotuloNovo="Novo Projeto/Sistema"
@@ -31,12 +33,24 @@ import { PeriodStore } from './period-store';
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button type="button" mat-dialog-close>Cancelar</button>
-      <button mat-flat-button type="button" [disabled]="ocupado()" (click)="salvar()">Salvar lista</button>
+      <button mat-flat-button type="button" [disabled]="ocupado()" (click)="salvar()">
+        Salvar lista
+      </button>
     </mat-dialog-actions>
   `,
   styles: `
-    .dica { margin: 0 0 12px; color: var(--ts-text-muted); font-size: 13px; }
-    .erro { margin: 12px 0 0; padding: 8px 12px; border-radius: var(--ts-radius-sm); background: var(--ts-idle-bg); color: var(--ts-idle-fg); }
+    .dica {
+      margin: 0 0 12px;
+      color: var(--ts-text-muted);
+      font-size: 13px;
+    }
+    .erro {
+      margin: 12px 0 0;
+      padding: 8px 12px;
+      border-radius: var(--ts-radius-sm);
+      background: var(--ts-idle-bg);
+      color: var(--ts-idle-fg);
+    }
   `,
 })
 export class ProjetosDialogComponent {

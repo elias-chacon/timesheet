@@ -16,11 +16,17 @@ export function quando(rfc3339: string, hoje = new Date()): string {
   }
   const dois = (n: number) => String(n).padStart(2, '0');
   const hora = `${dois(d.getHours())}:${dois(d.getMinutes())}`;
-  return d.toDateString() === hoje.toDateString() ? hora : `${dois(d.getDate())}/${dois(d.getMonth() + 1)} ${hora}`;
+  return d.toDateString() === hoje.toDateString()
+    ? hora
+    : `${dois(d.getDate())}/${dois(d.getMonth() + 1)} ${hora}`;
 }
 
 /** Texto e cor da situação do Jira (RN22). */
-export function textoDaSituacao(s: SituacaoJira): { texto: string; tipo: TsChipTipo; ajuda: boolean } {
+export function textoDaSituacao(s: SituacaoJira): {
+  texto: string;
+  tipo: TsChipTipo;
+  ajuda: boolean;
+} {
   switch (s.estado) {
     case 'conectado': {
       const em = quando(s.em || s.ultimaBoa);
@@ -32,7 +38,11 @@ export function textoDaSituacao(s: SituacaoJira): { texto: string; tipo: TsChipT
       return { texto: 'Sem acesso ao site', tipo: 'idle', ajuda: false };
     case 'sem-resposta': {
       const boa = quando(s.ultimaBoa);
-      return { texto: boa ? `Jira sem resposta · última consulta ${boa}` : 'Jira sem resposta', tipo: 'weekend', ajuda: false };
+      return {
+        texto: boa ? `Jira sem resposta · última consulta ${boa}` : 'Jira sem resposta',
+        tipo: 'weekend',
+        ajuda: false,
+      };
     }
     case 'consultando':
       return { texto: 'Consultando o Jira…', tipo: 'info', ajuda: false };
@@ -51,11 +61,21 @@ export function textoDaSituacao(s: SituacaoJira): { texto: string; tipo: TsChipT
   template: `
     @let v = visao();
     @if (v.ajuda) {
-      <button type="button" class="botao" data-testid="situacao-jira" [title]="titulo()" (click)="ajuda()">
-        <ts-status-chip [tipo]="v.tipo">{{ v.texto }} <span class="icone" aria-hidden="true">?</span></ts-status-chip>
+      <button
+        type="button"
+        class="botao"
+        data-testid="situacao-jira"
+        [title]="titulo()"
+        (click)="ajuda()"
+      >
+        <ts-status-chip [tipo]="v.tipo"
+          >{{ v.texto }} <span class="icone" aria-hidden="true">?</span></ts-status-chip
+        >
       </button>
     } @else {
-      <ts-status-chip data-testid="situacao-jira" [tipo]="v.tipo" [title]="titulo()">{{ v.texto }}</ts-status-chip>
+      <ts-status-chip data-testid="situacao-jira" [tipo]="v.tipo" [title]="titulo()">{{
+        v.texto
+      }}</ts-status-chip>
     }
   `,
   styles: `

@@ -4,13 +4,25 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatOptionSelectionChange } from '@angular/material/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogModule,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { debounceTime, from, map, merge, startWith, switchMap } from 'rxjs';
 
-import { Linha, PreviaHoras, SugestaoTicket, Sugestoes, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
+import {
+  Linha,
+  PreviaHoras,
+  SugestaoTicket,
+  Sugestoes,
+  TimesheetApi,
+  mensagemDeErro,
+} from '../../core/timesheet-api';
 import { dataBr } from '../../shared/ui/date-br.pipe';
 import { confirmar } from '../../shared/ui/ts-confirm-dialog';
 import { TsStatusChipComponent } from '../../shared/ui/ts-status-chip';
@@ -27,7 +39,9 @@ export function filtrarSugestoes(lista: SugestaoTicket[], texto: string): Sugest
   if (!busca) {
     return lista;
   }
-  return lista.filter((s) => `${s.ticket} ${s.resumo} ${s.atividade}`.toLowerCase().includes(busca));
+  return lista.filter((s) =>
+    `${s.ticket} ${s.resumo} ${s.atividade}`.toLowerCase().includes(busca),
+  );
 }
 
 /** Atraso para pedir a prévia de horas enquanto digita. */
@@ -75,11 +89,22 @@ export class EntryDialogComponent {
   /** Sugestões do Ticket: a guardada vem na hora; a consulta ao Jira, depois (RN21). */
   protected readonly sugestoes = signal<Sugestoes | null>(null);
   protected readonly consultando = signal(false);
-  private readonly ticketAtual = toSignal(this.form.controls.ticket.valueChanges, { initialValue: this.linha.ticket });
-  protected readonly sugestoesJira = computed(() => filtrarSugestoes(this.sugestoes()?.jira ?? [], this.ticketAtual()));
-  protected readonly sugestoesRecentes = computed(() => filtrarSugestoes(this.sugestoes()?.recentes ?? [], this.ticketAtual()));
+  private readonly ticketAtual = toSignal(this.form.controls.ticket.valueChanges, {
+    initialValue: this.linha.ticket,
+  });
+  protected readonly sugestoesJira = computed(() =>
+    filtrarSugestoes(this.sugestoes()?.jira ?? [], this.ticketAtual()),
+  );
+  protected readonly sugestoesRecentes = computed(() =>
+    filtrarSugestoes(this.sugestoes()?.recentes ?? [], this.ticketAtual()),
+  );
   protected readonly situacaoJira = computed(() => {
-    const s = this.sugestoes()?.situacao ?? { estado: 'nao-configurado', em: '', ultimaBoa: '', detalhe: '' };
+    const s = this.sugestoes()?.situacao ?? {
+      estado: 'nao-configurado',
+      em: '',
+      ultimaBoa: '',
+      detalhe: '',
+    };
     return this.consultando() ? { ...s, estado: 'consultando' } : s;
   });
 
@@ -130,7 +155,9 @@ export class EntryDialogComponent {
       }
     });
     atividade.valueChanges.pipe(takeUntilDestroyed()).subscribe((valor) => {
-      const ausenciaDigitada = this.store.ausencias().find((a) => a.toLowerCase() === valor.trim().toLowerCase());
+      const ausenciaDigitada = this.store
+        .ausencias()
+        .find((a) => a.toLowerCase() === valor.trim().toLowerCase());
       ausencia.setValue(ausenciaDigitada ?? '', { emitEvent: false });
     });
   }
