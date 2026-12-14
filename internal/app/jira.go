@@ -25,11 +25,12 @@ const intervaloSugestoes = 15 * time.Minute
 // maxRecentes é o tamanho do grupo Recentes (RF19).
 const maxRecentes = 10
 
-// Cofre guarda o token do Jira no cofre de senhas do sistema (RN20).
+// Cofre guarda o token do Jira de cada cliente no cofre de senhas do sistema
+// (RN20, RN27).
 type Cofre interface {
-	Ler() (string, error) // "" = sem token
-	Gravar(token string) error
-	Apagar() error
+	Ler(cliente int64) (string, error) // "" = sem token
+	Gravar(cliente int64, token string) error
+	Apagar(cliente int64) error
 }
 
 // FonteJira consulta o Jira (internal/jira; dublê no e2e).
@@ -85,17 +86,24 @@ type JiraService struct {
 	abrirURL func(string) error
 
 	mu        sync.Mutex
-	estado    string
-	em        time.Time
-	detalhe   string
-	consulta  sync.Mutex // uma consulta por vez
+	sessoes   map[int64]tentativaJira // por cliente (RN27)
+	salvar    sync.Mutex              // SalvarJira e RemoverToken leem e gravam a mesma linha
+	consulta  sync.Mutex              // uma consulta por vez
 	emSegundo sync.WaitGroup
+}
+
+// tentativaJira é a última consulta desta sessão do app (RN22).
+type tentativaJira struct {
+	estado  string
+	em      time.Time
+	detalhe string
 }
 
 // NewJiraService cria o serviço; produção passa o go-keyring, internal/jira e
 // o navegador padrão do Wails.
 func NewJiraService(banco *Banco, cofre Cofre, fonte FonteJira, agora func() time.Time, abrirURL func(string) error) *JiraService {
-	return &JiraService{banco: banco, cofre: cofre, fonte: fonte, agora: agora, abrirURL: abrirURL}
+	return &JiraService{banco: banco, cofre: cofre, fonte: fonte, agora: agora, abrirURL: abrirURL,
+		sessoes: map[int64]tentativaJira{}}
 }
 
 // ServiceStartup consulta o Jira em segundo plano ao abrir o app (depois do banco).
@@ -110,72 +118,97 @@ func (s *JiraService) ServiceShutdown() error {
 	return nil
 }
 
-// Jira devolve a aba Jira com a situação atual (RF18, RN22).
+// Jira devolve a aba Jira do cliente com a situação atual (RF18, RN22, RN27).
 func (s *JiraService) Jira(ctx context.Context) (ConfigJira, error) {
 	st, err := s.banco.store()
 	if err != nil {
 		return ConfigJira{}, err
 	}
-	p, err := st.Preferencias(ctx)
+	return s.jiraDe(ctx, st)
+}
+
+func (s *JiraService) jiraDe(ctx context.Context, st *store.Store) (ConfigJira, error) {
+	c, err := st.ConfigJira(ctx)
 	if err != nil {
 		return ConfigJira{}, err
 	}
-	token, err := s.cofre.Ler()
+	token, err := s.cofre.Ler(st.Cliente())
 	if err != nil {
 		return ConfigJira{}, fmt.Errorf("não foi possível ler o cofre de senhas: %w", err)
 	}
-	situacao, err := s.situacao(ctx, st, p, token != "")
+	situacao, err := s.situacao(ctx, st, c, token != "")
 	if err != nil {
 		return ConfigJira{}, err
 	}
-	return ConfigJira{Ativo: p.JiraAtivo, URL: p.JiraURL, Email: p.JiraEmail, JQL: p.JiraJQL,
+	return ConfigJira{Ativo: c.Ativo, URL: c.URL, Email: c.Email, JQL: c.JQL,
 		TokenSalvo: token != "", JQLPadrao: domain.JQLPadrao, Situacao: situacao}, nil
 }
 
-// SalvarJira valida (RN23), grava o token novo no cofre (RN20) e as
-// preferências; ligado, consulta em segundo plano.
+// SalvarJira valida (RN23), grava o token novo no cofre (RN20) e a aba Jira do
+// cliente; ligado, consulta em segundo plano.
 func (s *JiraService) SalvarJira(ctx context.Context, c ConfigJira) (ConfigJira, error) {
-	salvo, err := s.cofre.Ler()
+	st, err := s.banco.store()
+	if err != nil {
+		return ConfigJira{}, err
+	}
+	cliente := st.Cliente()
+	s.salvar.Lock()
+	defer s.salvar.Unlock()
+	salvo, err := s.cofre.Ler(cliente)
 	if err != nil {
 		return ConfigJira{}, fmt.Errorf("não foi possível ler o cofre de senhas: %w", err)
 	}
 	novo := strings.TrimSpace(c.Token)
-	_, err = s.banco.atualizarPreferencias(ctx, func(p domain.Preferencias) (domain.Preferencias, error) {
-		p.JiraAtivo, p.JiraURL, p.JiraEmail, p.JiraJQL = c.Ativo, c.URL, c.Email, c.JQL
-		p, err := domain.PrepararJira(p, novo != "" || salvo != "")
-		if err != nil {
-			return p, err
-		}
-		if novo != "" {
-			if err := s.cofre.Gravar(novo); err != nil {
-				return p, fmt.Errorf("não foi possível gravar o token no cofre de senhas: %w", err)
-			}
-		}
-		return p, nil
-	})
+	cfg, err := domain.PrepararJira(domain.ConfigJira{Ativo: c.Ativo, URL: c.URL, Email: c.Email, JQL: c.JQL},
+		novo != "" || salvo != "")
 	if err != nil {
 		return ConfigJira{}, err
 	}
 	if novo != "" {
-		s.marcar("", time.Time{}, "") // token novo: situação anterior não vale
+		if err := s.cofre.Gravar(cliente, novo); err != nil {
+			return ConfigJira{}, fmt.Errorf("não foi possível gravar o token no cofre de senhas: %w", err)
+		}
 	}
-	s.AtualizarEmSegundoPlano()
-	return s.Jira(ctx)
-}
-
-// RemoverToken apaga o token do cofre e desliga o Jira (ligado exige token, RF18).
-func (s *JiraService) RemoverToken(ctx context.Context) (ConfigJira, error) {
-	if err := s.cofre.Apagar(); err != nil {
-		return ConfigJira{}, fmt.Errorf("não foi possível apagar o token do cofre de senhas: %w", err)
-	}
-	if _, err := s.banco.atualizarPreferencias(ctx, func(p domain.Preferencias) (domain.Preferencias, error) {
-		p.JiraAtivo = false
-		return p, nil
-	}); err != nil {
+	if err := st.SalvarConfigJira(ctx, cfg); err != nil {
 		return ConfigJira{}, err
 	}
-	s.marcar("", time.Time{}, "")
-	return s.Jira(ctx)
+	if novo != "" {
+		s.marcar(cliente, tentativaJira{}) // token novo: situação anterior não vale
+	}
+	s.AtualizarEmSegundoPlano()
+	return s.jiraDe(ctx, st)
+}
+
+// RemoverToken apaga o token do cliente no cofre e desliga o Jira dele
+// (ligado exige token, RF18).
+func (s *JiraService) RemoverToken(ctx context.Context) (ConfigJira, error) {
+	st, err := s.banco.store()
+	if err != nil {
+		return ConfigJira{}, err
+	}
+	s.salvar.Lock()
+	defer s.salvar.Unlock()
+	if err := s.cofre.Apagar(st.Cliente()); err != nil {
+		return ConfigJira{}, fmt.Errorf("não foi possível apagar o token do cofre de senhas: %w", err)
+	}
+	c, err := st.ConfigJira(ctx)
+	if err != nil {
+		return ConfigJira{}, err
+	}
+	c.Ativo = false
+	if err := st.SalvarConfigJira(ctx, c); err != nil {
+		return ConfigJira{}, err
+	}
+	s.marcar(st.Cliente(), tentativaJira{})
+	return s.jiraDe(ctx, st)
+}
+
+// EsquecerCliente apaga o token e a situação do cliente excluído (RN27).
+func (s *JiraService) EsquecerCliente(cliente int64) error {
+	s.mu.Lock()
+	delete(s.sessoes, cliente)
+	s.mu.Unlock()
+	return s.cofre.Apagar(cliente)
 }
 
 // TestarConexao confere URL, e-mail e token da tela (ou o token salvo) e diz
@@ -185,9 +218,13 @@ func (s *JiraService) TestarConexao(ctx context.Context, c ConfigJira) (string, 
 	if err != nil {
 		return "", err
 	}
+	st, err := s.banco.store()
+	if err != nil {
+		return "", err
+	}
 	token := strings.TrimSpace(c.Token)
 	if token == "" {
-		if token, err = s.cofre.Ler(); err != nil {
+		if token, err = s.cofre.Ler(st.Cliente()); err != nil {
 			return "", fmt.Errorf("não foi possível ler o cofre de senhas: %w", err)
 		}
 	}
@@ -198,7 +235,7 @@ func (s *JiraService) TestarConexao(ctx context.Context, c ConfigJira) (string, 
 	ctx, cancelar := context.WithTimeout(ctx, jira.TempoLimite)
 	defer cancelar()
 	nome, err := s.fonte.Conta(ctx, jira.Credencial{URL: url, Email: email, Token: token})
-	s.marcar(domain.SituacaoDoErro(err), s.agora(), detalhe(err))
+	s.marcar(st.Cliente(), tentativaJira{domain.SituacaoDoErro(err), s.agora(), detalhe(err)})
 	if err != nil {
 		return "", erroParaTela(err)
 	}
@@ -211,11 +248,11 @@ func (s *JiraService) Sugestoes(ctx context.Context) (Sugestoes, error) {
 	if err != nil {
 		return Sugestoes{}, err
 	}
-	p, err := st.Preferencias(ctx)
+	p, err := st.ConfigJira(ctx)
 	if err != nil {
 		return Sugestoes{}, err
 	}
-	token, _ := s.cofre.Ler() // cofre ilegível = sem Jira, sem travar a edição
+	token, _ := s.cofre.Ler(st.Cliente()) // cofre ilegível = sem Jira, sem travar a edição
 	situacao, err := s.situacao(ctx, st, p, token != "")
 	if err != nil {
 		return Sugestoes{}, err
@@ -252,9 +289,14 @@ func (s *JiraService) Sugestoes(ctx context.Context) (Sugestoes, error) {
 // AtualizarSugestoes consulta o Jira (forcar = botão Atualizar; senão só se
 // a última tentativa passou de 15 min) e devolve as sugestões (RF19).
 func (s *JiraService) AtualizarSugestoes(ctx context.Context, forcar bool) (Sugestoes, error) {
+	st, err := s.banco.store()
+	if err != nil {
+		return Sugestoes{}, err
+	}
 	s.mu.Lock()
-	recente := !s.em.IsZero() && s.agora().Sub(s.em) < intervaloSugestoes
+	em := s.sessoes[st.Cliente()].em
 	s.mu.Unlock()
+	recente := !em.IsZero() && s.agora().Sub(em) < intervaloSugestoes
 	if forcar || !recente {
 		if err := s.consultar(ctx); err != nil && !errors.Is(err, errSemJira) {
 			log.Printf("jira: %v", err)
@@ -281,7 +323,8 @@ func (s *JiraService) AbrirPaginaTokens() error {
 
 var errSemJira = errors.New("jira desligado ou incompleto")
 
-// consultar busca as tasks com tempo limite e guarda o resultado (RN21).
+// consultar busca as tasks do cliente selecionado com tempo limite e guarda o
+// resultado nele, mesmo que a tela troque de cliente no meio (RN21, RN27).
 func (s *JiraService) consultar(ctx context.Context) error {
 	s.consulta.Lock()
 	defer s.consulta.Unlock()
@@ -289,11 +332,11 @@ func (s *JiraService) consultar(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	p, err := st.Preferencias(ctx)
+	p, err := st.ConfigJira(ctx)
 	if err != nil {
 		return err
 	}
-	token, err := s.cofre.Ler()
+	token, err := s.cofre.Ler(st.Cliente())
 	if err != nil {
 		return err
 	}
@@ -302,23 +345,23 @@ func (s *JiraService) consultar(ctx context.Context) error {
 	}
 	ctx, cancelar := context.WithTimeout(ctx, jira.TempoLimite)
 	defer cancelar()
-	tarefas, err := s.fonte.Tarefas(ctx, jira.Credencial{URL: p.JiraURL, Email: p.JiraEmail, Token: token}, p.JiraJQL)
+	tarefas, err := s.fonte.Tarefas(ctx, jira.Credencial{URL: p.URL, Email: p.Email, Token: token}, p.JQL)
 	agora := s.agora()
-	s.marcar(domain.SituacaoDoErro(err), agora, detalhe(err))
+	s.marcar(st.Cliente(), tentativaJira{domain.SituacaoDoErro(err), agora, detalhe(err)})
 	if err != nil {
 		return err
 	}
 	return st.SubstituirTarefasJira(context.Background(), tarefas, agora)
 }
 
-func (s *JiraService) marcar(estado string, em time.Time, detalhe string) {
+func (s *JiraService) marcar(cliente int64, t tentativaJira) {
 	s.mu.Lock()
-	s.estado, s.em, s.detalhe = estado, em, detalhe
+	s.sessoes[cliente] = t
 	s.mu.Unlock()
 }
 
 // situacao junta a última tentativa da sessão com a última consulta guardada (RN22).
-func (s *JiraService) situacao(ctx context.Context, st *store.Store, p domain.Preferencias, temToken bool) (SituacaoJira, error) {
+func (s *JiraService) situacao(ctx context.Context, st *store.Store, p domain.ConfigJira, temToken bool) (SituacaoJira, error) {
 	_, guardada, err := st.TarefasJira(ctx)
 	if err != nil {
 		return SituacaoJira{}, err
@@ -329,8 +372,9 @@ func (s *JiraService) situacao(ctx context.Context, st *store.Store, p domain.Pr
 		return r, nil
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	r.Estado, r.Em, r.Detalhe = s.estado, rfc3339(s.em), s.detalhe
+	t := s.sessoes[st.Cliente()]
+	s.mu.Unlock()
+	r.Estado, r.Em, r.Detalhe = t.estado, rfc3339(t.em), t.detalhe
 	if r.Estado == "" {
 		r.Estado = JiraConsultando
 	}

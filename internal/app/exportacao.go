@@ -94,8 +94,12 @@ func (s *ExportacaoService) ExportarPlanilha(ctx context.Context, planilhaID int
 		return ResultadoExportacao{}, err
 	}
 
+	cliente, err := s.banco.nomeNoArquivo(ctx, st.Cliente())
+	if err != nil {
+		return ResultadoExportacao{}, err
+	}
 	computador, _ := s.computador() // sem nome do computador, o arquivo só não o leva
-	nome := domain.NomeDoArquivo(p, computador)
+	nome := domain.NomeDoArquivo(p, cliente, computador)
 	dir := padrao.DirExportacao
 	if dir == "" {
 		dir = s.documentos()

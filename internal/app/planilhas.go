@@ -161,21 +161,25 @@ func (s *PlanilhaService) AbrirHoje(ctx context.Context) (DiaDeHoje, error) {
 	}
 	agora := s.agora()
 	hoje := domain.Dia(agora)
-	periodo := domain.PeriodoDe(hoje)
 	existentes, err := st.Planilhas(ctx)
 	if err != nil {
 		return DiaDeHoje{}, err
 	}
 	var r DiaDeHoje
-	i := slices.IndexFunc(existentes, func(p domain.Planilha) bool { return p.Inicio.Equal(periodo.Inicio) })
-	if i >= 0 {
+	contem := func(p domain.Planilha) bool { return !hoje.Before(p.Inicio) && !hoje.After(p.Fim) }
+	if i := slices.IndexFunc(existentes, contem); i >= 0 {
 		r.Planilha = resumo(existentes[i])
 	} else {
 		padrao, err := st.Padrao(ctx)
 		if err != nil {
 			return DiaDeHoje{}, err
 		}
-		p, linhas := domain.NovaPlanilha(nil, agora, agora, padrao) // período de hoje, mesmo com lacunas antes
+		periodos := make([]domain.Periodo, len(existentes))
+		for i, e := range existentes {
+			periodos[i] = domain.Periodo{Inicio: e.Inicio, Fim: e.Fim}
+		}
+		// Período de hoje, mesmo com lacunas antes, sem sobrepor outra planilha (RN28).
+		p, linhas := domain.NovaPlanilhaNoPeriodo(domain.PeriodoDeHoje(hoje, padrao.DiaInicio, periodos), agora, padrao)
 		if p.ID, err = st.CriarPlanilha(ctx, p, linhas); err != nil {
 			return DiaDeHoje{}, err
 		}

@@ -2,15 +2,21 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 import { ConfigPadrao, TimesheetApi } from '../../core/timesheet-api';
-import { apiFalsa, configPadrao } from '../../testing/painel-fixture';
+import { apiFalsa, clientes, configPadrao } from '../../testing/painel-fixture';
+import { ClienteStore } from '../clientes/cliente-store';
 import { PeriodStore } from '../dashboard/period-store';
 import { letraDaColuna } from './header-preview';
-import { DadosConfiguracoes, SettingsDialogComponent, corHex } from './settings-dialog';
+import {
+  DadosConfiguracoes,
+  SettingsDialogComponent,
+  corHex,
+  exemploDePeriodo,
+} from './settings-dialog';
 
 const esperar = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
 interface Acesso {
-  form: { controls: Record<string, { setValue(v: string): void }> };
+  form: { controls: Record<string, { setValue(v: string | number): void }> };
   rotulosForm: { controls: Record<string, { setValue(v: string): void }> };
   projetos: { set(v: string[]): void };
   logo: { set(v: string): void; (): string };
@@ -41,6 +47,7 @@ async function montar(api = apiFalsa(), dados: DadosConfiguracoes | null = null)
     ],
   });
   await TestBed.inject(PeriodStore).carregar();
+  await TestBed.inject(ClienteStore).carregar();
   const fixture = TestBed.createComponent(SettingsDialogComponent);
   fixture.detectChanges();
   await esperar();
@@ -92,6 +99,40 @@ describe('SettingsDialogComponent', () => {
     expect(enviado.rotulos.find((r) => r.chave === 'colaborador')?.valor).toBe('Nome');
     expect(TestBed.inject(PeriodStore).projetosSistemas()).toEqual(['ABC']);
     expect(api.painel).toHaveBeenCalledTimes(2); // jornada pode ter mudado: painel recalculado
+  });
+
+  it('dia de início do período vai para o Go e mostra o período que gera (RN28)', async () => {
+    const { fixture, el, comp, api, salvar } = await montar();
+    expect(el.textContent).toContain('De 16 a 15 do mês seguinte');
+    comp.form.controls['diaInicio'].setValue(1);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Mês cheio');
+    salvar().click();
+    await vi.waitFor(() => expect(api.salvarPadrao).toHaveBeenCalled());
+    expect((api.salvarPadrao.mock.calls[0][0] as ConfigPadrao).diaInicio).toBe(1);
+  });
+
+  it('exemploDePeriodo descreve o período pelo dia', () => {
+    expect(exemploDePeriodo(1)).toBe('Mês cheio, do dia 1 ao último');
+    expect(exemploDePeriodo(21)).toBe('De 21 a 20 do mês seguinte');
+  });
+
+  it('com vários clientes, diz de qual cliente é o padrão (RF21)', async () => {
+    const api = apiFalsa();
+    api.clientes.mockResolvedValue(
+      clientes([
+        { id: 1, nome: 'ABC', planilhas: 1 },
+        { id: 2, nome: 'XYZ', planilhas: 0 },
+      ]),
+    );
+    const { el } = await montar(api);
+    expect(el.querySelector('[data-testid="cliente-configuracoes"]')?.textContent).toContain('ABC');
+    expect(el.textContent).toContain('Notificações e Sistema valem para todos os clientes');
+  });
+
+  it('com um cliente só, não fala de clientes', async () => {
+    const { el } = await montar();
+    expect(el.querySelector('[data-testid="cliente-configuracoes"]')).toBeNull();
   });
 
   it('mostra a recusa do Go e não fecha', async () => {

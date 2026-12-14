@@ -9,6 +9,16 @@
     </button>
     <button mat-stroked-button type="button" (click)="destinatarios()">Destinatários</button>
     <button mat-stroked-button type="button" (click)="configuracoes()">Configurações</button>
+    @if (clientes.varios()) {
+      <app-client-select
+        [clientes]="clientes.clientes()"
+        [selecionado]="clientes.selecionado()"
+        (selecionar)="selecionarCliente($event)"
+        (gerenciarClientes)="gerenciarClientes()"
+      />
+    } @else {
+      <button mat-stroked-button type="button" (click)="gerenciarClientes()">Clientes</button>
+    }
   </ts-empty-state>
 } @else {
   @if (store.painel(); as painel) {
@@ -44,6 +54,12 @@
       }
     </div>
     <div tsTableActions class="acoes">
+      <app-client-select
+        [clientes]="clientes.clientes()"
+        [selecionado]="clientes.selecionado()"
+        (selecionar)="selecionarCliente($event)"
+        (gerenciarClientes)="gerenciarClientes()"
+      />
       <app-period-select
         [planilhas]="store.planilhas()"
         [selecionada]="store.selecionadaId()"

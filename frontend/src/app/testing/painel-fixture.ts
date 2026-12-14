@@ -4,6 +4,8 @@ import {
   AnaliseImportacao,
   ConfigJira,
   ConfigNotificacoes,
+  Cliente,
+  Clientes,
   ConfigPadrao,
   Destinatario,
   Linha,
@@ -105,6 +107,13 @@ export function painel(parcial: Partial<Painel> = {}): Painel {
   } as Painel;
 }
 
+/** Clientes como o Go devolve; por padrão o cliente 1 da migração, sozinho (RF21). */
+export function clientes(
+  lista: Cliente[] = [{ id: 1, nome: 'Cliente 1', planilhas: 2 }],
+): Clientes {
+  return { clientes: lista, selecionado: lista[0]?.id ?? 1 };
+}
+
 /** Padrão da planilha como o Go devolve num banco novo, com uma lista. */
 export function configPadrao(parcial: Partial<ConfigPadrao> = {}): ConfigPadrao {
   return {
@@ -116,6 +125,7 @@ export function configPadrao(parcial: Partial<ConfigPadrao> = {}): ConfigPadrao 
     jornada: '08:00',
     logo: '',
     logoFundo: '',
+    diaInicio: 16,
     rotulos: [
       { chave: 'colaborador', grupo: 'cabecalho', padrao: 'Colaborador', valor: 'Colaborador' },
       { chave: 'projeto', grupo: 'cabecalho', padrao: 'Projeto', valor: 'Projeto' },
@@ -367,6 +377,13 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
       caminho: 'C:/Docs/fechado.xlsx',
       arquivo: 'fechado.xlsx',
     }),
+    clientes: vi.fn().mockResolvedValue(clientes()),
+    selecionarCliente: vi
+      .fn()
+      .mockImplementation(async (id: number) => ({ ...clientes(), selecionado: id })),
+    criarCliente: vi.fn().mockResolvedValue(2),
+    renomearCliente: vi.fn().mockResolvedValue(undefined),
+    excluirCliente: vi.fn().mockResolvedValue(clientes()),
     proximoPedido: vi.fn().mockResolvedValue(null),
     aoPedido: vi.fn().mockReturnValue(() => undefined),
     jira: vi.fn().mockResolvedValue(configJira()),

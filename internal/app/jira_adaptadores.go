@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"time"
 
@@ -19,6 +20,15 @@ const (
 	ContaCofre   = "jira"
 )
 
+// ContaDoCliente é a conta do token do cliente no cofre: o cliente 1 usa a de
+// antes dos clientes, para o token já salvo continuar valendo sem migrar (RN29).
+func ContaDoCliente(cliente int64) string {
+	if cliente == 1 {
+		return ContaCofre
+	}
+	return fmt.Sprintf("%s-cliente-%d", ContaCofre, cliente)
+}
+
 // cofreDoSistema é a parte do go-keyring usada aqui.
 type cofreDoSistema interface {
 	Get(servico, conta string) (string, error)
@@ -32,7 +42,7 @@ func (goKeyring) Get(s, c string) (string, error) { return keyring.Get(s, c) }
 func (goKeyring) Set(s, c, v string) error        { return keyring.Set(s, c, v) }
 func (goKeyring) Delete(s, c string) error        { return keyring.Delete(s, c) }
 
-// CofreKeyring guarda o token do Jira no cofre de senhas do sistema (RN20).
+// CofreKeyring guarda o token do Jira de cada cliente no cofre de senhas do sistema (RN20).
 type CofreKeyring struct {
 	cofre cofreDoSistema
 }
@@ -40,34 +50,53 @@ type CofreKeyring struct {
 // NewCofreKeyring usa o go-keyring.
 func NewCofreKeyring() *CofreKeyring { return &CofreKeyring{cofre: goKeyring{}} }
 
-func (c *CofreKeyring) Ler() (string, error) {
-	token, err := c.cofre.Get(ServicoCofre, ContaCofre)
+func (c *CofreKeyring) Ler(cliente int64) (string, error) {
+	token, err := c.cofre.Get(ServicoCofre, ContaDoCliente(cliente))
 	if errors.Is(err, keyring.ErrNotFound) {
 		return "", nil
 	}
 	return token, err
 }
 
-func (c *CofreKeyring) Gravar(token string) error {
-	return c.cofre.Set(ServicoCofre, ContaCofre, token)
+func (c *CofreKeyring) Gravar(cliente int64, token string) error {
+	return c.cofre.Set(ServicoCofre, ContaDoCliente(cliente), token)
 }
 
-func (c *CofreKeyring) Apagar() error {
-	if err := c.cofre.Delete(ServicoCofre, ContaCofre); err != nil && !errors.Is(err, keyring.ErrNotFound) {
+func (c *CofreKeyring) Apagar(cliente int64) error {
+	if err := c.cofre.Delete(ServicoCofre, ContaDoCliente(cliente)); err != nil && !errors.Is(err, keyring.ErrNotFound) {
 		return err
 	}
 	return nil
 }
 
-// CofreE2E guarda o token em memória: o e2e não grava no cofre do usuário (DT-14).
+// CofreE2E guarda os tokens em memória: o e2e não grava no cofre do usuário (DT-14).
 type CofreE2E struct {
-	mu    sync.Mutex
-	token string
+	mu     sync.Mutex
+	tokens map[int64]string
 }
 
-func (c *CofreE2E) Ler() (string, error)  { c.mu.Lock(); defer c.mu.Unlock(); return c.token, nil }
-func (c *CofreE2E) Gravar(t string) error { c.mu.Lock(); c.token = t; c.mu.Unlock(); return nil }
-func (c *CofreE2E) Apagar() error         { c.mu.Lock(); c.token = ""; c.mu.Unlock(); return nil }
+func (c *CofreE2E) Ler(cliente int64) (string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.tokens[cliente], nil
+}
+
+func (c *CofreE2E) Gravar(cliente int64, t string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.tokens == nil {
+		c.tokens = map[int64]string{}
+	}
+	c.tokens[cliente] = t
+	return nil
+}
+
+func (c *CofreE2E) Apagar(cliente int64) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.tokens, cliente)
+	return nil
+}
 
 // Tokens que o dublê do e2e reconhece.
 const (

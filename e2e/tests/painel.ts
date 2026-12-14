@@ -53,12 +53,15 @@ export async function pendencias(page: Page): Promise<number> {
 
 /**
  * Cadastra Projetos/Sistemas direto no banco temporário do teste (o banco novo
- * nasce sem lista) e reabre o app para a tela carregar a lista.
+ * nasce sem lista), no cliente 1 (o único de um banco novo, RN27), e reabre o
+ * app para a tela carregar a lista.
  */
 export async function cadastrarProjetos(app: AppEmExecucao, nomes: string[]): Promise<Page> {
   const banco = new DatabaseSync(join(app.dados, 'Timesheet', 'timesheet.db'));
   try {
-    const inserir = banco.prepare('INSERT INTO projeto_sistema (nome, ordem) VALUES (?, ?)');
+    const inserir = banco.prepare(
+      'INSERT INTO projeto_sistema (cliente_id, nome, ordem) VALUES (1, ?, ?)',
+    );
     nomes.forEach((nome, i) => inserir.run(nome, i + 1));
   } finally {
     banco.close();

@@ -9,7 +9,7 @@
 [![Plataformas](https://img.shields.io/badge/plataformas-Windows%20%7C%20Linux%20%7C%20macOS-0068cc)](https://github.com/elias-chacon/timesheet/releases)
 [![Licença](https://img.shields.io/github/license/elias-chacon/timesheet?label=licen%C3%A7a)](LICENSE)
 
-Aplicativo desktop (Windows, Linux e macOS) que preenche o timesheet mensal (período do dia 16 ao dia 15), importa as abas de um `.xlsx` de timesheet já usado e exporta a planilha `.xlsx` do período.
+Aplicativo desktop (Windows, Linux e macOS) que preenche o timesheet mensal (período do dia 16 ao dia 15, ou outro dia de início), importa as abas de um `.xlsx` de timesheet já usado e exporta a planilha `.xlsx` do período. Trabalha com vários clientes: cada um com o próprio padrão da planilha, período, planilhas, Projetos/Sistemas, destinatários e Jira.
 
 Autor: **Elias Alves Chacon**. Código aberto sob a [GPL-3.0](LICENSE).
 
@@ -59,6 +59,14 @@ go build -tags production,purego -o bin/timesheet-linux-amd64
 | `internal/domain` | entidades e regras de negócio, sem E/S |
 | `internal/xlsx` | exportação e leitura (importação) do `.xlsx` com excelize; `amostra/` gera o xlsx fictício dos testes |
 | `internal/store` | SQLite (`modernc.org/sqlite`, sem CGO): migrações embutidas em `internal/store/migracoes/`, repositórios; banco em `%APPDATA%\Timesheet` (Windows), `~/.config/Timesheet` (Linux), `~/Library/Application Support/Timesheet` (macOS) |
+
+### Banco e migrações
+
+- Cada migração (`internal/store/migracoes/NNNN_nome.sql`) roda uma vez, numa transação, e fica registrada em `schema_migracao`.
+- Antes de migrar um banco que já tem dados, o app grava uma cópia ao lado dele: `timesheet-antes-<migração>.db`, por exemplo `timesheet-antes-0003_clientes.db`. Para voltar, feche o app e troque `timesheet.db` pela cópia.
+- Uma migração que recria tabelas começa com `-- timesheet:sem-chaves-estrangeiras`. Ela roda com as chaves estrangeiras desligadas (o `DROP TABLE` não apaga os lançamentos em cascata) e confere as chaves com `PRAGMA foreign_key_check` antes do commit.
+- Qualquer migração é desfeita se a tabela `planilha` ou `lancamento` perder linhas.
+- Um banco com migração desconhecida, criado por uma versão mais nova do app, não é aberto nem alterado. O app avisa numa janela.
 | `frontend/` | Angular; `src/app/core/timesheet-api.ts` é o único ponto que chama os bindings |
 | `build/` | configuração e tarefas de build/empacotamento por sistema (Taskfile do Wails) |
 | `.version` | versão atual `1.MINOR.BUILD` |

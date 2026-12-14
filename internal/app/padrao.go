@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/elias-chacon/timesheet/internal/domain"
+	"github.com/elias-chacon/timesheet/internal/store"
 )
 
 // RotuloPadrao é um rótulo da planilha na tela do padrão: o texto original e o
@@ -28,6 +29,7 @@ type ConfigPadrao struct {
 	Jornada          string         `json:"jornada"`   // HH:MM
 	Logo             string         `json:"logo"`      // data URL; vazio = sem logo
 	LogoFundo        string         `json:"logoFundo"` // #RRGGBB; vazio = sem cor
+	DiaInicio        int            `json:"diaInicio"` // dia de início do período, 1–28 (RN28)
 	Rotulos          []RotuloPadrao `json:"rotulos"`
 	ProjetosSistemas []string       `json:"projetosSistemas"`
 	// PlanilhasAtualizadas diz, só na resposta de SalvarPadrao, quantas planilhas
@@ -46,12 +48,16 @@ func NewPadraoService(banco *Banco, agora func() time.Time) *PadraoService {
 	return &PadraoService{banco: banco, agora: agora}
 }
 
-// Padrao devolve o padrão atual com todos os rótulos e a lista de Projetos/Sistemas.
+// Padrao devolve o padrão do cliente com todos os rótulos e a lista de Projetos/Sistemas.
 func (s *PadraoService) Padrao(ctx context.Context) (ConfigPadrao, error) {
 	st, err := s.banco.store()
 	if err != nil {
 		return ConfigPadrao{}, err
 	}
+	return padraoDe(ctx, st)
+}
+
+func padraoDe(ctx context.Context, st *store.Store) (ConfigPadrao, error) {
 	p, err := st.Padrao(ctx)
 	if err != nil {
 		return ConfigPadrao{}, err
@@ -64,6 +70,7 @@ func (s *PadraoService) Padrao(ctx context.Context) (ConfigPadrao, error) {
 		Titulo: p.Titulo, Colaborador: p.Colaborador, Projeto: p.Projeto, Perfil: p.Perfil,
 		ColunaInicial:    p.ColunaInicial,
 		LogoFundo:        p.LogoFundo,
+		DiaInicio:        p.DiaInicio,
 		Jornada:          domain.FormatarHoras(jornada(p)),
 		Rotulos:          make([]RotuloPadrao, 0, len(domain.Rotulos)),
 		ProjetosSistemas: append([]string{}, nomes...),
@@ -99,6 +106,7 @@ func (s *PadraoService) SalvarPadrao(ctx context.Context, c ConfigPadrao) (Confi
 		JornadaMin:    min,
 		DirExportacao: atual.DirExportacao,
 		LogoFundo:     c.LogoFundo,
+		DiaInicio:     c.DiaInicio,
 		Rotulos:       map[string]string{},
 	}
 	for _, r := range c.Rotulos {
@@ -123,7 +131,7 @@ func (s *PadraoService) SalvarPadrao(ctx context.Context, c ConfigPadrao) (Confi
 	if err != nil {
 		return ConfigPadrao{}, err
 	}
-	salvo, err := s.Padrao(ctx)
+	salvo, err := padraoDe(ctx, st)
 	salvo.PlanilhasAtualizadas = int(n)
 	return salvo, err
 }

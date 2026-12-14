@@ -70,7 +70,8 @@ type AbaPreparada struct {
 }
 
 // PeriodoDoTitulo lê o nome da aba ("16-10-2026 a 15-11-2026") e confere que
-// é um período do dia 16 ao 15 (RN01).
+// é um período de no máximo um mês: 16 → 15 (RN01), outro dia de início ou o
+// período mais curto da troca de dia (RN28).
 func PeriodoDoTitulo(titulo string) (Periodo, bool) {
 	inicioTexto, fimTexto, ok := strings.Cut(strings.TrimSpace(titulo), " a ")
 	if !ok {
@@ -81,11 +82,10 @@ func PeriodoDoTitulo(titulo string) (Periodo, bool) {
 	if err1 != nil || err2 != nil {
 		return Periodo{}, false
 	}
-	p := PeriodoDe(inicio)
-	if !p.Inicio.Equal(inicio) || !p.Fim.Equal(fim) {
+	if !fim.After(inicio) || fim.After(inicio.AddDate(0, 1, -1)) {
 		return Periodo{}, false
 	}
-	return p, true
+	return Periodo{Inicio: inicio, Fim: fim}, true
 }
 
 // PrepararAba aplica a RN09 a uma aba: linha com data fora do período ou sem

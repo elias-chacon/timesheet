@@ -4,6 +4,8 @@ import { Events } from '@wailsio/runtime';
 import {
   AbaAnalisada as AbaAnalisadaGo,
   AnaliseImportacao as AnaliseImportacaoGo,
+  ClienteService,
+  Clientes as ClientesGo,
   ConflitoDia as ConflitoDiaGo,
   EscolhaImportacao,
   LinhaResumo,
@@ -35,6 +37,7 @@ import {
 
 export type {
   Cabecalho,
+  Cliente,
   EscolhaImportacao,
   LinhaResumo,
   ConfigJira,
@@ -104,6 +107,15 @@ export type ResultadoImportacao = Omit<ResultadoImportacaoGo, 'projetosIncluidos
   projetosIncluidos: string[];
 };
 
+/** Clientes com a lista sempre presente (RF21). */
+export type Clientes = Omit<ClientesGo, 'clientes'> & {
+  clientes: NonNullable<ClientesGo['clientes']>;
+};
+
+function clientesDoGo(c: ClientesGo): Clientes {
+  return { ...c, clientes: c.clientes ?? [] };
+}
+
 /** Página da Atlassian onde o dono da conta cria o token (RN24; domain.PaginaTokensAtlassian). */
 export const PAGINA_TOKENS = 'https://id.atlassian.com/manage-profile/security/api-tokens';
 
@@ -125,6 +137,30 @@ export class TimesheetApi {
   /** Versão 1.MINOR.BUILD embutida no executável (RNF08). */
   versao(): Promise<string> {
     return SistemaService.Versao();
+  }
+
+  /** Clientes por nome e o selecionado (RF21). */
+  async clientes(): Promise<Clientes> {
+    return clientesDoGo(await ClienteService.Clientes());
+  }
+
+  /** Troca o cliente: tudo o que o app lê e grava passa a ser dele (RN27). */
+  async selecionarCliente(id: number): Promise<Clientes> {
+    return clientesDoGo(await ClienteService.Selecionar(id));
+  }
+
+  /** Inclui o cliente, com cópia do padrão do selecionado ou em branco; devolve o ID. */
+  criarCliente(nome: string, copiarPadrao: boolean): Promise<number> {
+    return ClienteService.Criar(nome, copiarPadrao);
+  }
+
+  renomearCliente(id: number, nome: string): Promise<void> {
+    return ClienteService.Renomear(id, nome);
+  }
+
+  /** Exclui com tudo o que é do cliente; excluir o selecionado seleciona outro. */
+  async excluirCliente(id: number): Promise<Clientes> {
+    return clientesDoGo(await ClienteService.Excluir(id));
   }
 
   /** Períodos do mais recente ao mais antigo (RF05). */

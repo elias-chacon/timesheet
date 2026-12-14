@@ -128,3 +128,13 @@ section + section {
   padding: 12px 24px;
   border-top: 1px solid var(--ts-border);
 }
+
+// Cliente do que a aba grava (RF21, RN27).
+.cliente {
+  color: var(--ts-blue-600);
+  font-weight: 500;
+}
+
+.escopo {
+  margin-bottom: 8px;
+}

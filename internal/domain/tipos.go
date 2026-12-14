@@ -43,9 +43,10 @@ type Padrao struct {
 	DirExportacao string
 	Logo          *Logo
 	LogoFundo     string // cor de fundo da célula da logo, #RRGGBB; vazio = sem cor
+	DiaInicio     int    // dia de início do período, 1–28 (RN28); 0 = DiaInicioPadrao
 }
 
-// Planilha é o timesheet de um período (16 → 15).
+// Planilha é o timesheet de um período (16 → 15 ou o dia do cliente, RN28).
 type Planilha struct {
 	ID            int64
 	Inicio        time.Time
@@ -90,7 +91,22 @@ const (
 	LembreteHorario   ModoLembrete = "horario"
 )
 
-// Preferencias são as configurações de Notificações, Sistema e Jira (RF13, RF17, RF18).
+// Cliente separa padrão, planilhas, listas e Jira (RF21, RN27).
+type Cliente struct {
+	ID   int64
+	Nome string
+}
+
+// ConfigJira é a aba Jira de um cliente (RF18, RN27); o token fica no cofre.
+type ConfigJira struct {
+	Ativo bool
+	URL   string
+	Email string
+	JQL   string
+}
+
+// Preferencias são as configurações do app: Notificações e Sistema (RF13,
+// RF17) e o último cliente escolhido (RF21).
 type Preferencias struct {
 	LembreteModo         ModoLembrete
 	LembreteHorario      string // HH:MM
@@ -99,8 +115,5 @@ type Preferencias struct {
 	IniciarComSistema    bool
 	MostrarBandeja       bool
 	MinimizarParaBandeja bool
-	JiraAtivo            bool
-	JiraURL              string
-	JiraEmail            string
-	JiraJQL              string
+	ClienteAtivo         int64
 }

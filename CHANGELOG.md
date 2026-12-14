@@ -2,6 +2,17 @@
 
 Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de negócio (`RN##`) concluída; BUILD sobe a cada build e não zera. A seção da versão marcada em tag vira a descrição da Release no GitHub e no GitLab.
 
+## Não publicado
+
+- Clientes (RF21): um timesheet por cliente. Combobox do cliente na barra da tabela e no estado sem planilha, com "Gerenciar clientes…" para incluir (copiando o padrão da planilha do cliente atual ou em branco), selecionar, renomear e excluir com confirmação que diz quantas planilhas vão junto. Padrão da planilha, período, planilhas, Projetos/Sistemas, destinatários, Jira (com o token no cofre) e tickets recentes são de cada cliente; Notificações e Sistema valem para todos. O cliente escolhido é lembrado ao reabrir.
+- Configurações > Padrão da planilha: início do período (dia 1 a 28; 16 por padrão), com o período que ele gera. Trocar o dia faz uma planilha de transição mais curta, sem sobrepor as que existem.
+- Atualização do banco sem perder dados: antes de migrar, cópia em `timesheet-antes-<migração>.db` ao lado do banco (ex.: `timesheet-antes-0003_clientes.db`); a migração confere as chaves estrangeiras e é desfeita se sumir alguma planilha ou lançamento. Os dados de quem já usa o app ficam no "Cliente 1" (nome do Projeto do padrão, quando houver).
+- Banco de uma versão mais nova do Timesheet não abre (nada é alterado) e o app avisa numa janela, em vez de fechar sem dizer nada.
+- Nome do xlsx exportado leva o cliente depois de `timesheet-` quando há mais de um cliente (RN08).
+- RN27: Clientes: padrão da planilha, período, planilhas, Projetos/Sistemas, destinatários e Jira por cliente; Notificações e Sistema para todos; lembrete, Inserir task e Exportar agem no cliente selecionado
+- RN28: Período por cliente: dia de início de 1 a 28 (16 por padrão); a troca gera um período de transição sem sobrepor planilhas
+- RN29: Migração do banco sem perder dados: cópia antes de migrar, chaves conferidas e desfeita se sumir planilha ou lançamento; banco mais novo não abre
+
 ## 1.23.24
 
 - Configurações > Padrão da planilha (RF11): cabeçalho com pré-visualização e posição pela coluna inicial (RN06), logo PNG/JPG, jornada diária, rótulos do cabeçalho e das colunas, lista de Projetos/Sistemas; tudo validado no Go e gravado numa transação.

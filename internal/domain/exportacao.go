@@ -8,18 +8,22 @@ import (
 )
 
 // NomeDoArquivo monta o nome do xlsx exportado (RN08):
-// timesheet-<aaaa>-<mm-dd inicial>-ate-<mm-dd final>-<colaborador>-<computador>.xlsx.
-// O ano é o da data inicial (P12); colaborador em minúsculas, sem acento, com
-// hífen no lugar de espaços; computador como o Windows informa, só sem
-// caracteres proibidos em nome de arquivo. Partes vazias são omitidas.
-func NomeDoArquivo(p Planilha, computador string) string {
-	partes := []string{
-		"timesheet",
+// timesheet-[<cliente>-]<aaaa>-<mm-dd inicial>-ate-<mm-dd final>-<colaborador>-<computador>.xlsx.
+// O ano é o da data inicial (P12); cliente (só quando há mais de um, RN27) e
+// colaborador em minúsculas, sem acento, com hífen no lugar de espaços;
+// computador como o Windows informa, só sem caracteres proibidos em nome de
+// arquivo. Partes vazias são omitidas.
+func NomeDoArquivo(p Planilha, cliente, computador string) string {
+	partes := []string{"timesheet"}
+	if c := slug(cliente); c != "" {
+		partes = append(partes, c)
+	}
+	partes = append(partes,
 		p.Inicio.Format("2006"),
 		p.Inicio.Format("01-02"),
 		"ate",
 		p.Fim.Format("01-02"),
-	}
+	)
 	if c := slug(p.Cabecalho.Colaborador); c != "" {
 		partes = append(partes, c)
 	}

@@ -1,6 +1,19 @@
-<h2 mat-dialog-title>Configurações</h2>
+<h2 mat-dialog-title>
+  Configurações
+  @if (clientes.varios()) {
+    <span class="cliente" data-testid="cliente-configuracoes"
+      >· {{ clientes.nomeSelecionado() }}</span
+    >
+  }
+</h2>
 
 <mat-dialog-content class="corpo">
+  @if (clientes.varios()) {
+    <p class="dica escopo">
+      Padrão da planilha e Jira são de {{ clientes.nomeSelecionado() }}; Notificações e Sistema
+      valem para todos os clientes.
+    </p>
+  }
   <mat-tab-group
     mat-stretch-tabs="false"
     animationDuration="0ms"
@@ -125,6 +138,15 @@
                 <mat-error>Use hh:mm (ex.: 08:00)</mat-error>
               </mat-form-field>
             </div>
+            <mat-form-field appearance="outline">
+              <mat-label>Início do período (dia)</mat-label>
+              <mat-select formControlName="diaInicio" data-testid="dia-inicio">
+                @for (d of dias; track d) {
+                  <mat-option [value]="d">{{ d }}</mat-option>
+                }
+              </mat-select>
+              <mat-hint>{{ periodoExemplo() }}</mat-hint>
+            </mat-form-field>
           </form>
         </section>
 

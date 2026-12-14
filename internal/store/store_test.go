@@ -14,6 +14,8 @@ import (
 
 var ctx = context.Background()
 
+// abrir abre um banco novo e devolve o acesso ao cliente 1, criado pela
+// migração 0003 (RN29).
 func abrir(t *testing.T) (*Store, string) {
 	t.Helper()
 	caminho := filepath.Join(t.TempDir(), "sub", "timesheet.db")
@@ -22,7 +24,7 @@ func abrir(t *testing.T) (*Store, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Fechar() })
-	return s, caminho
+	return s.DoCliente(1), caminho
 }
 
 func dia(texto string) time.Time {
@@ -169,7 +171,8 @@ func TestSalvarEExcluirLancamento(t *testing.T) {
 	if _, err := s.SalvarLancamento(ctx, domain.Lancamento{PlanilhaID: pid, Data: dia("2026-10-19"), Ordem: 1}); !errors.Is(err, ErrDuplicado) {
 		t.Fatalf("mesma data e ordem: %v", err)
 	}
-	if _, err := s.SalvarLancamento(ctx, domain.Lancamento{PlanilhaID: 999, Data: dia("2026-10-19"), Ordem: 1}); !errors.Is(err, ErrInvalido) {
+	// Planilha inexistente ou de outro cliente: não encontrada (RN27).
+	if _, err := s.SalvarLancamento(ctx, domain.Lancamento{PlanilhaID: 999, Data: dia("2026-10-19"), Ordem: 1}); !errors.Is(err, ErrNaoEncontrado) {
 		t.Fatalf("planilha inexistente: %v", err)
 	}
 	if _, err := s.SalvarLancamento(ctx, domain.Lancamento{ID: 999, PlanilhaID: pid, Data: dia("2026-10-19"), Ordem: 2}); !errors.Is(err, ErrNaoEncontrado) {
@@ -300,11 +303,10 @@ func TestPreferencias(t *testing.T) {
 		t.Fatal(err)
 	}
 	if p.LembreteModo != domain.LembreteDesligado || p.LembreteAdiarMin != 30 || p.IniciarComSistema || !p.MostrarBandeja ||
-		!p.MinimizarParaBandeja || p.JiraAtivo || p.JiraURL != "" ||
-		!strings.Contains(p.JiraJQL, "updated >= -30d") {
+		!p.MinimizarParaBandeja || p.ClienteAtivo != 1 {
 		t.Fatalf("padrões = %+v", p)
 	}
-	p.LembreteModo, p.LembreteHorario, p.JiraAtivo, p.MostrarBandeja = domain.LembreteHorario, "09:30", true, false
+	p.LembreteModo, p.LembreteHorario, p.ClienteAtivo, p.MostrarBandeja = domain.LembreteHorario, "09:30", 2, false
 	if err := s.SalvarPreferencias(ctx, p); err != nil {
 		t.Fatal(err)
 	}

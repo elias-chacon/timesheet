@@ -3,7 +3,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
 
 import { TimesheetApi } from '../../core/timesheet-api';
-import { analiseImportacao, apiFalsa, linha, painel } from '../../testing/painel-fixture';
+import { analiseImportacao, apiFalsa, clientes, linha, painel } from '../../testing/painel-fixture';
+import { ClientesDialogComponent } from '../clientes/clientes-dialog';
 import { ImportDialogComponent } from '../importacao/import-dialog';
 import { DashboardPage, avisoDoPadrao } from './dashboard-page';
 
@@ -39,6 +40,46 @@ describe('DashboardPage', () => {
     expect(el.textContent).toContain('Sem lançamento');
     expect(el.querySelector('tr.ts-row-muted')).not.toBeNull();
     expect(el.querySelector('tr.ts-row-marked')).not.toBeNull();
+  });
+
+  it('troca de cliente pelo combobox e recarrega as planilhas dele (RF21)', async () => {
+    const api = apiFalsa();
+    api.clientes.mockResolvedValue(
+      clientes([
+        { id: 1, nome: 'ABC', planilhas: 2 },
+        { id: 2, nome: 'XYZ', planilhas: 0 },
+      ]),
+    );
+    api.selecionarCliente.mockImplementation(async (id: number) => ({
+      ...clientes([
+        { id: 1, nome: 'ABC', planilhas: 2 },
+        { id: 2, nome: 'XYZ', planilhas: 0 },
+      ]),
+      selecionado: id,
+    }));
+    const { fixture, el } = await montar(api);
+    expect(el.querySelector('app-client-select')?.textContent).toContain('ABC');
+
+    api.planilhas.mockResolvedValue([]);
+    (
+      fixture.componentInstance as unknown as { selecionarCliente(id: number): void }
+    ).selecionarCliente(2);
+    await vi.waitFor(() => expect(api.selecionarCliente).toHaveBeenCalledWith(2));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Nenhuma planilha ainda');
+    expect(el.querySelector('ts-empty-state app-client-select')?.textContent).toContain('XYZ');
+  });
+
+  it('com um cliente só, o estado vazio oferece o botão Clientes', async () => {
+    const api = apiFalsa([]);
+    const { el } = await montar(api);
+    const dialog = TestBed.inject(MatDialog);
+    const abrir = vi.spyOn(dialog, 'open').mockReturnValue({} as never);
+    [...el.querySelectorAll('ts-empty-state button')]
+      .find((b) => b.textContent?.trim() === 'Clientes')!
+      .dispatchEvent(new Event('click'));
+    expect(abrir).toHaveBeenCalledWith(ClientesDialogComponent, expect.anything());
   });
 
   it('mostra estado vazio sem planilhas e cria a primeira', async () => {

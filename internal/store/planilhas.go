@@ -14,13 +14,17 @@ const colunasPlanilha = `id, inicio, fim, titulo, cab_titulo, cab_colaborador, c
 
 const colunasLancamento = `id, planilha_id, data, ordem, ajuste, projeto_sistema, ticket, elemento_pep, atividade, tarefa`
 
-// CriarPlanilha grava a planilha e suas linhas numa transação. Período já
-// existente devolve ErrDuplicado (RF03).
+// doCliente restringe lançamentos às planilhas do cliente (um ID de outro
+// cliente vira ErrNaoEncontrado, RN27); o parâmetro é o cliente.
+const doCliente = `planilha_id IN (SELECT id FROM planilha WHERE cliente_id = ?)`
+
+// CriarPlanilha grava a planilha do cliente e suas linhas numa transação.
+// Período já existente no cliente devolve ErrDuplicado (RF03).
 func (s *Store) CriarPlanilha(ctx context.Context, p domain.Planilha, linhas []domain.Lancamento) (int64, error) {
 	var id int64
 	err := s.emTransacao(ctx, func(tx *sql.Tx) error {
 		var err error
-		if id, err = inserirPlanilha(ctx, tx, p); err != nil {
+		if id, err = inserirPlanilha(ctx, tx, s.cliente, p); err != nil {
 			return err
 		}
 		for _, l := range linhas {
@@ -34,11 +38,11 @@ func (s *Store) CriarPlanilha(ctx context.Context, p domain.Planilha, linhas []d
 	return id, err
 }
 
-func inserirPlanilha(ctx context.Context, ex executor, p domain.Planilha) (int64, error) {
-	res, err := ex.ExecContext(ctx, `INSERT INTO planilha (inicio, fim, titulo, cab_titulo, cab_colaborador,
+func inserirPlanilha(ctx context.Context, ex executor, cliente int64, p domain.Planilha) (int64, error) {
+	res, err := ex.ExecContext(ctx, `INSERT INTO planilha (cliente_id, inicio, fim, titulo, cab_titulo, cab_colaborador,
 		cab_projeto, cab_perfil, coluna_inicial, logo_id, logo_fundo, origem, criada_em)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		formatarData(p.Inicio), formatarData(p.Fim), p.Titulo, p.Cabecalho.Titulo, p.Cabecalho.Colaborador,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		cliente, formatarData(p.Inicio), formatarData(p.Fim), p.Titulo, p.Cabecalho.Titulo, p.Cabecalho.Colaborador,
 		p.Cabecalho.Projeto, p.Cabecalho.Perfil, p.ColunaInicial, idOuNulo(p.LogoID), p.LogoFundo, string(p.Origem),
 		p.CriadaEm.UTC().Format(time.RFC3339))
 	if err != nil {
@@ -47,9 +51,10 @@ func inserirPlanilha(ctx context.Context, ex executor, p domain.Planilha) (int64
 	return res.LastInsertId()
 }
 
-// Planilhas lista todas, da mais recente para a mais antiga (RF05).
+// Planilhas lista as do cliente, da mais recente para a mais antiga (RF05).
 func (s *Store) Planilhas(ctx context.Context) ([]domain.Planilha, error) {
-	linhas, err := s.db.QueryContext(ctx, `SELECT `+colunasPlanilha+` FROM planilha ORDER BY inicio DESC`)
+	linhas, err := s.db.QueryContext(ctx, `SELECT `+colunasPlanilha+` FROM planilha WHERE cliente_id = ?
+		ORDER BY inicio DESC`, s.cliente)
 	if err != nil {
 		return nil, err
 	}
@@ -65,9 +70,10 @@ func (s *Store) Planilhas(ctx context.Context) ([]domain.Planilha, error) {
 	return lista, linhas.Err()
 }
 
-// Planilha busca uma planilha pelo ID.
+// Planilha busca uma planilha do cliente pelo ID.
 func (s *Store) Planilha(ctx context.Context, id int64) (domain.Planilha, error) {
-	p, err := lerPlanilha(s.db.QueryRowContext(ctx, `SELECT `+colunasPlanilha+` FROM planilha WHERE id = ?`, id))
+	p, err := lerPlanilha(s.db.QueryRowContext(ctx, `SELECT `+colunasPlanilha+` FROM planilha
+		WHERE id = ? AND cliente_id = ?`, id, s.cliente))
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.Planilha{}, ErrNaoEncontrado
 	}
@@ -77,7 +83,7 @@ func (s *Store) Planilha(ctx context.Context, id int64) (domain.Planilha, error)
 // Lancamentos lista as linhas da planilha por data e ordem.
 func (s *Store) Lancamentos(ctx context.Context, planilhaID int64) ([]domain.Lancamento, error) {
 	linhas, err := s.db.QueryContext(ctx, `SELECT `+colunasLancamento+` FROM lancamento
-		WHERE planilha_id = ? ORDER BY data, ordem`, planilhaID)
+		WHERE planilha_id = ? AND `+doCliente+` ORDER BY data, ordem`, planilhaID, s.cliente)
 	if err != nil {
 		return nil, err
 	}
@@ -98,8 +104,9 @@ func (s *Store) Lancamentos(ctx context.Context, planilhaID int64) ([]domain.Lan
 	return lista, linhas.Err()
 }
 
-// LancamentosDaData lista as linhas de uma data, de qualquer planilha, por ordem
-// (lembrete: RN10 olha as ausências do dia).
+// LancamentosDaData lista as linhas de uma data, de qualquer planilha de
+// qualquer cliente, por ordem (lembrete: RN10 olha as ausências do dia, e
+// quem está de férias é a pessoa, RN27).
 func (s *Store) LancamentosDaData(ctx context.Context, data time.Time) ([]domain.Lancamento, error) {
 	linhas, err := s.db.QueryContext(ctx, `SELECT `+colunasLancamento+` FROM lancamento
 		WHERE data = ? ORDER BY planilha_id, ordem`, formatarData(data))
@@ -127,7 +134,8 @@ func (s *Store) LancamentosDaData(ctx context.Context, data time.Time) ([]domain
 func (s *Store) Lancamento(ctx context.Context, id int64) (domain.Lancamento, error) {
 	var l domain.Lancamento
 	var data string
-	err := s.db.QueryRowContext(ctx, `SELECT `+colunasLancamento+` FROM lancamento WHERE id = ?`, id).Scan(
+	err := s.db.QueryRowContext(ctx, `SELECT `+colunasLancamento+` FROM lancamento WHERE id = ? AND `+doCliente,
+		id, s.cliente).Scan(
 		&l.ID, &l.PlanilhaID, &data, &l.Ordem, &l.Ajuste, &l.ProjetoSistema, &l.Ticket, &l.ElementoPEP, &l.Atividade, &l.Tarefa)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.Lancamento{}, ErrNaoEncontrado
@@ -139,14 +147,19 @@ func (s *Store) Lancamento(ctx context.Context, id int64) (domain.Lancamento, er
 	return l, err
 }
 
-// SalvarLancamento insere (ID 0) ou atualiza a linha e devolve o ID.
+// SalvarLancamento insere (ID 0) ou atualiza a linha e devolve o ID; planilha
+// ou linha de outro cliente devolve ErrNaoEncontrado.
 func (s *Store) SalvarLancamento(ctx context.Context, l domain.Lancamento) (int64, error) {
 	if l.ID == 0 {
+		if _, err := s.Planilha(ctx, l.PlanilhaID); err != nil {
+			return 0, err
+		}
 		return inserirLancamento(ctx, s.db, l)
 	}
 	res, err := s.db.ExecContext(ctx, `UPDATE lancamento SET data = ?, ordem = ?, ajuste = ?, projeto_sistema = ?,
-		ticket = ?, elemento_pep = ?, atividade = ?, tarefa = ? WHERE id = ?`,
-		formatarData(l.Data), l.Ordem, l.Ajuste, l.ProjetoSistema, l.Ticket, l.ElementoPEP, l.Atividade, l.Tarefa, l.ID)
+		ticket = ?, elemento_pep = ?, atividade = ?, tarefa = ? WHERE id = ? AND `+doCliente,
+		formatarData(l.Data), l.Ordem, l.Ajuste, l.ProjetoSistema, l.Ticket, l.ElementoPEP, l.Atividade, l.Tarefa, l.ID,
+		s.cliente)
 	if err != nil {
 		return 0, traduzir(err)
 	}
@@ -155,7 +168,7 @@ func (s *Store) SalvarLancamento(ctx context.Context, l domain.Lancamento) (int6
 
 // ExcluirLancamento remove a linha.
 func (s *Store) ExcluirLancamento(ctx context.Context, id int64) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM lancamento WHERE id = ?`, id)
+	res, err := s.db.ExecContext(ctx, `DELETE FROM lancamento WHERE id = ? AND `+doCliente, id, s.cliente)
 	if err != nil {
 		return err
 	}

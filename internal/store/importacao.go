@@ -28,9 +28,9 @@ type Importacao struct {
 	Padrao    *domain.Padrao // padrão completo a gravar; nil = não muda
 }
 
-// Importar grava a importação inteira ou nada (RF12). Planilhas são novas
-// (a tela não manda período existente aqui); em período existente só os dias
-// escolhidos têm as linhas trocadas pelas da aba (RN26).
+// Importar grava a importação inteira ou nada (RF12), no cliente. Planilhas
+// são novas (a tela não manda período existente aqui); em período existente só
+// os dias escolhidos têm as linhas trocadas pelas da aba (RN26).
 func (s *Store) Importar(ctx context.Context, imp Importacao) error {
 	return s.emTransacao(ctx, func(tx *sql.Tx) error {
 		for _, item := range imp.Planilhas {
@@ -42,10 +42,11 @@ func (s *Store) Importar(ctx context.Context, imp Importacao) error {
 				}
 				p.LogoID = id
 			}
-			if _, err := tx.ExecContext(ctx, `DELETE FROM planilha WHERE inicio = ?`, formatarData(p.Inicio)); err != nil {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM planilha WHERE inicio = ? AND cliente_id = ?`,
+				formatarData(p.Inicio), s.cliente); err != nil {
 				return err
 			}
-			id, err := inserirPlanilha(ctx, tx, p)
+			id, err := inserirPlanilha(ctx, tx, s.cliente, p)
 			if err != nil {
 				return err
 			}
@@ -57,26 +58,34 @@ func (s *Store) Importar(ctx context.Context, imp Importacao) error {
 			}
 		}
 		for _, dia := range imp.Dias {
-			if err := trocarDia(ctx, tx, dia); err != nil {
+			if err := trocarDia(ctx, tx, s.cliente, dia); err != nil {
 				return err
 			}
 		}
 		if imp.Projetos != nil {
-			if err := salvarProjetos(ctx, tx, imp.Projetos); err != nil {
+			if err := salvarProjetos(ctx, tx, s.cliente, imp.Projetos); err != nil {
 				return err
 			}
 		}
 		if imp.Padrao != nil {
-			return salvarPadrao(ctx, tx, *imp.Padrao)
+			return salvarPadrao(ctx, tx, s.cliente, *imp.Padrao)
 		}
 		return nil
 	})
 }
 
-// trocarDia apaga as linhas do dia na planilha e grava as da aba.
-func trocarDia(ctx context.Context, tx *sql.Tx, dia DiaImportado) error {
+// trocarDia apaga as linhas do dia na planilha do cliente e grava as da aba.
+func trocarDia(ctx context.Context, tx *sql.Tx, cliente int64, dia DiaImportado) error {
 	if len(dia.Lancamentos) == 0 {
 		return nil // nunca deixa o dia sem linha (RN25)
+	}
+	var dono int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM planilha WHERE id = ? AND cliente_id = ?`,
+		dia.PlanilhaID, cliente).Scan(&dono); err != nil {
+		return err
+	}
+	if dono == 0 {
+		return ErrNaoEncontrado
 	}
 	data := formatarData(dia.Lancamentos[0].Data)
 	if _, err := tx.ExecContext(ctx, `DELETE FROM lancamento WHERE planilha_id = ? AND data = ?`, dia.PlanilhaID, data); err != nil {

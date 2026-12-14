@@ -69,22 +69,22 @@ func NormalizarURLJira(texto string) (string, error) {
 
 // PrepararJira valida a aba Jira (RF18, RN23): URL normalizada, e-mail no
 // formato e JQL padrão quando vazio; ligado exige URL, e-mail e token salvo.
-func PrepararJira(p Preferencias, temToken bool) (Preferencias, error) {
+func PrepararJira(p ConfigJira, temToken bool) (ConfigJira, error) {
 	var err error
-	if p.JiraURL, err = NormalizarURLJira(p.JiraURL); err != nil {
+	if p.URL, err = NormalizarURLJira(p.URL); err != nil {
 		return p, err
 	}
-	p.JiraEmail = strings.TrimSpace(p.JiraEmail)
-	if p.JiraEmail != "" {
-		if e, err := mail.ParseAddress(p.JiraEmail); err != nil || e.Address != p.JiraEmail {
+	p.Email = strings.TrimSpace(p.Email)
+	if p.Email != "" {
+		if e, err := mail.ParseAddress(p.Email); err != nil || e.Address != p.Email {
 			return p, ErrEmailJira
 		}
 	}
-	p.JiraJQL = strings.TrimSpace(p.JiraJQL)
-	if p.JiraJQL == "" {
-		p.JiraJQL = JQLPadrao
+	p.JQL = strings.TrimSpace(p.JQL)
+	if p.JQL == "" {
+		p.JQL = JQLPadrao
 	}
-	if p.JiraAtivo && (p.JiraURL == "" || p.JiraEmail == "" || !temToken) {
+	if p.Ativo && (p.URL == "" || p.Email == "" || !temToken) {
 		return p, ErrJiraIncompleto
 	}
 	return p, nil
@@ -189,6 +189,6 @@ func SituacaoDoErro(err error) string {
 }
 
 // JiraLigado diz se o app deve consultar o Jira.
-func JiraLigado(p Preferencias, temToken bool) bool {
-	return p.JiraAtivo && p.JiraURL != "" && p.JiraEmail != "" && temToken
+func JiraLigado(p ConfigJira, temToken bool) bool {
+	return p.Ativo && p.URL != "" && p.Email != "" && temToken
 }

@@ -31,29 +31,29 @@ func TestNormalizarURLJira(t *testing.T) {
 }
 
 func TestPrepararJira(t *testing.T) {
-	p, err := PrepararJira(Preferencias{JiraURL: "empresa.atlassian.net/x", JiraEmail: " a@b.com "}, false)
-	if err != nil || p.JiraURL != "https://empresa.atlassian.net" || p.JiraEmail != "a@b.com" || p.JiraJQL != JQLPadrao {
+	p, err := PrepararJira(ConfigJira{URL: "empresa.atlassian.net/x", Email: " a@b.com "}, false)
+	if err != nil || p.URL != "https://empresa.atlassian.net" || p.Email != "a@b.com" || p.JQL != JQLPadrao {
 		t.Fatalf("PrepararJira = %+v, %v", p, err)
 	}
-	if _, err := PrepararJira(Preferencias{JiraAtivo: true, JiraURL: "https://x.net", JiraEmail: "a@b.com"}, false); !errors.Is(err, ErrJiraIncompleto) {
+	if _, err := PrepararJira(ConfigJira{Ativo: true, URL: "https://x.net", Email: "a@b.com"}, false); !errors.Is(err, ErrJiraIncompleto) {
 		t.Errorf("ligado sem token = %v", err)
 	}
-	if _, err := PrepararJira(Preferencias{JiraAtivo: true, JiraEmail: "a@b.com"}, true); !errors.Is(err, ErrJiraIncompleto) {
+	if _, err := PrepararJira(ConfigJira{Ativo: true, Email: "a@b.com"}, true); !errors.Is(err, ErrJiraIncompleto) {
 		t.Errorf("ligado sem URL = %v", err)
 	}
-	if p, err := PrepararJira(Preferencias{JiraAtivo: true, JiraURL: "x.net", JiraEmail: "a@b.com", JiraJQL: " project = ABC "}, true); err != nil || p.JiraJQL != "project = ABC" {
+	if p, err := PrepararJira(ConfigJira{Ativo: true, URL: "x.net", Email: "a@b.com", JQL: " project = ABC "}, true); err != nil || p.JQL != "project = ABC" {
 		t.Errorf("ligado completo = %+v, %v", p, err)
 	}
 	for _, ruim := range []string{"a", "Fulano <a@b.com>", "a@"} {
-		if _, err := PrepararJira(Preferencias{JiraEmail: ruim}, true); !errors.Is(err, ErrEmailJira) {
+		if _, err := PrepararJira(ConfigJira{Email: ruim}, true); !errors.Is(err, ErrEmailJira) {
 			t.Errorf("e-mail %q = %v", ruim, err)
 		}
 	}
-	if _, err := PrepararJira(Preferencias{JiraURL: "http://x.net"}, true); !errors.Is(err, ErrURLJiraHTTP) {
+	if _, err := PrepararJira(ConfigJira{URL: "http://x.net"}, true); !errors.Is(err, ErrURLJiraHTTP) {
 		t.Errorf("http = %v", err)
 	}
-	if !JiraLigado(Preferencias{JiraAtivo: true, JiraURL: "https://x.net", JiraEmail: "a@b.com"}, true) ||
-		JiraLigado(Preferencias{JiraURL: "https://x.net", JiraEmail: "a@b.com"}, true) {
+	if !JiraLigado(ConfigJira{Ativo: true, URL: "https://x.net", Email: "a@b.com"}, true) ||
+		JiraLigado(ConfigJira{URL: "https://x.net", Email: "a@b.com"}, true) {
 		t.Error("JiraLigado")
 	}
 }

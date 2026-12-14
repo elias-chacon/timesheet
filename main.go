@@ -71,6 +71,7 @@ func main() {
 		application.NewService(app.NewPlanilhaService(banco, time.Now)),
 		application.NewService(app.NewPadraoService(banco, time.Now)),
 		application.NewService(app.NewDestinatarioService(banco)),
+		application.NewService(app.NewClienteService(banco, servicoJira)),
 		application.NewService(app.NewImportacaoService(banco,
 			app.EscolhaDeImportacao(os.Getenv, func() (string, error) {
 				return application.Get().Dialog.OpenFile().
@@ -145,6 +146,7 @@ func main() {
 	})
 
 	if err := aplicacao.Run(); err != nil {
+		app.AvisarFalha(app.MensagemDeFalha(err))
 		log.Fatal(err)
 	}
 }

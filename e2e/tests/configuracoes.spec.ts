@@ -244,6 +244,7 @@ test('barra da tabela: combobox, botões e título não se sobrepõem, nem na la
     const itens = [
       page.getByTestId('titulo-planilha'),
       page.locator('app-period-select mat-select'),
+      page.locator('app-client-select mat-select'),
       ...['Exportar xlsx', 'Nova planilha', 'Destinatários', 'Configurações'].map((nome) =>
         page.locator('ts-data-table').getByRole('button', { name: nome }),
       ),

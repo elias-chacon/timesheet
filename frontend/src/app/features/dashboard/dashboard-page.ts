@@ -31,6 +31,9 @@ import {
 } from '../../shared/ui/ts-data-table';
 import { TsEmptyStateComponent } from '../../shared/ui/ts-empty-state';
 import { TsStatusChipComponent } from '../../shared/ui/ts-status-chip';
+import { ClientSelectComponent } from '../clientes/client-select';
+import { ClienteStore } from '../clientes/cliente-store';
+import { ClientesDialogComponent } from '../clientes/clientes-dialog';
 import { DestinatariosDialogComponent } from '../destinatarios/destinatarios-dialog';
 import { ImportDialogComponent, resumoDaImportacao } from '../importacao/import-dialog';
 import { DadosConfiguracoes, SettingsDialogComponent } from '../settings/settings-dialog';
@@ -52,12 +55,14 @@ import { CampoInline, PeriodStore } from './period-store';
     TsStatusChipComponent,
     PeriodHeaderComponent,
     PeriodSelectComponent,
+    ClientSelectComponent,
   ],
   templateUrl: './dashboard-page.html',
   styleUrl: './dashboard-page.scss',
 })
 export class DashboardPage {
   protected readonly store = inject(PeriodStore);
+  protected readonly clientes = inject(ClienteStore);
   private readonly api = inject(TimesheetApi);
   private readonly avisos = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
@@ -96,7 +101,7 @@ export class DashboardPage {
     // Pedido feito antes de a tela existir (janela aberta pela bandeja ou
     // pelo toast) é atendido depois de carregar os períodos.
     this.executar(async () => {
-      await this.store.carregar();
+      await Promise.all([this.store.carregar(), this.clientes.carregar()]);
       const pedido = await this.api.proximoPedido();
       if (pedido) {
         void this.atender(pedido);
@@ -141,6 +146,26 @@ export class DashboardPage {
 
   protected selecionar(id: number): void {
     this.executar(() => this.store.selecionar(id));
+  }
+
+  /** Troca o cliente (RF21): o dashboard recarrega com as planilhas dele. */
+  protected selecionarCliente(id: number): void {
+    this.executar(async () => {
+      await this.clientes.selecionar(id);
+      this.avisos.open(`Cliente: ${this.clientes.nomeSelecionado()}`, undefined, {
+        duration: 3000,
+      });
+    });
+  }
+
+  /** Diálogo Clientes (RF21): incluir, selecionar, renomear e excluir. */
+  protected gerenciarClientes(): void {
+    this.dialog.open(ClientesDialogComponent, {
+      width: '680px',
+      maxWidth: 'calc(100vw - 32px)',
+      maxHeight: 'calc(100vh - 32px)',
+      autoFocus: 'first-tabbable',
+    });
   }
 
   protected novaPlanilha(): void {

@@ -26,6 +26,8 @@ var (
 	ErrColunaInvalida = errors.New("coluna inicial deve ser uma letra de A a Z")
 	// ErrJornadaInvalida indica jornada diária fora de 00:01–24:00.
 	ErrJornadaInvalida = errors.New("jornada inválida: use hh:mm entre 00:01 e 24:00")
+	// ErrDiaInicioInvalido indica dia de início do período fora de 1–28 (RN28).
+	ErrDiaInicioInvalido = errors.New("dia de início do período inválido: use de 1 a 28")
 	// ErrProjetoRepetido indica nome repetido na lista de Projetos/Sistemas.
 	ErrProjetoRepetido = errors.New("Projeto/Sistema repetido")
 	// ErrLogoInvalida indica logo que não é PNG nem JPG ou passa de MaxLogoBytes.
@@ -72,7 +74,8 @@ func (p Padrao) Rotulo(chave string) string {
 }
 
 // PrepararPadrao normaliza e valida o padrão antes de gravar (RF11): campos do
-// cabeçalho obrigatórios, coluna inicial A–Z, jornada positiva até 24h, rótulos
+// cabeçalho obrigatórios, coluna inicial A–Z, jornada positiva até 24h, dia de
+// início do período 1–28 (0 = 16, RN28), rótulos
 // conhecidos (só guarda os trocados) e logo PNG/JPG.
 func PrepararPadrao(p Padrao) (Padrao, error) {
 	campos := []struct {
@@ -97,6 +100,12 @@ func PrepararPadrao(p Padrao) (Padrao, error) {
 	}
 	if p.JornadaMin <= 0 || p.JornadaMin > 24*60 {
 		return Padrao{}, ErrJornadaInvalida
+	}
+	if p.DiaInicio == 0 {
+		p.DiaInicio = DiaInicioPadrao
+	}
+	if p.DiaInicio < 1 || p.DiaInicio > DiaInicioMaximo {
+		return Padrao{}, ErrDiaInicioInvalido
 	}
 
 	rotulos := map[string]string{}

@@ -60,6 +60,61 @@ func TestDiasDoPeriodoEProximo(t *testing.T) {
 	}
 }
 
+func TestPeriodoNoDia(t *testing.T) {
+	casos := []struct {
+		data      string
+		dia       int
+		inicio    string
+		fim       string
+		diasDoMes int
+	}{
+		{"2026-10-20", 1, "2026-10-01", "2026-10-31", 31},
+		{"2027-02-10", 1, "2027-02-01", "2027-02-28", 28},
+		{"2026-10-04", 5, "2026-09-05", "2026-10-04", 30},
+		{"2027-01-30", 28, "2027-01-28", "2027-02-27", 31},
+		{"2026-10-20", 0, "2026-10-16", "2026-11-15", 31},  // fora de 1–28 = padrão 16
+		{"2026-10-20", 31, "2026-10-16", "2026-11-15", 31}, // idem
+	}
+	for _, c := range casos {
+		p := PeriodoNoDia(data(c.data), c.dia)
+		if !p.Inicio.Equal(data(c.inicio)) || !p.Fim.Equal(data(c.fim)) || len(p.Dias()) != c.diasDoMes {
+			t.Errorf("PeriodoNoDia(%s, %d) = %s, %d dias", c.data, c.dia, p.Titulo(), len(p.Dias()))
+		}
+	}
+	// Troca de dia: o seguinte começa depois do fim e não sobrepõe (RN28).
+	ultimo := PeriodoDe(data("2026-12-20"))
+	if p := ultimo.ProximoNoDia(1); p.Titulo() != "16-01-2027 a 31-01-2027" {
+		t.Errorf("16 → 1: %s", p.Titulo())
+	}
+	if p := PeriodoNoDia(data("2027-01-10"), 1).ProximoNoDia(16); p.Titulo() != "01-02-2027 a 15-02-2027" {
+		t.Errorf("1 → 16: %s", p.Titulo())
+	}
+	if p := PeriodoNoDia(data("2027-01-10"), 1).ProximoNoDia(1); p.Titulo() != "01-02-2027 a 28-02-2027" {
+		t.Errorf("1 → 1: %s", p.Titulo())
+	}
+}
+
+func TestPeriodoDeHoje(t *testing.T) {
+	p := func(inicio, fim string) Periodo { return Periodo{Inicio: data(inicio), Fim: data(fim)} }
+	casos := []struct {
+		nome       string
+		hoje       string
+		dia        int
+		existentes []Periodo
+		esperado   string
+	}{
+		{"sem planilhas", "2026-12-20", 16, nil, "16-12-2026 a 15-01-2027"},
+		{"lacuna antes não importa", "2026-12-20", 16, []Periodo{p("2026-09-16", "2026-10-15")}, "16-12-2026 a 15-01-2027"},
+		{"troca 16 → 1 corta o início", "2026-12-20", 1, []Periodo{p("2026-11-16", "2026-12-15")}, "16-12-2026 a 31-12-2026"},
+		{"planilha depois de hoje corta o fim", "2026-12-20", 1, []Periodo{p("2026-12-26", "2027-01-25")}, "01-12-2026 a 25-12-2026"},
+	}
+	for _, c := range casos {
+		if got := PeriodoDeHoje(data(c.hoje), c.dia, c.existentes).Titulo(); got != c.esperado {
+			t.Errorf("%s: %s", c.nome, got)
+		}
+	}
+}
+
 func TestNovaPlanilha(t *testing.T) {
 	padrao := Padrao{Cabecalho: Cabecalho{Titulo: "T", Colaborador: "Fulano"}, ColunaInicial: "B", Logo: &Logo{ID: 7}}
 	agora := time.Date(2026, 12, 1, 13, 0, 0, 0, time.FixedZone("BRT", -3*3600))
@@ -71,6 +126,16 @@ func TestNovaPlanilha(t *testing.T) {
 	}
 	if p.Cabecalho.Colaborador != "Fulano" || p.LogoID != 7 || p.Origem != OrigemApp || p.CriadaEm.Location() != time.UTC {
 		t.Fatalf("cópia do padrão: %+v", p)
+	}
+	// Cliente com período no dia 1 (RN28): sem planilha, mês cheio de hoje;
+	// depois de uma 16 → 15, o período curto da troca.
+	mensal := padrao
+	mensal.DiaInicio = 1
+	if p, linhas := NovaPlanilha(nil, data("2026-12-01"), agora, mensal); p.Titulo != "01-12-2026 a 31-12-2026" || len(linhas) != 31 {
+		t.Fatalf("mensal sem planilha: %s, %d", p.Titulo, len(linhas))
+	}
+	if p, linhas := NovaPlanilha(&ultimo, data("2026-12-01"), agora, mensal); p.Titulo != "16-11-2026 a 30-11-2026" || len(linhas) != 15 {
+		t.Fatalf("troca 16 → 1: %s, %d", p.Titulo, len(linhas))
 	}
 	for _, l := range linhas {
 		if l.Ordem != 1 || l.Ticket != "" {

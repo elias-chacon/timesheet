@@ -25,6 +25,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { ConfigPadrao, RotuloPadrao, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
 import { corDoCanto, imagemDaAreaDeTransferencia, logoComoDataUrl } from '../../shared/imagem';
 import { TsListEditorComponent } from '../../shared/ui/ts-list-editor';
+import { ClienteStore } from '../clientes/cliente-store';
 import { PeriodStore } from '../dashboard/period-store';
 import { HeaderPreviewComponent } from './header-preview';
 import { JiraFormComponent } from './jira-form';
@@ -57,6 +58,11 @@ const CORES = [
   { nome: 'Amarelo', valor: '#FFF4CC' },
   { nome: 'Preto', valor: '#000000' },
 ] as const;
+
+/** Texto de exemplo do período pelo dia de início: 16 → "De 16 a 15 do mês seguinte" (RN28). */
+export function exemploDePeriodo(dia: number): string {
+  return dia === 1 ? 'Mês cheio, do dia 1 ao último' : `De ${dia} a ${dia - 1} do mês seguinte`;
+}
 
 /** #RRGGBB em maiúsculas, ou null se o texto não for uma cor (sem regex, Diretriz 1.6). */
 export function corHex(texto: string): string | null {
@@ -107,6 +113,9 @@ export class SettingsDialogComponent {
   protected readonly aba = signal(this.abaInicial);
 
   protected readonly colunas = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
+  /** Dia de início do período: 1 a 28, todo mês tem (RN28). */
+  protected readonly dias = Array.from({ length: 28 }, (_, i) => i + 1);
+  protected readonly clientes = inject(ClienteStore);
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     titulo: ['', [Validators.required, Validators.maxLength(100)]],
@@ -115,6 +124,7 @@ export class SettingsDialogComponent {
     perfil: ['', [Validators.required, Validators.maxLength(100)]],
     colunaInicial: ['B'],
     jornada: ['08:00', [Validators.required, Validators.pattern(/^\d{1,2}:\d{2}$/)]],
+    diaInicio: [16],
   });
   protected readonly rotulosForm = new FormGroup<Record<string, FormControl<string>>>({});
 
@@ -152,6 +162,10 @@ export class SettingsDialogComponent {
   });
   protected readonly tituloPrevia = computed(() => this.valores().titulo ?? '');
   protected readonly colunaPrevia = computed(() => this.valores().colunaInicial ?? 'B');
+  /** Mostra o período que o dia escolhido gera (RN28). */
+  protected readonly periodoExemplo = computed(() =>
+    exemploDePeriodo(this.valores().diaInicio ?? 16),
+  );
 
   constructor() {
     this.api
@@ -276,6 +290,7 @@ export class SettingsDialogComponent {
       perfil: config.perfil,
       colunaInicial: config.colunaInicial,
       jornada: config.jornada,
+      diaInicio: config.diaInicio || 16,
     });
     for (const r of config.rotulos) {
       this.rotulosForm.addControl(

@@ -11,7 +11,14 @@ func TestPeriodoDoTitulo(t *testing.T) {
 	if !ok || p.Titulo() != "16-10-2026 a 15-11-2026" {
 		t.Fatalf("válido = %v, %v", p, ok)
 	}
-	for _, titulo := range []string{"Resumo", "16-10-2026", "16-10-2026 a 16-11-2026", "15-10-2026 a 15-11-2026", "16/10/2026 a 15/11/2026", "16-10-2026 a xx"} {
+	// Outro dia de início e o período curto da troca de dia (RN28).
+	for _, titulo := range []string{"01-10-2026 a 31-10-2026", "16-01-2027 a 31-01-2027", "05-02-2027 a 04-03-2027"} {
+		if _, ok := PeriodoDoTitulo(titulo); !ok {
+			t.Errorf("%q recusado", titulo)
+		}
+	}
+	for _, titulo := range []string{"Resumo", "16-10-2026", "16-10-2026 a 16-11-2026", "15-10-2026 a 15-11-2026",
+		"16/10/2026 a 15/11/2026", "16-10-2026 a xx", "16-10-2026 a 16-10-2026", "16-10-2026 a 01-10-2026"} {
 		if _, ok := PeriodoDoTitulo(titulo); ok {
 			t.Errorf("%q aceito", titulo)
 		}

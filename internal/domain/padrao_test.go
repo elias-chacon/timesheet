@@ -26,7 +26,8 @@ func TestPrepararPadrao(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok.Titulo != "Timesheet" || ok.ColunaInicial != "B" || ok.Logo.Mime != "image/png" || ok.LogoFundo != "#F58220" {
+	if ok.Titulo != "Timesheet" || ok.ColunaInicial != "B" || ok.Logo.Mime != "image/png" || ok.LogoFundo != "#F58220" ||
+		ok.DiaInicio != DiaInicioPadrao {
 		t.Fatalf("normalizado = %+v", ok)
 	}
 	if len(ok.Rotulos) != 1 || ok.Rotulos["colaborador"] != "Nome" {
@@ -34,6 +35,18 @@ func TestPrepararPadrao(t *testing.T) {
 	}
 	if ok.Rotulo("colaborador") != "Nome" || ok.Rotulo("projetoSistema") != "Projeto/Sistema" || ok.Rotulo("x") != "" {
 		t.Fatal("Rotulo não usa o trocado ou o original")
+	}
+}
+
+func TestPrepararPadraoDiaInicio(t *testing.T) {
+	p := padraoValido()
+	p.DiaInicio = 1
+	if ok, err := PrepararPadrao(p); err != nil || ok.DiaInicio != 1 {
+		t.Fatalf("dia 1: %d, %v", ok.DiaInicio, err)
+	}
+	p.DiaInicio = DiaInicioMaximo
+	if ok, err := PrepararPadrao(p); err != nil || ok.DiaInicio != DiaInicioMaximo {
+		t.Fatalf("dia 28: %d, %v", ok.DiaInicio, err)
 	}
 }
 
@@ -51,6 +64,8 @@ func TestPrepararPadraoRecusa(t *testing.T) {
 		{"coluna número", func(p *Padrao) { p.ColunaInicial = "1" }, ErrColunaInvalida, ""},
 		{"jornada zero", func(p *Padrao) { p.JornadaMin = 0 }, ErrJornadaInvalida, ""},
 		{"jornada acima de 24h", func(p *Padrao) { p.JornadaMin = 24*60 + 1 }, ErrJornadaInvalida, ""},
+		{"dia de início 29", func(p *Padrao) { p.DiaInicio = 29 }, ErrDiaInicioInvalido, ""},
+		{"dia de início negativo", func(p *Padrao) { p.DiaInicio = -1 }, ErrDiaInicioInvalido, ""},
 		{"rótulo longo", func(p *Padrao) { p.Rotulos = map[string]string{"tarefa": strings.Repeat("x", 41)} }, ErrTextoLongo, "Tarefa"},
 		{"logo gif", func(p *Padrao) { p.Logo = &Logo{Conteudo: []byte("GIF89a")} }, ErrLogoInvalida, ""},
 		{"cor sem #", func(p *Padrao) { p.LogoFundo = "F58220" }, ErrCorInvalida, ""},

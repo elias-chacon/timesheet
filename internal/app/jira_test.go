@@ -45,23 +45,23 @@ type cofreFalso struct {
 	erroLer, erroGravar, erroApagar error
 }
 
-func (c *cofreFalso) Ler() (string, error) {
+func (c *cofreFalso) Ler(cliente int64) (string, error) {
 	if c.erroLer != nil {
 		return "", c.erroLer
 	}
-	return c.CofreE2E.Ler()
+	return c.CofreE2E.Ler(cliente)
 }
-func (c *cofreFalso) Gravar(t string) error {
+func (c *cofreFalso) Gravar(cliente int64, t string) error {
 	if c.erroGravar != nil {
 		return c.erroGravar
 	}
-	return c.CofreE2E.Gravar(t)
+	return c.CofreE2E.Gravar(cliente, t)
 }
-func (c *cofreFalso) Apagar() error {
+func (c *cofreFalso) Apagar(cliente int64) error {
 	if c.erroApagar != nil {
 		return c.erroApagar
 	}
-	return c.CofreE2E.Apagar()
+	return c.CofreE2E.Apagar(cliente)
 }
 
 type jiraTeste struct {
@@ -132,7 +132,7 @@ func TestSalvarJiraEConsultar(t *testing.T) {
 	if c.URL != "https://empresa.atlassian.net" || !c.TokenSalvo || c.Token != "" {
 		t.Fatalf("salvo = %+v", c)
 	}
-	if token, _ := jt.cofre.Ler(); token != "segredo" {
+	if token, _ := jt.cofre.Ler(1); token != "segredo" {
 		t.Errorf("cofre = %q", token)
 	}
 	if c.Situacao.Estado != domain.JiraConectado && c.Situacao.Estado != JiraConsultando {
@@ -351,27 +351,34 @@ func (c *chaveiroFalso) Delete(s, k string) error {
 func TestCofreKeyring(t *testing.T) {
 	ch := &chaveiroFalso{dados: map[string]string{}}
 	c := &CofreKeyring{cofre: ch}
-	if v, err := c.Ler(); v != "" || err != nil {
+	if v, err := c.Ler(1); v != "" || err != nil {
 		t.Fatalf("vazio = %q, %v", v, err)
 	}
-	if err := c.Gravar("segredo"); err != nil || ch.dados["Timesheet/jira"] != "segredo" {
+	// Cliente 1 na conta de antes dos clientes (RN29); os outros, cada um na sua.
+	if err := c.Gravar(1, "segredo"); err != nil || ch.dados["Timesheet/jira"] != "segredo" {
 		t.Fatalf("Gravar = %v %v", err, ch.dados)
 	}
-	if v, _ := c.Ler(); v != "segredo" {
+	if err := c.Gravar(2, "outro"); err != nil || ch.dados["Timesheet/jira-cliente-2"] != "outro" {
+		t.Fatalf("Gravar cliente 2 = %v %v", err, ch.dados)
+	}
+	if v, _ := c.Ler(1); v != "segredo" {
 		t.Errorf("Ler = %q", v)
 	}
-	if err := c.Apagar(); err != nil {
+	if err := c.Apagar(1); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Apagar(); err != nil {
+	if err := c.Apagar(1); err != nil {
 		t.Errorf("apagar de novo = %v", err)
 	}
+	if v, _ := c.Ler(2); v != "outro" {
+		t.Errorf("apagar o cliente 1 mexeu no 2: %q", v)
+	}
 	ch.erro = errors.New("negado")
-	if _, err := c.Ler(); err == nil {
+	if _, err := c.Ler(1); err == nil {
 		t.Error("erro ao ler")
 	}
 	ch.dados["Timesheet/jira"] = "x"
-	if err := c.Apagar(); err == nil {
+	if err := c.Apagar(1); err == nil {
 		t.Error("erro ao apagar")
 	}
 	if NewCofreKeyring() == nil {
