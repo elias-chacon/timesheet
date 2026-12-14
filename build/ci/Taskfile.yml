@@ -11,7 +11,7 @@ vars:
 
 tasks:
   all:
-    summary: Gera os pacotes Windows, Linux (.tar.gz, .deb, .rpm) e macOS em dist/
+    summary: Gera os pacotes Windows (.zip e instalador), Linux (.tar.gz, .deb, .rpm) e macOS em dist/
     cmds:
       - go run ./tools/version sync {{.VERSION}}
       - task: windows
@@ -19,10 +19,31 @@ tasks:
       - task: macos
 
   windows:
-    summary: dist/timesheet-VERSAO-windows-amd64.zip
+    summary: dist/timesheet-VERSAO-windows-amd64.zip e -setup.exe (instalador NSIS; só em host Linux/macOS)
     cmds:
       - task: windows:binario
       - go run ./tools/pacote zip {{.DIST}}/timesheet-{{.VERSION}}-windows-amd64.zip {{.DIST}}/windows/timesheet.exe build/release/windows/LEIA-ME.txt
+      # A release roda em Linux (GitHub Actions e runner do WSL); no Windows o makensis
+      # não vem com o ambiente, e o .zip basta para testar localmente.
+      - task: '{{if eq OS "windows"}}windows:sem-instalador{{else}}windows:instalador{{end}}'
+
+  windows:sem-instalador:
+    internal: true
+    cmds:
+      - cmd: 'echo "Instalador do Windows não gerado: makensis só nos hosts Linux/macOS da release (build/ci/nsis.sh)."'
+        silent: true
+
+  windows:instalador:
+    internal: true
+    summary: Instalador por usuário (build/windows/nsis/project.nsi), com .sha256
+    cmds:
+      - wails3 generate webview2bootstrapper -dir build/windows/nsis
+      - >-
+        "$(sh build/ci/nsis.sh)" -V2 -INPUTCHARSET UTF8 -DINFO_PRODUCTVERSION={{.VERSION}}
+        -DARG_WAILS_AMD64_BINARY="{{.ROOT_DIR}}/{{.DIST}}/windows/timesheet.exe"
+        -DOUTFILE="{{.ROOT_DIR}}/{{.DIST}}/timesheet-{{.VERSION}}-windows-amd64-setup.exe"
+        build/windows/nsis/project.nsi
+      - go run ./tools/pacote sha256 {{.DIST}}/timesheet-{{.VERSION}}-windows-amd64-setup.exe
 
   windows:binario:
     internal: true

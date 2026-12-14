@@ -44,6 +44,8 @@ jobs:
           npm ci
           npx ng test --watch=false
           npm run build
+      - name: NSIS para o instalador do Windows
+        run: sudo apt-get update && sudo apt-get install -y nsis
       - name: Pacotes
         run: wails3 task ci:all VERSION="$VERSION"
       - name: Publica a Release

@@ -89,12 +89,13 @@ wails3 task ci:all   # gera localmente os pacotes em dist/ (depois de um wails3 
 
 | Pacote | Conteúdo |
 |---|---|
+| `timesheet-VERSAO-windows-amd64-setup.exe` | instalador por usuário, sem administrador: `%LOCALAPPDATA%\Programs\Timesheet`, atalhos no menu Iniciar e na área de trabalho, desinstalação em Configurações > Aplicativos (mantém os dados em `%APPDATA%\Timesheet`) |
 | `timesheet-VERSAO-windows-amd64.zip` | `timesheet.exe` + LEIA-ME |
 | `timesheet_VERSAO_amd64.deb`, `timesheet-VERSAO.x86_64.rpm` | instalação com dependências GTK 4/WebKitGTK 6.0 |
 | `timesheet-VERSAO-linux-amd64.tar.gz` | binário, `.desktop`, ícone, LEIA-ME |
 | `timesheet-VERSAO-macos-arm64.zip`, `-amd64.zip` | `Timesheet.app` sem assinatura da Apple |
 
-Cada pacote tem um `.sha256`. Linux e macOS compilam sem CGO (`-tags purego`); macOS ainda precisa ser testado num Mac real. O Linux foi validado no WSL (Debian 13, GTK 4.18, WebKitGTK 2.54): pacotes, bandeja, toast, iniciar com o sistema e cofre; falta instalar o `.deb` num Ubuntu e o `.rpm` num Fedora.
+Cada pacote tem um `.sha256`. O instalador sai do `makensis` (NSIS 3, `build/windows/nsis/project.nsi`) só nos hosts Linux da release: `build/ci/nsis.sh` usa o do PATH ou baixa os pacotes do Debian/Ubuntu sem root; num Windows, `wails3 task ci:windows` gera só o `.zip`. Sem assinatura de código, o Windows SmartScreen pede "Mais informações > Executar assim mesmo" na primeira vez. Linux e macOS compilam sem CGO (`-tags purego`); macOS ainda precisa ser testado num Mac real. O Linux foi validado no WSL (Debian 13, GTK 4.18, WebKitGTK 2.54): pacotes, bandeja, toast, iniciar com o sistema e cofre; falta instalar o `.deb` num Ubuntu e o `.rpm` num Fedora.
 
 O cofre de senhas real tem um teste à parte, que sobrescreve a entrada `Timesheet`/`jira` e por isso só roda numa sessão descartável (no Linux, `dbus-run-session` com um `gnome-keyring-daemon` próprio):
 

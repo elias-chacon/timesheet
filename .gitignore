@@ -13,3 +13,6 @@ dist
 
 # Recurso do Windows gerado e apagado pelo build (generate:syso)
 *.syso
+
+# Baixado pelo wails3 generate webview2bootstrapper ao gerar o instalador.
+build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
