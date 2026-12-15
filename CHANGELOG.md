@@ -10,6 +10,7 @@ Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de ne
 - Banco de uma versão mais nova do Timesheet não abre (nada é alterado) e o app avisa numa janela, em vez de fechar sem dizer nada.
 - Nome do xlsx exportado leva o cliente depois de `timesheet-` quando há mais de um cliente (RN08).
 - Nome do arquivo por projeto: em Configurações > Padrão da planilha, cada cliente/projeto pode ter o próprio modelo do nome do xlsx, com campos (`{cliente}`, `{titulo}`, `{projeto}`, `{colaborador}`, `{perfil}`, `{computador}`, `{inicio}`, `{fim}`), formato de data (`{inicio:aaaamm}`) e de texto (`:slug`, `:maiusculas`, `:minusculas`, `:_`). Botões inserem os campos e a tela mostra o nome de exemplo ou o motivo de o modelo não valer. Vazio continua com o nome padrão.
+- Excluir a única linha do dia limpa os campos e salva (o dia continua na planilha, sem lançamento), em vez de recusar com "limpe os campos em vez de excluir"; a confirmação diz "Limpar linha" e explica antes (RN25).
 - RN27: Clientes: padrão da planilha, período, planilhas, Projetos/Sistemas, destinatários e Jira por cliente; Notificações e Sistema para todos; lembrete, Inserir task e Exportar agem no cliente selecionado
 - RN28: Período por cliente: dia de início de 1 a 28 (16 por padrão); a troca gera um período de transição sem sobrepor planilhas
 - RN29: Migração do banco sem perder dados: cópia antes de migrar, chaves conferidas e desfeita se sumir planilha ou lançamento; banco mais novo não abre

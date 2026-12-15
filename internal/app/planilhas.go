@@ -342,7 +342,13 @@ func (s *PlanilhaService) ExcluirLinha(ctx context.Context, linhaID int64) (Pain
 		return Painel{}, err
 	}
 	if len(outras) == 0 {
-		return Painel{}, domain.ErrUnicaLinhaDoDia
+		// Única linha do dia: o dia não pode sumir da planilha (RN25); excluir
+		// limpa os campos e salva, e o dia volta a ficar sem lançamento.
+		limpa := domain.Lancamento{ID: atual.ID, PlanilhaID: atual.PlanilhaID, Data: atual.Data, Ordem: atual.Ordem}
+		if _, err := st.SalvarLancamento(ctx, limpa); err != nil {
+			return Painel{}, err
+		}
+		return s.painel(ctx, st, atual.PlanilhaID)
 	}
 	if err := st.ExcluirLancamento(ctx, linhaID); err != nil {
 		return Painel{}, err

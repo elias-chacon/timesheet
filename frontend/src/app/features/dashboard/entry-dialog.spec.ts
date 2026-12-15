@@ -3,7 +3,7 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dial
 import { of } from 'rxjs';
 
 import { TimesheetApi } from '../../core/timesheet-api';
-import { apiFalsa, linha, situacaoJira, sugestoes } from '../../testing/painel-fixture';
+import { apiFalsa, linha, painel, situacaoJira, sugestoes } from '../../testing/painel-fixture';
 import { JiraTokenHelpDialogComponent } from '../jira/jira-token-help-dialog';
 import { EntryDialogComponent, filtrarSugestoes } from './entry-dialog';
 import { PeriodStore } from './period-store';
@@ -122,7 +122,40 @@ describe('EntryDialogComponent', () => {
     expect(ref.close).toHaveBeenCalledWith('dividido');
   });
 
-  it('exclusão recusada pelo Go mostra o motivo e não fecha (RN25)', async () => {
+  it('única linha do dia: confirma como limpar e fecha como limpo (RN25)', async () => {
+    const { el, api, ref, abrir } = await montar();
+    botao(el, 'Excluir linha').click();
+    await vi.waitFor(() => expect(ref.close).toHaveBeenCalledWith('limpo'));
+    expect(api.excluirLinha).toHaveBeenCalledWith(4);
+    const confirmacao = (abrir.mock.calls[0] as unknown[])[1] as {
+      data: { titulo: string; mensagem: string; confirmar: string };
+    };
+    expect(confirmacao.data.titulo).toBe('Limpar linha');
+    expect(confirmacao.data.mensagem).toContain('única linha de 20/10/2026');
+    expect(confirmacao.data.confirmar).toBe('Limpar');
+  });
+
+  it('dia com mais de uma linha: confirma e fecha como excluído', async () => {
+    const api = apiFalsa();
+    api.painel.mockResolvedValue(
+      painel({
+        linhas: [
+          linha({ id: 4, data: '2026-10-20', dia: 'ter', ticket: 'PROJ-7' }),
+          linha({ id: 5, data: '2026-10-20', dia: 'ter' }),
+        ],
+      }),
+    );
+    const { el, ref, abrir } = await montar({ api });
+    botao(el, 'Excluir linha').click();
+    await vi.waitFor(() => expect(ref.close).toHaveBeenCalledWith('excluido'));
+    const confirmacao = (abrir.mock.calls[0] as unknown[])[1] as {
+      data: { titulo: string; confirmar: string };
+    };
+    expect(confirmacao.data.titulo).toBe('Excluir linha');
+    expect(confirmacao.data.confirmar).toBe('Excluir');
+  });
+
+  it('erro do Go ao excluir mostra o motivo e não fecha', async () => {
     const api = apiFalsa();
     api.excluirLinha.mockRejectedValue(new Error('o dia precisa de ao menos uma linha'));
     const { fixture, el, ref } = await montar({ api });

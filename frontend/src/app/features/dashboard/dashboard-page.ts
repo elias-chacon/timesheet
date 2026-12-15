@@ -195,6 +195,7 @@ export class DashboardPage {
         salvo: 'Lançamento salvo',
         dividido: `Linha incluída em ${dataBr(linha.data)}`,
         excluido: 'Linha excluída',
+        limpo: `Linha de ${dataBr(linha.data)} limpa; o dia continua na planilha`,
       };
       if (resultado) {
         this.avisos.open(avisos[resultado], undefined, { duration: 3000 });

@@ -31,7 +31,7 @@ import { PeriodStore } from './period-store';
 import { ProjetosDialogComponent } from './projetos-dialog';
 
 /** Como o diálogo terminou; undefined = cancelado. */
-export type ResultadoEdicao = 'salvo' | 'dividido' | 'excluido';
+export type ResultadoEdicao = 'salvo' | 'dividido' | 'excluido' | 'limpo';
 
 /** Sugestões do Ticket que contêm o texto digitado (chave, resumo ou atividade). */
 export function filtrarSugestoes(lista: SugestaoTicket[], texto: string): SugestaoTicket[] {
@@ -113,8 +113,14 @@ export class EntryDialogComponent {
   protected readonly erro = signal('');
 
   protected readonly data = dataBr(this.linha.data);
+  /** Linhas gravadas na data desta linha, na ordem do painel. */
+  private readonly doDia = computed(() =>
+    (this.store.painel()?.linhas ?? []).filter((l) => l.data === this.linha.data),
+  );
+  /** Única linha do dia: excluir limpa os campos, porque o dia não some da planilha (RN25). */
+  protected readonly unicaDoDia = computed(() => this.doDia().length <= 1);
   protected readonly subtitulo = computed(() => {
-    const doDia = (this.store.painel()?.linhas ?? []).filter((l) => l.data === this.linha.data);
+    const doDia = this.doDia();
     const posicao = doDia.findIndex((l) => l.id === this.linha.id) + 1;
     const base = `${this.linha.dia}, ${this.data}`;
     return doDia.length > 1 && posicao > 0 ? `${base} · linha ${posicao} de ${doDia.length}` : base;
@@ -226,17 +232,25 @@ export class EntryDialogComponent {
     });
   }
 
+  /**
+   * Exclui a linha; sendo a única do dia, o Go limpa os campos e salva (RN25),
+   * e a confirmação já diz isso.
+   */
   protected excluir(): void {
+    const unica = this.unicaDoDia();
     this.executar(async () => {
       const ok = await confirmar(this.dialog, {
-        titulo: 'Excluir linha',
-        mensagem: `Excluir esta linha de ${this.data}? Não dá para desfazer.`,
-        confirmar: 'Excluir',
+        titulo: unica ? 'Limpar linha' : 'Excluir linha',
+        mensagem: unica
+          ? `Esta é a única linha de ${this.data}, e o dia continua na planilha. ` +
+            'Limpar os campos e salvar? Não dá para desfazer.'
+          : `Excluir esta linha de ${this.data}? Não dá para desfazer.`,
+        confirmar: unica ? 'Limpar' : 'Excluir',
         perigo: true,
       });
       if (ok) {
         await this.store.excluirLinha(this.linha.id);
-        this.ref.close('excluido');
+        this.ref.close(unica ? 'limpo' : 'excluido');
       }
     });
   }

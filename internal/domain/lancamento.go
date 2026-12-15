@@ -19,8 +19,6 @@ var (
 	ErrForaDoPeriodo = errors.New("data fora do período da planilha")
 	// ErrTextoLongo indica campo acima do limite.
 	ErrTextoLongo = errors.New("texto acima do limite")
-	// ErrUnicaLinhaDoDia impede excluir a única linha de um dia (o dia sumiria da planilha).
-	ErrUnicaLinhaDoDia = errors.New("o dia precisa de ao menos uma linha: limpe os campos em vez de excluir")
 )
 
 var diasDaSemana = [...]string{"dom", "seg", "ter", "qua", "qui", "sex", "sáb"}

@@ -173,8 +173,24 @@ func TestSalvarDividirExcluir(t *testing.T) {
 	if len(doDia) != 1 || doDia[0].Horas != "08:00" {
 		t.Fatalf("após excluir = %+v", doDia)
 	}
-	if _, err := s.ExcluirLinha(ctx, doDia[0].ID); !errors.Is(err, domain.ErrUnicaLinhaDoDia) {
+
+	// Única linha do dia (RN25): excluir limpa os campos e salva; o dia continua.
+	unica := doDia[0]
+	unica.ProjetoSistema, unica.ElementoPEP, unica.Atividade, unica.Tarefa, unica.Ajuste = "ABC", "PEP-1", "Revisão", "Detalhe", "+1h"
+	if linhas, err = s.SalvarLinha(ctx, unica); err != nil {
+		t.Fatal(err)
+	}
+	linhas, err = s.ExcluirLinha(ctx, unica.ID)
+	if err != nil {
 		t.Fatalf("excluir única = %v", err)
+	}
+	doDia = linhaDe(t, linhas, "2026-10-20")
+	if len(doDia) != 1 || doDia[0].ID != unica.ID {
+		t.Fatalf("o dia deveria continuar com a mesma linha: %+v", doDia)
+	}
+	if l := doDia[0]; l.Ticket != "" || l.ProjetoSistema != "" || l.ElementoPEP != "" || l.Atividade != "" ||
+		l.Tarefa != "" || l.Ajuste != "" || l.Horas != "" || l.SituacaoDia != "pendente" {
+		t.Fatalf("linha não ficou limpa: %+v", l)
 	}
 }
 
