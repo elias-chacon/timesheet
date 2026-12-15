@@ -126,6 +126,7 @@ export function configPadrao(parcial: Partial<ConfigPadrao> = {}): ConfigPadrao 
     logo: '',
     logoFundo: '',
     diaInicio: 16,
+    modeloArquivo: '',
     rotulos: [
       { chave: 'colaborador', grupo: 'cabecalho', padrao: 'Colaborador', valor: 'Colaborador' },
       { chave: 'projeto', grupo: 'cabecalho', padrao: 'Projeto', valor: 'Projeto' },
@@ -351,6 +352,11 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
       arquivo: 'timesheet-2026-10-16-ate-11-15-fulano-de-tal-PC-01.xlsx',
     }),
     mostrarNaPasta: vi.fn().mockResolvedValue(undefined),
+    previaDoNome: vi
+      .fn()
+      .mockImplementation(async (m: string) =>
+        m ? `${m}.xlsx` : 'timesheet-2026-10-16-ate-11-15-fulano-de-tal-PC-01.xlsx',
+      ),
     notificacoes: vi.fn().mockResolvedValue({
       modo: 'desligado',
       horario: '',

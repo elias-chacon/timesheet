@@ -115,6 +115,7 @@ func TestCriarClienteCopiaPadrao(t *testing.T) {
 	abc, _ := abrir(t)
 	p, _ := abc.Padrao(ctx)
 	p.Colaborador, p.DiaInicio, p.Logo = "Fulano", 1, &domain.Logo{Conteudo: []byte("png"), Mime: "image/png"}
+	p.ModeloArquivo = "{cliente}-{inicio:aaaamm}"
 	if err := abc.SalvarPadrao(ctx, p); err != nil {
 		t.Fatal(err)
 	}
@@ -122,14 +123,16 @@ func TestCriarClienteCopiaPadrao(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if q, _ := abc.DoCliente(copia).Padrao(ctx); q.Colaborador != "Fulano" || q.DiaInicio != 1 || q.Logo == nil {
+	if q, _ := abc.DoCliente(copia).Padrao(ctx); q.Colaborador != "Fulano" || q.DiaInicio != 1 || q.Logo == nil ||
+		q.ModeloArquivo != "{cliente}-{inicio:aaaamm}" {
 		t.Errorf("padrão copiado = %+v", q)
 	}
 	vazio, err := abc.CriarCliente(ctx, "Vazio", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if q, _ := abc.DoCliente(vazio).Padrao(ctx); q.Titulo != "Timesheet" || q.Colaborador != "" || q.DiaInicio != 16 || q.Logo != nil {
+	if q, _ := abc.DoCliente(vazio).Padrao(ctx); q.Titulo != "Timesheet" || q.Colaborador != "" || q.DiaInicio != 16 || q.Logo != nil ||
+		q.ModeloArquivo != "" {
 		t.Errorf("padrão em branco = %+v", q)
 	}
 	if _, err := abc.CriarCliente(ctx, "CÓPIA", 0); !errors.Is(err, ErrDuplicado) {

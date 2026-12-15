@@ -127,14 +127,15 @@ func (b *Banco) selecionarCliente(ctx context.Context, id int64) error {
 }
 
 // nomeNoArquivo devolve o nome do cliente para o arquivo exportado: vazio com
-// um cliente só, como antes dos clientes (RN08, RN27).
-func (b *Banco) nomeNoArquivo(ctx context.Context, cliente int64) (string, error) {
+// um cliente só, como antes dos clientes (RN08, RN27); completo = o nome
+// sempre, para o modelo do cliente (RN30).
+func (b *Banco) nomeNoArquivo(ctx context.Context, cliente int64, completo bool) (string, error) {
 	st, err := b.global()
 	if err != nil {
 		return "", err
 	}
 	clientes, err := st.Clientes(ctx)
-	if err != nil || len(clientes) < 2 {
+	if err != nil || (len(clientes) < 2 && !completo) {
 		return "", err
 	}
 	for _, c := range clientes {

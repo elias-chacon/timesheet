@@ -26,10 +26,11 @@ type ConfigPadrao struct {
 	Projeto          string         `json:"projeto"`
 	Perfil           string         `json:"perfil"`
 	ColunaInicial    string         `json:"colunaInicial"`
-	Jornada          string         `json:"jornada"`   // HH:MM
-	Logo             string         `json:"logo"`      // data URL; vazio = sem logo
-	LogoFundo        string         `json:"logoFundo"` // #RRGGBB; vazio = sem cor
-	DiaInicio        int            `json:"diaInicio"` // dia de início do período, 1–28 (RN28)
+	Jornada          string         `json:"jornada"`       // HH:MM
+	Logo             string         `json:"logo"`          // data URL; vazio = sem logo
+	LogoFundo        string         `json:"logoFundo"`     // #RRGGBB; vazio = sem cor
+	DiaInicio        int            `json:"diaInicio"`     // dia de início do período, 1–28 (RN28)
+	ModeloArquivo    string         `json:"modeloArquivo"` // nome do xlsx exportado (RN30); vazio = RN08
 	Rotulos          []RotuloPadrao `json:"rotulos"`
 	ProjetosSistemas []string       `json:"projetosSistemas"`
 	// PlanilhasAtualizadas diz, só na resposta de SalvarPadrao, quantas planilhas
@@ -71,6 +72,7 @@ func padraoDe(ctx context.Context, st *store.Store) (ConfigPadrao, error) {
 		ColunaInicial:    p.ColunaInicial,
 		LogoFundo:        p.LogoFundo,
 		DiaInicio:        p.DiaInicio,
+		ModeloArquivo:    p.ModeloArquivo,
 		Jornada:          domain.FormatarHoras(jornada(p)),
 		Rotulos:          make([]RotuloPadrao, 0, len(domain.Rotulos)),
 		ProjetosSistemas: append([]string{}, nomes...),
@@ -107,6 +109,7 @@ func (s *PadraoService) SalvarPadrao(ctx context.Context, c ConfigPadrao) (Confi
 		DirExportacao: atual.DirExportacao,
 		LogoFundo:     c.LogoFundo,
 		DiaInicio:     c.DiaInicio,
+		ModeloArquivo: c.ModeloArquivo,
 		Rotulos:       map[string]string{},
 	}
 	for _, r := range c.Rotulos {

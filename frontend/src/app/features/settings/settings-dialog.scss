@@ -138,3 +138,29 @@ section + section {
 .escopo {
   margin-bottom: 8px;
 }
+
+// Modelo do nome do arquivo exportado (RN30).
+.modelo {
+  width: 100%;
+}
+
+.campos-modelo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.campo {
+  font-family: var(--ts-font-mono, monospace);
+  font-size: 12px;
+}
+
+.previa-nome {
+  margin: 8px 0 0;
+  font-size: 13px;
+  word-break: break-all;
+}
+
+.erro-modelo {
+  color: var(--ts-idle-fg);
+}

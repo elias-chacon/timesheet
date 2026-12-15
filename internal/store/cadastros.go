@@ -100,9 +100,9 @@ func (s *Store) Padrao(ctx context.Context) (domain.Padrao, error) {
 	var logoID sql.NullInt64
 	var rotulos string
 	err := s.db.QueryRowContext(ctx, `SELECT logo_id, titulo, colaborador, projeto, perfil, coluna_inicial,
-		rotulos, jornada_min, dir_exportacao, logo_fundo, dia_inicio FROM padrao WHERE cliente_id = ?`, s.cliente).Scan(
-		&logoID, &p.Titulo, &p.Colaborador, &p.Projeto, &p.Perfil, &p.ColunaInicial, &rotulos, &p.JornadaMin,
-		&p.DirExportacao, &p.LogoFundo, &p.DiaInicio)
+		rotulos, jornada_min, dir_exportacao, logo_fundo, dia_inicio, modelo_arquivo FROM padrao WHERE cliente_id = ?`,
+		s.cliente).Scan(&logoID, &p.Titulo, &p.Colaborador, &p.Projeto, &p.Perfil, &p.ColunaInicial, &rotulos,
+		&p.JornadaMin, &p.DirExportacao, &p.LogoFundo, &p.DiaInicio, &p.ModeloArquivo)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.Padrao{}, ErrNaoEncontrado
 	}
@@ -177,10 +177,10 @@ func salvarPadrao(ctx context.Context, tx *sql.Tx, cliente int64, p domain.Padra
 		dia = domain.DiaInicioPadrao
 	}
 	res, err := tx.ExecContext(ctx, `UPDATE padrao SET logo_id = ?, titulo = ?, colaborador = ?, projeto = ?,
-		perfil = ?, coluna_inicial = ?, rotulos = ?, jornada_min = ?, dir_exportacao = ?, logo_fundo = ?, dia_inicio = ?
-		WHERE cliente_id = ?`,
+		perfil = ?, coluna_inicial = ?, rotulos = ?, jornada_min = ?, dir_exportacao = ?, logo_fundo = ?, dia_inicio = ?,
+		modelo_arquivo = ? WHERE cliente_id = ?`,
 		logoID, p.Titulo, p.Colaborador, p.Projeto, p.Perfil, p.ColunaInicial, string(rotulos), p.JornadaMin,
-		p.DirExportacao, p.LogoFundo, dia, cliente)
+		p.DirExportacao, p.LogoFundo, dia, p.ModeloArquivo, cliente)
 	if err != nil {
 		return traduzir(err)
 	}

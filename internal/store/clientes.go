@@ -59,9 +59,9 @@ func (s *Store) CriarCliente(ctx context.Context, nome string, copiarDe int64) (
 		}
 		if copiarDe != 0 {
 			res, err = tx.ExecContext(ctx, `INSERT INTO padrao (cliente_id, logo_id, titulo, colaborador, projeto,
-				perfil, coluna_inicial, rotulos, jornada_min, dir_exportacao, logo_fundo, dia_inicio)
+				perfil, coluna_inicial, rotulos, jornada_min, dir_exportacao, logo_fundo, dia_inicio, modelo_arquivo)
 				SELECT ?, logo_id, titulo, colaborador, projeto, perfil, coluna_inicial, rotulos, jornada_min,
-				dir_exportacao, logo_fundo, dia_inicio FROM padrao WHERE cliente_id = ?`, id, copiarDe)
+				dir_exportacao, logo_fundo, dia_inicio, modelo_arquivo FROM padrao WHERE cliente_id = ?`, id, copiarDe)
 			if err != nil {
 				return traduzir(err)
 			}

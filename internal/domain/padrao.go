@@ -76,7 +76,8 @@ func (p Padrao) Rotulo(chave string) string {
 // PrepararPadrao normaliza e valida o padrão antes de gravar (RF11): campos do
 // cabeçalho obrigatórios, coluna inicial A–Z, jornada positiva até 24h, dia de
 // início do período 1–28 (0 = 16, RN28), rótulos
-// conhecidos (só guarda os trocados) e logo PNG/JPG.
+// conhecidos (só guarda os trocados), logo PNG/JPG e modelo do nome do
+// arquivo (RN30).
 func PrepararPadrao(p Padrao) (Padrao, error) {
 	campos := []struct {
 		nome  string
@@ -136,6 +137,11 @@ func PrepararPadrao(p Padrao) (Padrao, error) {
 		return Padrao{}, err
 	}
 	p.LogoFundo = cor
+	modelo, err := PrepararModeloArquivo(p.ModeloArquivo)
+	if err != nil {
+		return Padrao{}, err
+	}
+	p.ModeloArquivo = modelo
 	return p, nil
 }
 

@@ -94,12 +94,10 @@ func (s *ExportacaoService) ExportarPlanilha(ctx context.Context, planilhaID int
 		return ResultadoExportacao{}, err
 	}
 
-	cliente, err := s.banco.nomeNoArquivo(ctx, st.Cliente())
+	nome, err := s.nomeDoArquivo(ctx, st.Cliente(), padrao.ModeloArquivo, p)
 	if err != nil {
 		return ResultadoExportacao{}, err
 	}
-	computador, _ := s.computador() // sem nome do computador, o arquivo só não o leva
-	nome := domain.NomeDoArquivo(p, cliente, computador)
 	dir := padrao.DirExportacao
 	if dir == "" {
 		dir = s.documentos()
@@ -121,6 +119,52 @@ func (s *ExportacaoService) ExportarPlanilha(ctx context.Context, planilhaID int
 		return ResultadoExportacao{}, err
 	}
 	return ResultadoExportacao{Caminho: caminho, Arquivo: filepath.Base(caminho)}, nil
+}
+
+// nomeDoArquivo sugere o nome do xlsx: o modelo do cliente (RN30) ou, sem
+// modelo, o nome da RN08.
+func (s *ExportacaoService) nomeDoArquivo(ctx context.Context, cliente int64, modelo string, p domain.Planilha) (string, error) {
+	nome, err := s.banco.nomeNoArquivo(ctx, cliente, modelo != "")
+	if err != nil {
+		return "", err
+	}
+	computador, _ := s.computador() // sem nome do computador, o arquivo só não o leva
+	if modelo == "" {
+		return domain.NomeDoArquivo(p, nome, computador), nil
+	}
+	return domain.NomeDoModelo(modelo, domain.DadosDoNome{Planilha: p, Cliente: nome, Computador: computador})
+}
+
+// PreviaDoNome mostra em Configurações o nome que o modelo dá (RN30), com a
+// planilha mais recente do cliente ou, sem planilha, a do período de hoje com
+// o cabeçalho do padrão. Modelo inválido devolve o motivo.
+func (s *ExportacaoService) PreviaDoNome(ctx context.Context, modelo string) (string, error) {
+	modelo, err := domain.PrepararModeloArquivo(modelo)
+	if err != nil {
+		return "", err
+	}
+	st, err := s.banco.store()
+	if err != nil {
+		return "", err
+	}
+	padrao, err := st.Padrao(ctx)
+	if err != nil {
+		return "", err
+	}
+	planilhas, err := st.Planilhas(ctx)
+	if err != nil {
+		return "", err
+	}
+	var p domain.Planilha
+	if len(planilhas) > 0 {
+		if p, err = st.Planilha(ctx, planilhas[0].ID); err != nil {
+			return "", err
+		}
+	} else {
+		periodo := domain.PeriodoNoDia(s.agora(), padrao.DiaInicio)
+		p = domain.Planilha{Inicio: periodo.Inicio, Fim: periodo.Fim, Cabecalho: padrao.Cabecalho}
+	}
+	return s.nomeDoArquivo(ctx, st.Cliente(), modelo, p)
 }
 
 // ExportarUltimoFechado é o "Exportar xlsx" da bandeja (RF16, P18): exporta

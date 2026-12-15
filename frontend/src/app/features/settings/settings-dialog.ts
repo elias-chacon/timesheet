@@ -7,7 +7,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   FormBuilder,
   FormControl,
@@ -21,6 +21,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTabsModule } from '@angular/material/tabs';
+import { catchError, debounceTime, from, map, of, startWith, switchMap } from 'rxjs';
 
 import { ConfigPadrao, RotuloPadrao, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
 import { corDoCanto, imagemDaAreaDeTransferencia, logoComoDataUrl } from '../../shared/imagem';
@@ -57,6 +58,18 @@ const CORES = [
   { nome: 'Vermelho', valor: '#B42318' },
   { nome: 'Amarelo', valor: '#FFF4CC' },
   { nome: 'Preto', valor: '#000000' },
+] as const;
+
+/** Campos do modelo do nome do arquivo (RN30), na ordem de domain.CamposDoModelo. */
+export const CAMPOS_DO_MODELO = [
+  'cliente',
+  'titulo',
+  'projeto',
+  'colaborador',
+  'perfil',
+  'computador',
+  'inicio',
+  'fim',
 ] as const;
 
 /** Texto de exemplo do período pelo dia de início: 16 → "De 16 a 15 do mês seguinte" (RN28). */
@@ -116,6 +129,12 @@ export class SettingsDialogComponent {
   /** Dia de início do período: 1 a 28, todo mês tem (RN28). */
   protected readonly dias = Array.from({ length: 28 }, (_, i) => i + 1);
   protected readonly clientes = inject(ClienteStore);
+  /** Campos do modelo do nome do arquivo (RN30), na ordem de domain.CamposDoModelo. */
+  protected readonly camposDoModelo = CAMPOS_DO_MODELO;
+  /** Exemplos da dica (chaves no template seriam lidas como ICU pelo Angular). */
+  protected readonly exemplos = { data: '{inicio:aaaamm}', cliente: '{cliente}' };
+  /** Nome que o modelo dá, calculado no Go; ou o motivo de o modelo não valer. */
+  protected readonly previaNome = signal<{ nome: string; erro: string }>({ nome: '', erro: '' });
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     titulo: ['', [Validators.required, Validators.maxLength(100)]],
@@ -125,6 +144,7 @@ export class SettingsDialogComponent {
     colunaInicial: ['B'],
     jornada: ['08:00', [Validators.required, Validators.pattern(/^\d{1,2}:\d{2}$/)]],
     diaInicio: [16],
+    modeloArquivo: ['', Validators.maxLength(150)],
   });
   protected readonly rotulosForm = new FormGroup<Record<string, FormControl<string>>>({});
 
@@ -168,6 +188,19 @@ export class SettingsDialogComponent {
   );
 
   constructor() {
+    this.form.controls.modeloArquivo.valueChanges
+      .pipe(
+        startWith(this.form.controls.modeloArquivo.value),
+        debounceTime(300),
+        switchMap((modelo) =>
+          from(this.api.previaDoNome(modelo)).pipe(
+            map((nome) => ({ nome, erro: '' })),
+            catchError((e: unknown) => of({ nome: '', erro: mensagemDeErro(e) })),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((previa) => this.previaNome.set(previa));
     this.api
       .padrao()
       .then((config) => this.preencher(config))
@@ -215,6 +248,13 @@ export class SettingsDialogComponent {
       this.erro.set('Cor de fundo inválida: use #RRGGBB (ex.: #F58220).');
       campo.value = this.logoFundo();
     }
+  }
+
+  /** Acrescenta {campo} ao fim do modelo do nome do arquivo. */
+  protected inserirCampo(campo: string): void {
+    const controle = this.form.controls.modeloArquivo;
+    controle.setValue(controle.value + `{${campo}}`);
+    controle.markAsDirty();
   }
 
   /** Usa a cor do pixel do canto superior esquerdo da logo, para a célula emendar com ela. */
@@ -291,6 +331,7 @@ export class SettingsDialogComponent {
       colunaInicial: config.colunaInicial,
       jornada: config.jornada,
       diaInicio: config.diaInicio || 16,
+      modeloArquivo: config.modeloArquivo,
     });
     for (const r of config.rotulos) {
       this.rotulosForm.addControl(

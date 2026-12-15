@@ -150,6 +150,47 @@
           </form>
         </section>
 
+        <section aria-labelledby="sec-arquivo">
+          <h3 id="sec-arquivo">Nome do arquivo exportado</h3>
+          <p class="dica">
+            Vazio = nome padrão. Use campos entre chaves; datas aceitam formato (<code>{{
+              exemplos.data
+            }}</code
+            >) e textos aceitam <code>:slug</code>, <code>:maiusculas</code>,
+            <code>:minusculas</code> ou <code>:_</code> (espaços viram _). Inclua
+            <code>{{ exemplos.cliente }}</code> para cada cliente ter um nome diferente.
+          </p>
+          <mat-form-field appearance="outline" class="modelo">
+            <mat-label>Modelo do nome</mat-label>
+            <input
+              matInput
+              [formControl]="form.controls.modeloArquivo"
+              class="mono"
+              autocomplete="off"
+              maxlength="150"
+              data-testid="modelo-arquivo"
+              placeholder="timesheet-{inicio}-{colaborador:slug}"
+            />
+            <mat-error>Até 150 caracteres</mat-error>
+          </mat-form-field>
+          <div class="campos-modelo" role="group" aria-label="Inserir campo no modelo">
+            @for (c of camposDoModelo; track c) {
+              <button mat-stroked-button type="button" class="campo" (click)="inserirCampo(c)">
+                {{ '{' + c + '}' }}
+              </button>
+            }
+          </div>
+          @if (previaNome().erro) {
+            <p class="previa-nome erro-modelo" role="alert" data-testid="previa-nome-erro">
+              {{ previaNome().erro }}
+            </p>
+          } @else {
+            <p class="previa-nome" data-testid="previa-nome">
+              Exemplo: <span class="mono">{{ previaNome().nome }}</span>
+            </p>
+          }
+        </section>
+
         <section aria-labelledby="sec-projetos">
           <h3 id="sec-projetos">Projetos/Sistemas</h3>
           <p class="dica">Opções do campo Projeto/Sistema dos lançamentos.</p>

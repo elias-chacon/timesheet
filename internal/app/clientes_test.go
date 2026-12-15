@@ -220,3 +220,55 @@ func TestClienteBancoFechado(t *testing.T) {
 		t.Errorf("Selecionar = %v", err)
 	}
 }
+
+// RN30: cada projeto (cliente) com a sua nomenclatura; sem modelo, a RN08.
+func TestExportarComModeloDoCliente(t *testing.T) {
+	s, _, escolha, _, id := novaExportacao(t)
+	ctx := context.Background()
+	if err := NewClienteService(s.banco, nil).Renomear(ctx, 1, "Projeto A"); err != nil {
+		t.Fatal(err)
+	}
+	padrao := NewPadraoService(s.banco, agoraTeste)
+	c, _ := padrao.Padrao(ctx)
+	c.ModeloArquivo = "TS_{colaborador:_}_{inicio:aaaamm}_{cliente:slug}"
+	if _, err := padrao.SalvarPadrao(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	if lido, _ := padrao.Padrao(ctx); lido.ModeloArquivo != c.ModeloArquivo {
+		t.Fatalf("modelo lido = %q", lido.ModeloArquivo)
+	}
+	if _, err := s.ExportarPlanilha(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	// Um cliente só: o modelo usa o nome mesmo assim (a RN08 o omitiria).
+	if escolha.nome != "TS_Fulano_de_Tal_202610_projeto-a.xlsx" {
+		t.Fatalf("nome pelo modelo = %q", escolha.nome)
+	}
+	previa, err := s.PreviaDoNome(ctx, "{cliente}-{fim:mm-aaaa}")
+	if err != nil || previa != "Projeto A-11-2026.xlsx" {
+		t.Errorf("prévia = %q, %v", previa, err)
+	}
+	if previa, err := s.PreviaDoNome(ctx, ""); err != nil || previa != "timesheet-2026-10-16-ate-11-15-fulano-de-tal-PC-01.xlsx" {
+		t.Errorf("prévia sem modelo = %q, %v", previa, err)
+	}
+	if _, err := s.PreviaDoNome(ctx, "{nada}"); !errors.Is(err, domain.ErrModeloArquivo) {
+		t.Errorf("prévia com modelo inválido = %v", err)
+	}
+	c.ModeloArquivo = "a/b"
+	if _, err := padrao.SalvarPadrao(ctx, c); !errors.Is(err, domain.ErrModeloArquivo) {
+		t.Errorf("salvar modelo inválido = %v", err)
+	}
+
+	// Cliente novo, sem planilha: prévia com o período de hoje e o cabeçalho copiado.
+	b, err := NewClienteService(s.banco, nil).Criar(ctx, "Projeto B", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewClienteService(s.banco, nil).Selecionar(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	previa, err = s.PreviaDoNome(ctx, "{cliente:_}-{colaborador:slug}-{inicio}")
+	if err != nil || previa != "Projeto_B-fulano-de-tal-"+domain.PeriodoNoDia(agoraTeste(), 16).Inicio.Format("2006-01-02")+".xlsx" {
+		t.Errorf("prévia sem planilha = %q, %v", previa, err)
+	}
+}

@@ -1,4 +1,5 @@
 import { Locator, Page } from '@playwright/test';
+import { readdirSync } from 'node:fs';
 
 import { expect, test, tituloDoPeriodo } from './app';
 import { criarPrimeiraPlanilha } from './painel';
@@ -131,4 +132,59 @@ test('clientes: renomear aparece no combobox e no nome do xlsx exportado (RN08)'
   await escolherCliente(page, 'ABC');
   await page.getByRole('button', { name: 'Exportar xlsx' }).click();
   await expect(page.getByText(/Planilha exportada: timesheet-abc-/)).toBeVisible();
+});
+
+/** Grava o modelo do nome do arquivo do cliente selecionado e confere a prévia (RN30). */
+async function salvarModelo(page: Page, modelo: string, previa: string): Promise<void> {
+  await page.getByRole('button', { name: 'Configurações' }).first().click();
+  const dialogo = page.locator('app-settings-dialog');
+  await dialogo.getByTestId('modelo-arquivo').fill(modelo);
+  await expect(dialogo.getByTestId('previa-nome')).toContainText(previa);
+  await dialogo.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(dialogo).toHaveCount(0);
+}
+
+test('projetos: cada um exporta com o próprio modelo de nome (RN30)', async ({ app }) => {
+  const { page } = app;
+  await salvarPadrao(page, 'Fulano de Tal');
+  await criarPrimeiraPlanilha(page);
+  const dialogo = await abrirClientes(page);
+  await dialogo.getByRole('button', { name: 'Renomear Cliente 1' }).click();
+  await dialogo.locator('.renomear input').fill('Projeto A');
+  await dialogo.getByRole('button', { name: 'Salvar' }).click();
+  await expect(dialogo.getByTestId('cliente-Projeto A')).toBeVisible();
+  await dialogo.getByTestId('novo-cliente').fill('Projeto B');
+  await dialogo.getByRole('button', { name: 'Incluir' }).click();
+  await expect(dialogo.getByText('Projeto B incluído e selecionado')).toBeVisible();
+  await dialogo.getByRole('button', { name: 'Fechar' }).click();
+
+  // Projeto B: modelo com o mês do fim; modelo inválido mostra o motivo e não salva.
+  await page.getByRole('button', { name: 'Configurações' }).first().click();
+  const config = page.locator('app-settings-dialog');
+  await config.getByTestId('modelo-arquivo').fill('{nada}');
+  await expect(config.getByTestId('previa-nome-erro')).toContainText('campo desconhecido');
+  await config.getByRole('button', { name: 'Cancelar' }).click();
+  const [inicio, fim] = tituloDoPeriodo().split(' a ');
+  const fimMesAno = fim.slice(3); // mm-aaaa
+  await salvarModelo(
+    page,
+    '{cliente:slug}-timesheet-{fim:mm-aaaa}',
+    `projeto-b-timesheet-${fimMesAno}`,
+  );
+  await page.getByRole('button', { name: 'Nova planilha' }).click();
+  await page.getByRole('button', { name: 'Exportar xlsx' }).click();
+  await expect(
+    page.getByText(`Planilha exportada: projeto-b-timesheet-${fimMesAno}.xlsx`),
+  ).toBeVisible();
+
+  // Projeto A: outro modelo, com o colaborador e o mês do início.
+  await escolherCliente(page, 'Projeto A');
+  const aaaamm = inicio.slice(6) + inicio.slice(3, 5);
+  await salvarModelo(page, 'TS_{colaborador:_}_{inicio:aaaamm}', `TS_Fulano_de_Tal_${aaaamm}`);
+  await page.getByRole('button', { name: 'Exportar xlsx' }).click();
+  await expect(page.getByText(`Planilha exportada: TS_Fulano_de_Tal_${aaaamm}.xlsx`)).toBeVisible();
+
+  expect(readdirSync(app.exportacoes).sort()).toEqual(
+    [`TS_Fulano_de_Tal_${aaaamm}.xlsx`, `projeto-b-timesheet-${fimMesAno}.xlsx`].sort(),
+  );
 });

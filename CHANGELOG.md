@@ -9,9 +9,11 @@ Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de ne
 - Atualização do banco sem perder dados: antes de migrar, cópia em `timesheet-antes-<migração>.db` ao lado do banco (ex.: `timesheet-antes-0003_clientes.db`); a migração confere as chaves estrangeiras e é desfeita se sumir alguma planilha ou lançamento. Os dados de quem já usa o app ficam no "Cliente 1" (nome do Projeto do padrão, quando houver).
 - Banco de uma versão mais nova do Timesheet não abre (nada é alterado) e o app avisa numa janela, em vez de fechar sem dizer nada.
 - Nome do xlsx exportado leva o cliente depois de `timesheet-` quando há mais de um cliente (RN08).
+- Nome do arquivo por projeto: em Configurações > Padrão da planilha, cada cliente/projeto pode ter o próprio modelo do nome do xlsx, com campos (`{cliente}`, `{titulo}`, `{projeto}`, `{colaborador}`, `{perfil}`, `{computador}`, `{inicio}`, `{fim}`), formato de data (`{inicio:aaaamm}`) e de texto (`:slug`, `:maiusculas`, `:minusculas`, `:_`). Botões inserem os campos e a tela mostra o nome de exemplo ou o motivo de o modelo não valer. Vazio continua com o nome padrão.
 - RN27: Clientes: padrão da planilha, período, planilhas, Projetos/Sistemas, destinatários e Jira por cliente; Notificações e Sistema para todos; lembrete, Inserir task e Exportar agem no cliente selecionado
 - RN28: Período por cliente: dia de início de 1 a 28 (16 por padrão); a troca gera um período de transição sem sobrepor planilhas
 - RN29: Migração do banco sem perder dados: cópia antes de migrar, chaves conferidas e desfeita se sumir planilha ou lançamento; banco mais novo não abre
+- RN30: Modelo do nome do arquivo exportado por cliente (um cliente por projeto, cada um com a sua nomenclatura); vazio = RN08
 
 ## 1.23.24
 

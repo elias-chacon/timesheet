@@ -112,6 +112,55 @@ describe('SettingsDialogComponent', () => {
     expect((api.salvarPadrao.mock.calls[0][0] as ConfigPadrao).diaInicio).toBe(1);
   });
 
+  it('modelo do nome: campos inseridos, prévia do Go e envio ao salvar (RN30)', async () => {
+    const { fixture, el, api, salvar } = await montar();
+    await vi.waitFor(() => expect(api.previaDoNome).toHaveBeenCalledWith(''));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="previa-nome"]')?.textContent).toContain(
+      'timesheet-2026-10-16-ate-11-15',
+    );
+
+    const campo = el.querySelector<HTMLInputElement>('[data-testid="modelo-arquivo"]')!;
+    campo.value = 'TS_';
+    campo.dispatchEvent(new Event('input'));
+    [...el.querySelectorAll<HTMLButtonElement>('.campos-modelo button')]
+      .find((b) => b.textContent?.trim() === '{colaborador}')!
+      .click();
+    fixture.detectChanges();
+    expect(campo.value).toBe('TS_{colaborador}');
+    await vi.waitFor(() => expect(api.previaDoNome).toHaveBeenLastCalledWith('TS_{colaborador}'));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="previa-nome"]')?.textContent).toContain(
+      'TS_{colaborador}.xlsx',
+    );
+
+    salvar().click();
+    await vi.waitFor(() => expect(api.salvarPadrao).toHaveBeenCalled());
+    expect((api.salvarPadrao.mock.calls[0][0] as ConfigPadrao).modeloArquivo).toBe(
+      'TS_{colaborador}',
+    );
+  });
+
+  it('modelo inválido mostra o motivo do Go no lugar da prévia', async () => {
+    const api = apiFalsa();
+    api.previaDoNome.mockImplementation(async (m: string) => {
+      if (m.includes('{nada}')) {
+        throw new Error('modelo do nome do arquivo inválido: campo desconhecido {nada}');
+      }
+      return 'ok.xlsx';
+    });
+    const { fixture, el } = await montar(api);
+    const campo = el.querySelector<HTMLInputElement>('[data-testid="modelo-arquivo"]')!;
+    campo.value = '{nada}';
+    campo.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="previa-nome-erro"]')?.textContent).toContain(
+        'campo desconhecido',
+      );
+    });
+  });
+
   it('exemploDePeriodo descreve o período pelo dia', () => {
     expect(exemploDePeriodo(1)).toBe('Mês cheio, do dia 1 ao último');
     expect(exemploDePeriodo(21)).toBe('De 21 a 20 do mês seguinte');

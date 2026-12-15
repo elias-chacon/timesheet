@@ -233,6 +233,11 @@ export class TimesheetApi {
   }
 
   /** Pergunta onde gravar e exporta o xlsx do período (RF09, RN08); cancelar não é erro. */
+  /** Nome que o modelo dá ao xlsx (RN30); modelo inválido rejeita com o motivo. */
+  previaDoNome(modelo: string): Promise<string> {
+    return ExportacaoService.PreviaDoNome(modelo);
+  }
+
   exportarPlanilha(planilhaId: number): Promise<ResultadoExportacao> {
     return ExportacaoService.ExportarPlanilha(planilhaId);
   }
