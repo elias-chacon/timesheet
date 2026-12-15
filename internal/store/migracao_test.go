@@ -145,8 +145,8 @@ func TestMigracaoClientesPreservaDados(t *testing.T) {
 		UNION ALL SELECT DISTINCT cliente_id FROM jira_tarefa_cache`); !reflect.DeepEqual(got, []string{"1", "1", "1", "1", "1"}) {
 		t.Errorf("tudo deveria ser do cliente 1: %v", got)
 	}
-	if got := dump(t, s.db, `SELECT id, nome FROM cliente`); !reflect.DeepEqual(got, []string{"1ABC/XYZ"}) {
-		t.Errorf("cliente = %v (nome vem do Projeto do padrão)", got)
+	if got := dump(t, s.db, `SELECT id, nome FROM cliente`); !reflect.DeepEqual(got, []string{"1Cliente 1"}) {
+		t.Errorf("cliente = %v (nome neutro, não o Projeto do padrão)", got)
 	}
 	if got := dump(t, s.db, `SELECT ativo, url, email, jql FROM jira_config`); !reflect.DeepEqual(got,
 		[]string{"1https://empresa.atlassian.neta@b.comproject = ABC"}) {

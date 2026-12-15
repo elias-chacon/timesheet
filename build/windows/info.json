@@ -1,17 +1,17 @@
 {
 	"fixed": {
-		"file_version": "1.27.26",
-		"product_version": "1.27.26"
+		"file_version": "1.27.27",
+		"product_version": "1.27.27"
 	},
 	"info": {
 		"0409": {
 			"Comments": "Preenchimento e exportação do timesheet mensal",
 			"CompanyName": "Elias Alves Chacon",
 			"FileDescription": "Preenchimento e exportação do timesheet mensal",
-			"FileVersion": "1.27.26",
+			"FileVersion": "1.27.27",
 			"LegalCopyright": "© 2026 Elias Alves Chacon",
 			"ProductName": "Timesheet",
-			"ProductVersion": "1.27.26"
+			"ProductVersion": "1.27.27"
 		}
 	}
 }

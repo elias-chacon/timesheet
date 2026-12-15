@@ -13,10 +13,9 @@ CREATE TABLE cliente (
     id   INTEGER PRIMARY KEY,
     nome TEXT    NOT NULL UNIQUE COLLATE NOCASE CHECK (trim(nome) <> '' AND length(nome) <= 60)
 );
-INSERT INTO cliente (id, nome)
-SELECT 1, CASE WHEN trim(projeto) <> '' THEN substr(trim(projeto), 1, 60) ELSE 'Cliente 1' END
-FROM padrao WHERE id = 1;
-INSERT OR IGNORE INTO cliente (id, nome) VALUES (1, 'Cliente 1');
+-- Nome neutro: o campo Projeto do cabeçalho não diz o cliente (para o usuário
+-- era a squad); o usuário renomeia em Gerenciar clientes.
+INSERT INTO cliente (id, nome) VALUES (1, 'Cliente 1');
 
 -- Padrão: uma linha por cliente, com o dia de início do período (RN28).
 CREATE TABLE padrao_nova (
