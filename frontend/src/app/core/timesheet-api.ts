@@ -21,6 +21,7 @@ import {
   ExportacaoService,
   LembreteService,
   Linha,
+  OpcaoExportacao as OpcaoExportacaoGo,
   PadraoService,
   Painel as PainelGo,
   PlanilhaService,
@@ -55,6 +56,9 @@ export type {
   RotuloPadrao,
   Destinatario,
 } from '../../../bindings/github.com/elias-chacon/timesheet/internal/app';
+
+/** Modal "Exportar xlsx" (RF27): escolha gravada e abas do ano, a aberta primeiro (RN36). */
+export type OpcaoExportacao = Omit<OpcaoExportacaoGo, 'abas'> & { abas: string[] };
 
 /** Padrão da planilha com listas sempre presentes. */
 export type ConfigPadrao = Omit<ConfigPadraoGo, 'rotulos' | 'projetosSistemas'> & {
@@ -232,14 +236,23 @@ export class TimesheetApi {
     return DestinatarioService.ExcluirDestinatario(id);
   }
 
-  /** Pergunta onde gravar e exporta o xlsx do período (RF09, RN08); cancelar não é erro. */
   /** Nome que o modelo dá ao xlsx (RN30); modelo inválido rejeita com o motivo. */
   previaDoNome(modelo: string): Promise<string> {
     return ExportacaoService.PreviaDoNome(modelo);
   }
 
-  exportarPlanilha(planilhaId: number): Promise<ResultadoExportacao> {
-    return ExportacaoService.ExportarPlanilha(planilhaId);
+  /** Escolha gravada do cliente e abas do ano da planilha, para o modal (RF27, RN36). */
+  async opcaoExportacao(planilhaId: number): Promise<OpcaoExportacao> {
+    const o = await ExportacaoService.OpcaoExportacao(planilhaId);
+    return { ...o, abas: o.abas ?? [] };
+  }
+
+  /**
+   * Grava a escolha do modal e exporta o período (RF09, RN08) ou, com ano, as
+   * abas do ano (RN36); pergunta onde gravar e cancelar não é erro.
+   */
+  exportarPlanilha(planilhaId: number, ano: boolean): Promise<ResultadoExportacao> {
+    return ExportacaoService.ExportarPlanilha(planilhaId, ano);
   }
 
   /** Abre o gerenciador de arquivos com o xlsx exportado selecionado. */
@@ -277,7 +290,7 @@ export class TimesheetApi {
     return DesktopService.SalvarSistema(config);
   }
 
-  /** "Exportar xlsx" da bandeja: o período de fim mais recente antes de hoje (RF16). */
+  /** "Exportar xlsx" da bandeja: o período de fim mais recente antes de hoje, com a escolha gravada (RF16, RN36). */
   exportarUltimoFechado(): Promise<ResultadoExportacao> {
     return ExportacaoService.ExportarUltimoFechado();
   }

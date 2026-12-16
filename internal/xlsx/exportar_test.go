@@ -259,6 +259,59 @@ func TestExportarRecusa(t *testing.T) {
 	}
 }
 
+// Exportação do ano (RN36): uma aba por planilha, na ordem recebida, a
+// primeira ativa, cada uma com o seu layout, logo, lista e cálculo.
+func TestExportarVariasAbas(t *testing.T) {
+	nova := dados()
+	nova.Planilha.ID, nova.Planilha.Titulo = 2, "16-11-2026 a 15-12-2026"
+	nova.Planilha.Inicio, nova.Planilha.Fim = dia("2026-11-16"), dia("2026-12-15")
+	nova.Planilha.ColunaInicial = "A"
+	nova.Lancamentos = []domain.Lancamento{{ID: 9, Data: dia("2026-11-16"), Ordem: 1, Ticket: "PROJ-9", Atividade: "Teste"}}
+	antiga := dados()
+	antiga.Logo = nil
+	var b bytes.Buffer
+	if err := Exportar(&b, nova, antiga); err != nil {
+		t.Fatal(err)
+	}
+	f, err := excelize.OpenReader(bytes.NewReader(b.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if abas := f.GetSheetList(); strings.Join(abas, "|") != "16-11-2026 a 15-12-2026|16-10-2026 a 15-11-2026" {
+		t.Fatalf("abas = %v", abas)
+	}
+	if f.GetActiveSheetIndex() != 0 {
+		t.Fatalf("aba ativa = %d", f.GetActiveSheetIndex())
+	}
+	if v := valor(t, f, nova.Planilha.Titulo, "F8"); v != "PROJ-9" {
+		t.Fatalf("ticket da aba nova (coluna A) = %q", v)
+	}
+	if v := valor(t, f, antiga.Planilha.Titulo, "G8"); v != "PROJ-1" {
+		t.Fatalf("ticket da aba antiga (coluna B) = %q", v)
+	}
+	if fotos, _ := f.GetPictures(nova.Planilha.Titulo, "A3"); len(fotos) != 1 {
+		t.Fatal("logo da aba nova")
+	}
+	if fotos, _ := f.GetPictures(antiga.Planilha.Titulo, "B3"); len(fotos) != 0 {
+		t.Fatal("aba antiga sem logo não grava imagem")
+	}
+	for _, aba := range f.GetSheetList() {
+		if dv, _ := f.GetDataValidations(aba); len(dv) != 1 {
+			t.Errorf("%s: validações = %d", aba, len(dv))
+		}
+	}
+}
+
+func TestExportarAbasInvalidas(t *testing.T) {
+	if err := Exportar(io.Discard); !errors.Is(err, ErrSemAbas) {
+		t.Fatalf("sem abas = %v", err)
+	}
+	if err := Exportar(io.Discard, dados(), dados()); err == nil || !strings.Contains(err.Error(), "repetida") {
+		t.Fatalf("aba repetida = %v", err)
+	}
+}
+
 func TestLinhasEAlturas(t *testing.T) {
 	if n := linhasDoTexto("", 10); n != 1 {
 		t.Fatalf("vazio = %d", n)

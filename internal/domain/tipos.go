@@ -45,6 +45,7 @@ type Padrao struct {
 	LogoFundo     string // cor de fundo da célula da logo, #RRGGBB; vazio = sem cor
 	DiaInicio     int    // dia de início do período, 1–28 (RN28); 0 = DiaInicioPadrao
 	ModeloArquivo string // modelo do nome do xlsx exportado (RN30); vazio = RN08
+	ExportarAno   bool   // exportar também as abas anteriores do ano (RN36)
 }
 
 // Planilha é o timesheet de um período (16 → 15 ou o dia do cliente, RN28).

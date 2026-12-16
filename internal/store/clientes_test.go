@@ -119,12 +119,21 @@ func TestCriarClienteCopiaPadrao(t *testing.T) {
 	if err := abc.SalvarPadrao(ctx, p); err != nil {
 		t.Fatal(err)
 	}
+	if err := abc.SalvarExportarAno(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	if q, _ := abc.Padrao(ctx); !q.ExportarAno {
+		t.Fatal("exportar ano não gravou")
+	}
+	if err := abc.SalvarPadrao(ctx, p); err != nil { // salvar o padrão não mexe na escolha do modal
+		t.Fatal(err)
+	}
 	copia, err := abc.CriarCliente(ctx, "Cópia", abc.Cliente())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if q, _ := abc.DoCliente(copia).Padrao(ctx); q.Colaborador != "Fulano" || q.DiaInicio != 1 || q.Logo == nil ||
-		q.ModeloArquivo != "{cliente}-{inicio:aaaamm}" {
+		q.ModeloArquivo != "{cliente}-{inicio:aaaamm}" || !q.ExportarAno {
 		t.Errorf("padrão copiado = %+v", q)
 	}
 	vazio, err := abc.CriarCliente(ctx, "Vazio", 0)
@@ -132,7 +141,7 @@ func TestCriarClienteCopiaPadrao(t *testing.T) {
 		t.Fatal(err)
 	}
 	if q, _ := abc.DoCliente(vazio).Padrao(ctx); q.Titulo != "Timesheet" || q.Colaborador != "" || q.DiaInicio != 16 || q.Logo != nil ||
-		q.ModeloArquivo != "" {
+		q.ModeloArquivo != "" || q.ExportarAno {
 		t.Errorf("padrão em branco = %+v", q)
 	}
 	if _, err := abc.CriarCliente(ctx, "CÓPIA", 0); !errors.Is(err, ErrDuplicado) {

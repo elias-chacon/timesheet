@@ -11,10 +11,12 @@ Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de ne
 - Nome do xlsx exportado leva o cliente depois de `timesheet-` quando há mais de um cliente (RN08).
 - Nome do arquivo por projeto: em Configurações > Padrão da planilha, cada cliente/projeto pode ter o próprio modelo do nome do xlsx, com campos (`{cliente}`, `{titulo}`, `{projeto}`, `{colaborador}`, `{perfil}`, `{computador}`, `{inicio}`, `{fim}`), formato de data (`{inicio:aaaamm}`) e de texto (`:slug`, `:maiusculas`, `:minusculas`, `:_`). Botões inserem os campos e a tela mostra o nome de exemplo ou o motivo de o modelo não valer. Vazio continua com o nome padrão.
 - Excluir a única linha do dia limpa os campos e salva (o dia continua na planilha, sem lançamento), em vez de recusar com "limpe os campos em vez de excluir"; a confirmação diz "Limpar linha" e explica antes (RN25).
+- Exportar xlsx abre um modal com "Exportar também as abas anteriores do ano": marcado, o arquivo leva as planilhas do cliente que terminam no mesmo ano, da mais recente para a mais antiga (a do período aberto primeiro, cada aba com o seu cabeçalho e logo), e o modal lista as abas que irão. A escolha fica gravada por cliente; o Exportar xlsx da bandeja usa a última escolha.
 - RN27: Clientes: padrão da planilha, período, planilhas, Projetos/Sistemas, destinatários e Jira por cliente; Notificações e Sistema para todos; lembrete, Inserir task e Exportar agem no cliente selecionado
 - RN28: Período por cliente: dia de início de 1 a 28 (16 por padrão); a troca gera um período de transição sem sobrepor planilhas
 - RN29: Migração do banco sem perder dados: cópia antes de migrar, chaves conferidas e desfeita se sumir planilha ou lançamento; banco mais novo não abre
 - RN30: Modelo do nome do arquivo exportado por cliente (um cliente por projeto, cada um com a sua nomenclatura); vazio = RN08
+- RN36: Exportação do ano: modal com a opção gravada por cliente; abas do cliente com fim no mesmo ano, da mais recente para a mais antiga; bandeja usa a opção gravada
 
 ## 1.23.24
 

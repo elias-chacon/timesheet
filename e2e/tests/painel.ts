@@ -47,6 +47,23 @@ export async function editarInline(
   await expect(page.locator('ts-inline-edit-cell')).toHaveCount(0);
 }
 
+/**
+ * Editar > Exportar xlsx (RF27): abre o modal, deixa o checkbox "Exportar
+ * também as abas anteriores do ano" como pedido (RN36) e confirma.
+ */
+export async function exportarXlsx(page: Page, ano = false): Promise<Locator> {
+  await page.getByRole('button', { name: 'Exportar xlsx' }).click();
+  const modal = page.locator('app-export-dialog');
+  const checkbox = modal.getByRole('checkbox', {
+    name: 'Exportar também as abas anteriores do ano',
+  });
+  await expect(checkbox).toBeVisible();
+  await checkbox.setChecked(ano);
+  await modal.getByRole('button', { name: 'Exportar', exact: true }).click();
+  await expect(modal).toHaveCount(0);
+  return modal;
+}
+
 export async function pendencias(page: Page): Promise<number> {
   return Number((await indicador(page, 'Pendências').locator('.valor').innerText()).trim());
 }

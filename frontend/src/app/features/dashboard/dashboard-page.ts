@@ -38,6 +38,7 @@ import { DestinatariosDialogComponent } from '../destinatarios/destinatarios-dia
 import { ImportDialogComponent, resumoDaImportacao } from '../importacao/import-dialog';
 import { DadosConfiguracoes, SettingsDialogComponent } from '../settings/settings-dialog';
 import { EntryDialogComponent, ResultadoEdicao } from './entry-dialog';
+import { DadosExportacao, ExportDialogComponent } from './export-dialog';
 import { PeriodHeaderComponent } from './period-header';
 import { PeriodSelectComponent } from './period-select';
 import { CampoInline, PeriodStore } from './period-store';
@@ -204,13 +205,23 @@ export class DashboardPage {
   }
 
   /**
-   * Editar > Exportar xlsx (RF09): grava o período do combobox onde o usuário
-   * escolher (nome RN08) e oferece mostrar o arquivo na pasta.
+   * Editar > Exportar xlsx (RF09, RF27): o modal pergunta se vão também as
+   * abas anteriores do ano (RN36); depois grava onde o usuário escolher (nome
+   * RN08/RN30) e oferece mostrar o arquivo na pasta.
    */
   protected async exportar(): Promise<void> {
     const id = this.store.selecionadaId();
-    if (id !== null) {
-      await this.gravarXlsx(() => this.api.exportarPlanilha(id));
+    if (id === null || this.exportando()) {
+      return;
+    }
+    const ref = this.dialog.open<ExportDialogComponent, DadosExportacao, boolean>(
+      ExportDialogComponent,
+      { data: { planilhaId: id }, width: '440px', maxWidth: '95vw' },
+    );
+    const ano = await firstValueFrom(ref.afterClosed());
+    // Cancelar, Esc e clique fora fecham sem escolha: não exporta.
+    if (typeof ano === 'boolean') {
+      await this.gravarXlsx(() => this.api.exportarPlanilha(id, ano));
     }
   }
 

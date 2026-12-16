@@ -3,7 +3,13 @@ import { hostname } from 'node:os';
 import { join } from 'node:path';
 
 import { expect, test, tituloDoPeriodo } from './app';
-import { COL, criarPrimeiraPlanilha, editarInline, primeiroDiaPendente } from './painel';
+import {
+  COL,
+  criarPrimeiraPlanilha,
+  editarInline,
+  exportarXlsx,
+  primeiroDiaPendente,
+} from './painel';
 import { partesDoXlsx } from './xlsx';
 
 /** "16-11-2026 a 15-12-2026" → "2026-11-16-ate-12-15" (RN08). */
@@ -44,7 +50,7 @@ test('Exportar xlsx grava o período selecionado com o nome da RN08 (RF09)', asy
   const data = await primeiroDiaPendente(page);
   await editarInline(page, data, COL.ticket, 'PROJ-42');
 
-  await page.getByRole('button', { name: 'Exportar xlsx' }).click();
+  await exportarXlsx(page);
   const titulo = tituloDoPeriodo();
   const esperado = `timesheet-${periodoNoNome(titulo)}-beltrano-conceicao-${hostname()}.xlsx`;
   await expect(page.getByText(/Planilha exportada: /)).toBeVisible();
@@ -69,4 +75,43 @@ test('Exportar xlsx grava o período selecionado com o nome da RN08 (RF09)', asy
   expect(textos).toContain('Total');
   expect([...partes.keys()].some((nome) => nome.startsWith('xl/media/'))).toBe(true);
   expect(partes.get('xl/styles.xml')).toContain('F58220');
+});
+
+test('Exportar xlsx com as abas anteriores do ano, a mais recente primeiro (RF27, RN36)', async ({
+  app,
+}) => {
+  const { page } = app;
+  await criarPrimeiraPlanilha(page);
+  const primeiro = tituloDoPeriodo();
+  await page.getByRole('button', { name: 'Nova planilha' }).click();
+  const titulo = page.getByTestId('titulo-planilha');
+  await expect(titulo).not.toHaveText(primeiro);
+  const segundo = (await titulo.innerText()).trim();
+  // "Ano" = ano da data final (RN36, P33): o anterior só vai se terminar no mesmo ano.
+  const anoFim = (t: string) => t.slice(-4);
+  const esperadas = anoFim(primeiro) === anoFim(segundo) ? [segundo, primeiro] : [segundo];
+
+  // O modal mostra as abas que irão, e a escolha fica gravada.
+  await page.getByRole('button', { name: 'Exportar xlsx' }).click();
+  const modal = page.locator('app-export-dialog');
+  const checkbox = modal.getByRole('checkbox', {
+    name: 'Exportar também as abas anteriores do ano',
+  });
+  await expect(checkbox).not.toBeChecked();
+  await expect(modal).toContainText(`Só a aba ${segundo}`);
+  await checkbox.check();
+  await expect(modal.getByRole('listitem')).toHaveText(esperadas);
+  await modal.getByRole('button', { name: 'Exportar', exact: true }).click();
+  await expect(page.getByText(/Planilha exportada: /)).toBeVisible();
+
+  const [arquivo] = readdirSync(app.exportacoes);
+  const pasta = partesDoXlsx(join(app.exportacoes, arquivo)).get('xl/workbook.xml')!;
+  const nomes = [...pasta.matchAll(/<sheet [^>]*name="([^"]+)"/g)].map((m) => m[1]);
+  expect(nomes).toEqual(esperadas);
+
+  await page.getByRole('button', { name: 'Exportar xlsx' }).click();
+  await expect(checkbox).toBeChecked();
+  await modal.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(modal).toHaveCount(0);
+  expect(readdirSync(app.exportacoes)).toHaveLength(1);
 });

@@ -2,7 +2,7 @@ import { Locator, Page } from '@playwright/test';
 import { readdirSync } from 'node:fs';
 
 import { expect, test, tituloDoPeriodo } from './app';
-import { criarPrimeiraPlanilha } from './painel';
+import { criarPrimeiraPlanilha, exportarXlsx } from './painel';
 
 /** Mês cheio de hoje, no formato do título (dia de início 1, RN28). */
 function mesCheio(hoje = new Date()): string {
@@ -130,7 +130,7 @@ test('clientes: renomear aparece no combobox e no nome do xlsx exportado (RN08)'
   await dialogo.getByRole('button', { name: 'Fechar' }).click();
 
   await escolherCliente(page, 'ABC');
-  await page.getByRole('button', { name: 'Exportar xlsx' }).click();
+  await exportarXlsx(page);
   await expect(page.getByText(/Planilha exportada: timesheet-abc-/)).toBeVisible();
 });
 
@@ -172,7 +172,7 @@ test('projetos: cada um exporta com o próprio modelo de nome (RN30)', async ({ 
     `projeto-b-timesheet-${fimMesAno}`,
   );
   await page.getByRole('button', { name: 'Nova planilha' }).click();
-  await page.getByRole('button', { name: 'Exportar xlsx' }).click();
+  await exportarXlsx(page);
   await expect(
     page.getByText(`Planilha exportada: projeto-b-timesheet-${fimMesAno}.xlsx`),
   ).toBeVisible();
@@ -181,7 +181,7 @@ test('projetos: cada um exporta com o próprio modelo de nome (RN30)', async ({ 
   await escolherCliente(page, 'Projeto A');
   const aaaamm = inicio.slice(6) + inicio.slice(3, 5);
   await salvarModelo(page, 'TS_{colaborador:_}_{inicio:aaaamm}', `TS_Fulano_de_Tal_${aaaamm}`);
-  await page.getByRole('button', { name: 'Exportar xlsx' }).click();
+  await exportarXlsx(page);
   await expect(page.getByText(`Planilha exportada: TS_Fulano_de_Tal_${aaaamm}.xlsx`)).toBeVisible();
 
   expect(readdirSync(app.exportacoes).sort()).toEqual(

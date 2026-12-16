@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/xuri/excelize/v2"
 )
@@ -63,7 +64,7 @@ func TestExportarPlanilha(t *testing.T) {
 	pasta := t.TempDir()
 	escolha.resposta = filepath.Join(pasta, "minha") // sem extensão: acrescenta .xlsx
 
-	r, err := s.ExportarPlanilha(ctx, id)
+	r, err := s.ExportarPlanilha(ctx, id, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +95,7 @@ func TestExportarPlanilha(t *testing.T) {
 
 	// Segunda exportação sugere a pasta usada (último diretório lembrado).
 	escolha.resposta = ""
-	if r, err := s.ExportarPlanilha(ctx, id); err != nil || !r.Cancelado {
+	if r, err := s.ExportarPlanilha(ctx, id, false); err != nil || !r.Cancelado {
 		t.Fatalf("cancelado = %+v, %v", r, err)
 	}
 	if escolha.dir != pasta {
@@ -116,17 +117,17 @@ func TestExportarPlanilhaRecusas(t *testing.T) {
 	ctx := context.Background()
 
 	escolha.erro = errors.New("diálogo falhou")
-	if _, err := s.ExportarPlanilha(ctx, id); err == nil || err.Error() != "diálogo falhou" {
+	if _, err := s.ExportarPlanilha(ctx, id, false); err == nil || err.Error() != "diálogo falhou" {
 		t.Fatalf("erro do diálogo = %v", err)
 	}
 	escolha.erro, escolha.resposta = nil, filepath.Join(t.TempDir(), "pasta-que-nao-existe", "a.xlsx")
-	if _, err := s.ExportarPlanilha(ctx, id); err == nil {
+	if _, err := s.ExportarPlanilha(ctx, id, false); err == nil {
 		t.Fatal("pasta inexistente deveria falhar")
 	}
-	if _, err := s.ExportarPlanilha(ctx, 9999); err == nil {
+	if _, err := s.ExportarPlanilha(ctx, 9999, false); err == nil {
 		t.Fatal("planilha inexistente deveria falhar")
 	}
-	if _, err := NewExportacaoService(NewBanco(nil), escolha.escolher, nil, os.Hostname, agoraTeste).ExportarPlanilha(ctx, id); !errors.Is(err, errBancoFechado) {
+	if _, err := NewExportacaoService(NewBanco(nil), escolha.escolher, nil, os.Hostname, agoraTeste).ExportarPlanilha(ctx, id, false); !errors.Is(err, errBancoFechado) {
 		t.Fatalf("banco fechado = %v", err)
 	}
 	_ = planilhas
@@ -170,5 +171,82 @@ func TestGravarArquivoEmUso(t *testing.T) {
 	defer aberto.Close()
 	if err := gravarArquivo(caminho, []byte("novo")); !errors.Is(err, ErrArquivoEmUso) {
 		t.Fatalf("em uso = %v", err)
+	}
+}
+
+// Exportação do ano (RF27, RN36): o modal mostra a escolha gravada e as abas;
+// exportar grava a escolha, e a bandeja usa a escolha gravada.
+func TestExportarAno(t *testing.T) {
+	s, planilhas, escolha, _, outubro := novaExportacao(t)
+	ctx := context.Background()
+	novembro, err := planilhas.NovaPlanilha(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o, err := s.OpcaoExportacao(ctx, novembro.ID)
+	if err != nil || o.ExportarAno || strings.Join(o.Abas, "|") != "16-11-2026 a 15-12-2026|16-10-2026 a 15-11-2026" {
+		t.Fatalf("opção inicial = %+v, %v", o, err)
+	}
+	if o, _ := s.OpcaoExportacao(ctx, outubro); len(o.Abas) != 1 {
+		t.Fatalf("abas de outubro = %v", o.Abas)
+	}
+
+	pasta := t.TempDir()
+	escolha.resposta = filepath.Join(pasta, "ano.xlsx")
+	r, err := s.ExportarPlanilha(ctx, novembro.ID, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if escolha.nome != "timesheet-2026-11-16-ate-12-15-fulano-de-tal-PC-01.xlsx" {
+		t.Fatalf("nome do período aberto = %q", escolha.nome)
+	}
+	f, err := excelize.OpenFile(r.Caminho)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(f.GetSheetList(), "|"); got != "16-11-2026 a 15-12-2026|16-10-2026 a 15-11-2026" {
+		t.Fatalf("abas = %s", got)
+	}
+	if v, _ := f.GetCellValue("16-10-2026 a 15-11-2026", "G8"); v != "PROJ-1" {
+		t.Fatalf("lançamento de outubro = %q", v)
+	}
+	f.Close()
+	if o, _ := s.OpcaoExportacao(ctx, novembro.ID); !o.ExportarAno {
+		t.Fatal("escolha não ficou gravada")
+	}
+
+	// Bandeja: último fechado (novembro) com a escolha gravada.
+	s.agora = func() time.Time { return time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC) }
+	escolha.resposta = filepath.Join(pasta, "bandeja.xlsx")
+	if r, err = s.ExportarUltimoFechado(ctx); err != nil {
+		t.Fatal(err)
+	}
+	f, err = excelize.OpenFile(r.Caminho)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(f.GetSheetList()); n != 2 {
+		t.Fatalf("bandeja com escolha gravada = %d abas", n)
+	}
+	f.Close()
+
+	// Desmarcar grava e volta a uma aba.
+	escolha.resposta = filepath.Join(pasta, "uma.xlsx")
+	if r, err = s.ExportarPlanilha(ctx, novembro.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	f, err = excelize.OpenFile(r.Caminho)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if n := len(f.GetSheetList()); n != 1 {
+		t.Fatalf("desmarcado = %d abas", n)
+	}
+	if _, err := s.OpcaoExportacao(ctx, 9999); err == nil {
+		t.Fatal("planilha inexistente")
+	}
+	if _, err := NewExportacaoService(NewBanco(nil), nil, nil, nil, agoraTeste).OpcaoExportacao(ctx, 1); !errors.Is(err, errBancoFechado) {
+		t.Fatalf("banco fechado = %v", err)
 	}
 }

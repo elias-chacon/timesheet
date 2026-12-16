@@ -100,9 +100,9 @@ func (s *Store) Padrao(ctx context.Context) (domain.Padrao, error) {
 	var logoID sql.NullInt64
 	var rotulos string
 	err := s.db.QueryRowContext(ctx, `SELECT logo_id, titulo, colaborador, projeto, perfil, coluna_inicial,
-		rotulos, jornada_min, dir_exportacao, logo_fundo, dia_inicio, modelo_arquivo FROM padrao WHERE cliente_id = ?`,
+		rotulos, jornada_min, dir_exportacao, logo_fundo, dia_inicio, modelo_arquivo, exportar_ano FROM padrao WHERE cliente_id = ?`,
 		s.cliente).Scan(&logoID, &p.Titulo, &p.Colaborador, &p.Projeto, &p.Perfil, &p.ColunaInicial, &rotulos,
-		&p.JornadaMin, &p.DirExportacao, &p.LogoFundo, &p.DiaInicio, &p.ModeloArquivo)
+		&p.JornadaMin, &p.DirExportacao, &p.LogoFundo, &p.DiaInicio, &p.ModeloArquivo, &p.ExportarAno)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.Padrao{}, ErrNaoEncontrado
 	}
@@ -235,6 +235,12 @@ func (s *Store) SalvarPreferencias(ctx context.Context, p domain.Preferencias) e
 		string(p.LembreteModo), p.LembreteHorario, p.LembreteAdiarMin, p.UltimoLembreteEm, bool01(p.IniciarComSistema),
 		bool01(p.MostrarBandeja), bool01(p.MinimizarParaBandeja), p.ClienteAtivo)
 	return traduzir(err)
+}
+
+// SalvarExportarAno grava a escolha do modal de exportação do cliente (RN36).
+func (s *Store) SalvarExportarAno(ctx context.Context, ano bool) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE padrao SET exportar_ano = ? WHERE cliente_id = ?`, ano, s.cliente)
+	return err
 }
 
 // SalvarDirExportacao lembra o último diretório usado na exportação (RF09).

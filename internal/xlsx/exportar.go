@@ -6,6 +6,7 @@ package xlsx
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"image"
 	_ "image/jpeg" // DecodeConfig da logo JPG
@@ -85,28 +86,40 @@ const (
 // ausenciasVerdes recebem a cor verde forte; "Sem Atuação" tem cor própria.
 var ausenciasVerdes = []string{"Feriado", "Férias", "Atestado", "Declaração"}
 
-// Exportar grava o xlsx do período em w: uma aba com o título do período.
-// Primeiro o que não é célula (logo, comentário, formatação condicional,
-// validação, página); depois as células em ordem pelo StreamWriter, o único
-// modo do excelize que grava fórmula junto com o valor já calculado e o tipo
-// certo (número em Horas, texto em Dia).
-func Exportar(w io.Writer, d Dados) error {
-	e, err := novoExportador(d)
-	if err != nil {
-		return err
+// ErrSemAbas indica exportação sem nenhuma planilha.
+var ErrSemAbas = errors.New("nenhuma planilha para exportar")
+
+// Exportar grava o xlsx em w com uma aba por planilha, na ordem recebida
+// (RN36: a do período aberto primeiro, ativa); cada aba com o título do seu
+// período e o layout completo do seu snapshot (RN05). Em cada aba, primeiro o
+// que não é célula (logo, comentário, formatação condicional, validação,
+// página); depois as células em ordem pelo StreamWriter, o único modo do
+// excelize que grava fórmula junto com o valor já calculado e o tipo certo
+// (número em Horas, texto em Dia).
+func Exportar(w io.Writer, abas ...Dados) error {
+	if len(abas) == 0 {
+		return ErrSemAbas
 	}
-	defer e.f.Close()
-	for _, passo := range []func() error{
-		e.logo, e.comentario, e.formatacaoCondicional, e.validacao, e.pagina, e.celulas,
-	} {
-		if err := passo(); err != nil {
+	f := excelize.NewFile()
+	defer f.Close()
+	for i, d := range abas {
+		e, err := novoExportador(f, d, i == 0)
+		if err != nil {
 			return err
 		}
+		for _, passo := range []func() error{
+			e.logo, e.comentario, e.formatacaoCondicional, e.validacao, e.pagina, e.celulas,
+		} {
+			if err := passo(); err != nil {
+				return err
+			}
+		}
 	}
-	if err := e.f.SetCalcProps(&excelize.CalcPropsOptions{FullCalcOnLoad: ptr(true)}); err != nil {
+	f.SetActiveSheet(0)
+	if err := f.SetCalcProps(&excelize.CalcPropsOptions{FullCalcOnLoad: ptr(true)}); err != nil {
 		return err
 	}
-	return e.f.Write(w)
+	return f.Write(w)
 }
 
 type exportador struct {
@@ -121,7 +134,9 @@ type exportador struct {
 	alturaLogo float64 // altura da linha do título/logo, em pt
 }
 
-func novoExportador(d Dados) (*exportador, error) {
+// novoExportador prepara a aba da planilha d em f: a primeira renomeia a aba
+// que o arquivo novo já tem; as outras são criadas depois dela.
+func novoExportador(f *excelize.File, d Dados, primeira bool) (*exportador, error) {
 	inicio := 2
 	if c := d.Planilha.ColunaInicial; len(c) == 1 && c[0] >= 'A' && c[0] <= 'Z' {
 		inicio = int(c[0]-'A') + 1
@@ -134,10 +149,17 @@ func novoExportador(d Dados) (*exportador, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := excelize.NewFile()
-	if err := f.SetSheetName("Sheet1", d.Planilha.Titulo); err != nil {
-		f.Close()
-		return nil, err
+	if primeira {
+		if err := f.SetSheetName("Sheet1", d.Planilha.Titulo); err != nil {
+			return nil, err
+		}
+	} else {
+		if i, err := f.GetSheetIndex(d.Planilha.Titulo); err != nil || i >= 0 {
+			return nil, fmt.Errorf("aba %q repetida na exportação", d.Planilha.Titulo)
+		}
+		if _, err := f.NewSheet(d.Planilha.Titulo); err != nil {
+			return nil, err
+		}
 	}
 	ultima := primeiraLinha + max(len(d.Lancamentos), 1) - 1
 	return &exportador{

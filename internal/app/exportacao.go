@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/elias-chacon/timesheet/internal/domain"
+	"github.com/elias-chacon/timesheet/internal/store"
 	"github.com/elias-chacon/timesheet/internal/xlsx"
 )
 
@@ -59,38 +60,99 @@ func EscolhaDeArquivo(getenv func(string) string, dialogo EscolherArquivo) Escol
 	return func(nome, _ string) (string, error) { return filepath.Join(dir, nome), nil }
 }
 
-// ExportarPlanilha pergunta onde gravar (último diretório lembrado, nome da
-// RN08) e grava o xlsx da planilha. Cancelar não é erro.
-func (s *ExportacaoService) ExportarPlanilha(ctx context.Context, planilhaID int64) (ResultadoExportacao, error) {
+// OpcaoExportacao é o modal "Exportar xlsx" (RF27): a escolha gravada do
+// cliente e as abas que vão se ela estiver marcada, a aberta primeiro.
+type OpcaoExportacao struct {
+	ExportarAno bool     `json:"exportarAno"`
+	Abas        []string `json:"abas"`
+}
+
+// OpcaoExportacao devolve a escolha gravada e as abas do ano da planilha (RN36).
+func (s *ExportacaoService) OpcaoExportacao(ctx context.Context, planilhaID int64) (OpcaoExportacao, error) {
+	st, err := s.banco.store()
+	if err != nil {
+		return OpcaoExportacao{}, err
+	}
+	padrao, err := st.Padrao(ctx)
+	if err != nil {
+		return OpcaoExportacao{}, err
+	}
+	abas, err := s.abas(ctx, st, planilhaID, true)
+	if err != nil {
+		return OpcaoExportacao{}, err
+	}
+	o := OpcaoExportacao{ExportarAno: padrao.ExportarAno, Abas: make([]string, 0, len(abas))}
+	for _, p := range abas {
+		o.Abas = append(o.Abas, p.Titulo)
+	}
+	return o, nil
+}
+
+// abas devolve a planilha e, com ano, as anteriores do mesmo ano (RN36).
+func (s *ExportacaoService) abas(ctx context.Context, st *store.Store, planilhaID int64, ano bool) ([]domain.Planilha, error) {
+	p, err := st.Planilha(ctx, planilhaID)
+	if err != nil {
+		return nil, err
+	}
+	if !ano {
+		return []domain.Planilha{p}, nil
+	}
+	todas, err := st.Planilhas(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return domain.AbasDoAno(todas, p), nil
+}
+
+// ExportarPlanilha grava a escolha do modal (RF27) e exporta: pergunta onde
+// gravar (último diretório lembrado, nome da RN08/RN30 do período aberto) e
+// grava o xlsx da planilha ou, com ano, das abas do ano (RN36). Cancelar não é erro.
+func (s *ExportacaoService) ExportarPlanilha(ctx context.Context, planilhaID int64, ano bool) (ResultadoExportacao, error) {
 	st, err := s.banco.store()
 	if err != nil {
 		return ResultadoExportacao{}, err
 	}
-	p, err := st.Planilha(ctx, planilhaID)
-	if err != nil {
+	if _, err := st.Planilha(ctx, planilhaID); err != nil {
 		return ResultadoExportacao{}, err
 	}
+	if err := st.SalvarExportarAno(ctx, ano); err != nil {
+		return ResultadoExportacao{}, err
+	}
+	return s.exportar(ctx, st, planilhaID, ano)
+}
+
+func (s *ExportacaoService) exportar(ctx context.Context, st *store.Store, planilhaID int64, ano bool) (ResultadoExportacao, error) {
 	padrao, err := st.Padrao(ctx)
 	if err != nil {
 		return ResultadoExportacao{}, err
 	}
-	dados := xlsx.Dados{Planilha: p, Padrao: padrao}
-	if dados.Lancamentos, err = st.Lancamentos(ctx, planilhaID); err != nil {
+	abas, err := s.abas(ctx, st, planilhaID, ano)
+	if err != nil {
 		return ResultadoExportacao{}, err
 	}
-	if dados.ProjetosSistemas, err = st.ProjetosSistemas(ctx); err != nil {
+	projetos, err := st.ProjetosSistemas(ctx)
+	if err != nil {
 		return ResultadoExportacao{}, err
 	}
-	if p.LogoID != 0 {
-		logo, err := st.Logo(ctx, p.LogoID)
-		if err != nil {
+	dados := make([]xlsx.Dados, 0, len(abas))
+	for _, p := range abas {
+		d := xlsx.Dados{Planilha: p, Padrao: padrao, ProjetosSistemas: projetos}
+		if d.Lancamentos, err = st.Lancamentos(ctx, p.ID); err != nil {
 			return ResultadoExportacao{}, err
 		}
-		dados.Logo = &logo
+		if p.LogoID != 0 {
+			logo, err := st.Logo(ctx, p.LogoID)
+			if err != nil {
+				return ResultadoExportacao{}, err
+			}
+			d.Logo = &logo
+		}
+		dados = append(dados, d)
 	}
+	p := abas[0]
 	// Gera antes de perguntar: erro de dados aparece sem o usuário escolher pasta.
 	var conteudo bytes.Buffer
-	if err := xlsx.Exportar(&conteudo, dados); err != nil {
+	if err := xlsx.Exportar(&conteudo, dados...); err != nil {
 		return ResultadoExportacao{}, err
 	}
 
@@ -168,7 +230,7 @@ func (s *ExportacaoService) PreviaDoNome(ctx context.Context, modelo string) (st
 }
 
 // ExportarUltimoFechado é o "Exportar xlsx" da bandeja (RF16, P18): exporta
-// o período de fim mais recente antes de hoje.
+// o período de fim mais recente antes de hoje, com a escolha gravada (RN36).
 func (s *ExportacaoService) ExportarUltimoFechado(ctx context.Context) (ResultadoExportacao, error) {
 	st, err := s.banco.store()
 	if err != nil {
@@ -182,7 +244,11 @@ func (s *ExportacaoService) ExportarUltimoFechado(ctx context.Context) (Resultad
 	if err != nil {
 		return ResultadoExportacao{}, err
 	}
-	return s.ExportarPlanilha(ctx, p.ID)
+	padrao, err := st.Padrao(ctx)
+	if err != nil {
+		return ResultadoExportacao{}, err
+	}
+	return s.exportar(ctx, st, p.ID, padrao.ExportarAno)
 }
 
 // MostrarNaPasta abre o gerenciador de arquivos com o xlsx exportado selecionado.

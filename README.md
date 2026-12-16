@@ -9,7 +9,7 @@
 [![Plataformas](https://img.shields.io/badge/plataformas-Windows%20%7C%20Linux%20%7C%20macOS-0068cc)](https://github.com/elias-chacon/timesheet/releases)
 [![Licença](https://img.shields.io/github/license/elias-chacon/timesheet?label=licen%C3%A7a)](LICENSE)
 
-Aplicativo desktop (Windows, Linux e macOS) que preenche o timesheet mensal (período do dia 16 ao dia 15, ou outro dia de início), importa as abas de um `.xlsx` de timesheet já usado e exporta a planilha `.xlsx` do período. Trabalha com vários clientes ou projetos: cada um com o próprio padrão da planilha, período, planilhas, Projetos/Sistemas, destinatários, Jira e modelo do nome do arquivo exportado (ex.: `TS_{colaborador:_}_{inicio:aaaamm}` → `TS_Fulano_de_Tal_202612.xlsx`).
+Aplicativo desktop (Windows, Linux e macOS) que preenche o timesheet mensal (período do dia 16 ao dia 15, ou outro dia de início), importa as abas de um `.xlsx` de timesheet já usado e exporta a planilha `.xlsx` do período (ou o ano inteiro, uma aba por período). Trabalha com vários clientes ou projetos: cada um com o próprio padrão da planilha, período, planilhas, Projetos/Sistemas, destinatários, Jira e modelo do nome do arquivo exportado (ex.: `TS_{colaborador:_}_{inicio:aaaamm}` → `TS_Fulano_de_Tal_202612.xlsx`).
 
 Autor: **Elias Alves Chacon**. Código aberto sob a [GPL-3.0](LICENSE).
 

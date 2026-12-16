@@ -346,6 +346,10 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
       .fn()
       .mockImplementation(async (d: Destinatario) => ({ ...d, id: d.id || 99 })),
     excluirDestinatario: vi.fn().mockResolvedValue(undefined),
+    opcaoExportacao: vi.fn().mockResolvedValue({
+      exportarAno: false,
+      abas: ['16-10-2026 a 15-11-2026', '16-09-2026 a 15-10-2026'],
+    }),
     exportarPlanilha: vi.fn().mockResolvedValue({
       cancelado: false,
       caminho: 'C:/Docs/timesheet-2026-10-16-ate-11-15-fulano-de-tal-PC-01.xlsx',

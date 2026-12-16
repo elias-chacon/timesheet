@@ -10,6 +10,21 @@ import { DashboardPage, avisoDoPadrao } from './dashboard-page';
 
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Espera o modal "Exportar xlsx" (RF27), marca o ano se pedido e confirma. */
+async function confirmarExportacao(ano = false): Promise<void> {
+  await vi.waitFor(() =>
+    expect(document.querySelector('app-export-dialog mat-checkbox')).not.toBeNull(),
+  );
+  const modal = document.querySelector<HTMLElement>('app-export-dialog')!;
+  if (ano) {
+    modal.querySelector<HTMLInputElement>('mat-checkbox input')!.click();
+    await esperar(0);
+  }
+  Array.from(modal.querySelectorAll('button'))
+    .find((b) => b.textContent?.trim() === 'Exportar')!
+    .click();
+}
+
 async function montar(api = apiFalsa()) {
   TestBed.configureTestingModule({
     imports: [DashboardPage],
@@ -165,9 +180,10 @@ describe('DashboardPage', () => {
     )!;
     botao.click();
     await fixture.whenStable();
+    await confirmarExportacao();
+    await vi.waitFor(() => expect(api.exportarPlanilha).toHaveBeenCalledWith(1, false));
     await esperar(0);
-
-    expect(api.exportarPlanilha).toHaveBeenCalledWith(1);
+    expect(api.opcaoExportacao).toHaveBeenCalledWith(1);
     expect(document.body.textContent).toContain(
       'Planilha exportada: timesheet-2026-10-16-ate-11-15-fulano-de-tal-PC-01.xlsx',
     );
@@ -190,17 +206,63 @@ describe('DashboardPage', () => {
       exportando(): boolean;
     };
 
-    await pagina.exportar();
+    let exportando = pagina.exportar();
+    await confirmarExportacao();
+    await exportando;
     expect(document.body.textContent).not.toContain('Planilha exportada');
     expect(pagina.exportando()).toBe(false);
 
     api.exportarPlanilha.mockRejectedValueOnce(
       new Error('o arquivo está aberto em outro programa'),
     );
-    await pagina.exportar();
+    exportando = pagina.exportar();
+    await confirmarExportacao();
+    await exportando;
     await esperar(0);
     expect(document.body.textContent).toContain('o arquivo está aberto em outro programa');
     expect(pagina.exportando()).toBe(false);
+  });
+
+  it('modal de exportação mostra as abas do ano e envia a escolha (RF27, RN36)', async () => {
+    const api = apiFalsa();
+    api.opcaoExportacao.mockResolvedValueOnce({
+      exportarAno: true,
+      abas: ['16-10-2026 a 15-11-2026', '16-09-2026 a 15-10-2026'],
+    });
+    const { fixture } = await montar(api);
+    const pagina = fixture.componentInstance as unknown as { exportar(): Promise<void> };
+    const modal = () => document.querySelector('app-export-dialog');
+
+    // Escolha gravada marcada: lista das abas, a aberta primeiro.
+    let exportando = pagina.exportar();
+    await vi.waitFor(() => expect(modal()?.querySelectorAll('li').length).toBe(2));
+    const itens = Array.from(modal()!.querySelectorAll('li')).map((li) => li.textContent?.trim());
+    expect(itens).toEqual(['16-10-2026 a 15-11-2026', '16-09-2026 a 15-10-2026']);
+    expect(modal()?.textContent).toContain('2 abas');
+    await confirmarExportacao();
+    await exportando;
+    expect(api.exportarPlanilha).toHaveBeenLastCalledWith(1, true);
+    await vi.waitFor(() => expect(modal()).toBeNull());
+
+    // Desmarcada (padrão do fixture): marcar envia true.
+    exportando = pagina.exportar();
+    await vi.waitFor(() =>
+      expect(modal()?.textContent).toContain('Só a aba 16-10-2026 a 15-11-2026'),
+    );
+    await confirmarExportacao(true);
+    await exportando;
+    expect(api.exportarPlanilha).toHaveBeenLastCalledWith(1, true);
+    await vi.waitFor(() => expect(modal()).toBeNull());
+
+    // Cancelar não exporta.
+    api.exportarPlanilha.mockClear();
+    exportando = pagina.exportar();
+    await vi.waitFor(() => expect(modal()?.querySelector('mat-checkbox')).not.toBeNull());
+    Array.from(modal()!.querySelectorAll<HTMLElement>('button'))
+      .find((b) => b.textContent?.trim() === 'Cancelar')!
+      .click();
+    await exportando;
+    expect(api.exportarPlanilha).not.toHaveBeenCalled();
   });
 
   it('aviso do padrão diz se a planilha em aberto recebeu o cabeçalho (RN05)', () => {
