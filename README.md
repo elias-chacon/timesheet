@@ -9,7 +9,7 @@
 [![Plataformas](https://img.shields.io/badge/plataformas-Windows%20%7C%20Linux%20%7C%20macOS-0068cc)](https://github.com/elias-chacon/timesheet/releases)
 [![Licença](https://img.shields.io/github/license/elias-chacon/timesheet?label=licen%C3%A7a)](LICENSE)
 
-Aplicativo desktop (Windows, Linux e macOS) que preenche o timesheet mensal (período do dia 16 ao dia 15, ou outro dia de início), importa as abas de um `.xlsx` de timesheet já usado e exporta a planilha `.xlsx` do período (ou o ano inteiro, uma aba por período). Preenche sozinho os feriados nacionais (calculados, sem internet) e as férias nos dias livres das planilhas atuais e futuras. Trabalha com vários clientes ou projetos: cada um com o próprio padrão da planilha, período, planilhas, Projetos/Sistemas, destinatários, Jira e modelo do nome do arquivo exportado (ex.: `TS_{colaborador:_}_{inicio:aaaamm}` → `TS_Fulano_de_Tal_202612.xlsx`).
+Aplicativo desktop (Windows, Linux e macOS) que preenche o timesheet mensal (período do dia 16 ao dia 15, ou outro dia de início), importa as abas de um `.xlsx` de timesheet já usado e exporta a planilha `.xlsx` do período (ou o ano inteiro, uma aba por período). Preenche sozinho os feriados nacionais (calculados, sem internet), os estaduais e municipais de cada cliente (pela cidade do colaborador ou do cliente, da lista do IBGE) e as férias nos dias livres das planilhas atuais e futuras. Trabalha com vários clientes ou projetos: cada um com o próprio padrão da planilha, período, planilhas, Projetos/Sistemas, destinatários, Jira e modelo do nome do arquivo exportado (ex.: `TS_{colaborador:_}_{inicio:aaaamm}` → `TS_Fulano_de_Tal_202612.xlsx`).
 
 Autor: **Elias Alves Chacon**. Código aberto sob a [GPL-3.0](LICENSE).
 
@@ -41,6 +41,7 @@ cd frontend; npm run lint; npm run format:check  # ESLint (angular-eslint) e Pre
 cd e2e; npm run format:check   # Prettier dos testes e2e
 wails3 task e2e            # e2e no executável real (Windows; Playwright por CDP, ver e2e/README.md)
 go run ./tools/amostra-xlsx amostra.xlsx  # xlsx de exemplo para testar o "Importar xlsx" (dados fictícios)
+wails3 task feriados:municipios  # nova migração com a lista do IBGE (o build só gera se faltar a 0000)
 ```
 
 Linux e macOS compilam a partir de qualquer sistema, sem CGO, com o backend `purego` do Wails:

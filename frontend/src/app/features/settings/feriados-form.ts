@@ -20,6 +20,9 @@ import {
 import { dataBr } from '../../shared/ui/date-br.pipe';
 import { confirmar } from '../../shared/ui/ts-confirm-dialog';
 import { PeriodStore } from '../dashboard/period-store';
+import { FeriadosClienteComponent } from './feriados-cliente';
+import { Alteracao } from './feriados-secoes';
+import { LocalizacaoColaboradorComponent } from './localizacao-colaborador';
 
 /** Quantos anos à frente o seletor oferece. */
 const ANOS_A_FRENTE = 3;
@@ -85,13 +88,21 @@ const FERIAS_VAZIAS: FeriasTela = { id: 0, inicio: '', fim: '', observacao: '', 
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    LocalizacaoColaboradorComponent,
+    FeriadosClienteComponent,
   ],
   template: `
     @if (aba(); as a) {
       <p class="dica">
-        Valem para todos os clientes. Incluir, editar ou excluir preenche ou limpa na hora os dias
-        livres das planilhas atuais e futuras; dias com lançamento seu não mudam.
+        Nacionais e férias valem para todos os clientes; estaduais e municipais são de cada cliente.
+        Incluir, editar ou excluir preenche ou limpa na hora os dias livres das planilhas atuais e
+        futuras; dias com lançamento seu não mudam.
       </p>
+      @if (erro()) {
+        <p class="erro" role="alert">{{ erro() }}</p>
+      }
+
+      <app-localizacao-colaborador [aba]="a" (alterar)="alterar($event)" />
 
       <section aria-labelledby="sec-nacionais">
         <div class="titulo-secao">
@@ -205,6 +216,8 @@ const FERIAS_VAZIAS: FeriasTela = { id: 0, inicio: '', fim: '', observacao: '', 
         </p>
       </section>
 
+      <app-feriados-cliente [aba]="a" (alterar)="alterar($event)" />
+
       <section aria-labelledby="sec-ferias">
         <h3 id="sec-ferias">Férias</h3>
         <form class="linha-form" (ngSubmit)="salvarFerias()" data-testid="form-ferias">
@@ -292,9 +305,6 @@ const FERIAS_VAZIAS: FeriasTela = { id: 0, inicio: '', fim: '', observacao: '', 
           </tbody>
         </table>
       </section>
-      @if (erro()) {
-        <p class="erro" role="alert">{{ erro() }}</p>
-      }
     } @else if (erro()) {
       <p class="erro" role="alert">{{ erro() }}</p>
     } @else {
@@ -487,12 +497,28 @@ export class FeriadosFormComponent {
     }
   }
 
-  /** Grava, recarrega a lista e o painel aberto e mostra o resumo (RF26). */
-  private async executar(acao: () => Promise<ResultadoFeriados>, feito: string): Promise<void> {
+  /** Pedido de uma seção (localização, feriados do cliente). */
+  protected alterar(a: Alteracao): void {
+    void this.executar(a.acao, a.feito, a.depois);
+  }
+
+  /**
+   * Grava, recarrega a lista e o painel aberto e mostra o resumo (RF26);
+   * ação que devolve null foi cancelada numa janela: nada muda.
+   */
+  private async executar(
+    acao: () => Promise<ResultadoFeriados | null>,
+    feito: string,
+    depois?: () => void,
+  ): Promise<void> {
     this.ocupado.set(true);
     this.erro.set('');
     try {
       const r = await acao();
+      if (r === null) {
+        return;
+      }
+      depois?.();
       this.avisos.open(avisoDeFeriados(r, feito), 'Fechar', { duration: 8000 });
       await Promise.all([
         this.carregar(this.aba()?.ano ?? new Date().getFullYear()),

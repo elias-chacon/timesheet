@@ -46,7 +46,8 @@ func planilha(inicio, fim string) domain.Planilha {
 func TestAbrirMigraUmaVezEReabre(t *testing.T) {
 	s, caminho := abrir(t)
 	arquivos, _ := fs.Glob(migracoes, "migracoes/*.sql")
-	total := len(arquivos)
+	dados, _ := fs.Glob(migracoesDados, "migracoes-dados/*.sql")
+	total := len(arquivos) + len(dados)
 	var versoes int
 	if err := s.db.QueryRow(`SELECT count(*) FROM schema_migracao`).Scan(&versoes); err != nil || versoes != total {
 		t.Fatalf("versões = %d, %v", versoes, err)

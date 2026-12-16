@@ -1,7 +1,15 @@
 import { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './app';
-import { COL, celula, criarPrimeiraPlanilha, linhaDaData, primeiroDiaPendente } from './painel';
+import {
+  COL,
+  abrirClientes,
+  celula,
+  criarPrimeiraPlanilha,
+  escolherCliente,
+  linhaDaData,
+  primeiroDiaPendente,
+} from './painel';
 
 /** "17/12/2026" → "2026-12-17". */
 function iso(dataBr: string): string {
@@ -84,4 +92,102 @@ test('aba Feriados: nacionais calculados, feriado e férias preenchem e limpam a
   await expect(page.getByText(/Férias excluídas: 1 dia limpo/)).toBeVisible();
   await fecharConfiguracoes(page);
   await expect(linhaDaData(page, dia)).toContainText('Sem lançamento');
+});
+
+test('localização detectada e feriado municipal do cliente; trocar a cidade mostra as diferenças (RF22, RF23, RF30, RN40)', async ({
+  app,
+}) => {
+  const { page } = app;
+  await criarPrimeiraPlanilha(page);
+  const dia = await primeiroDiaPendente(page);
+
+  let aba = await abrirAbaFeriados(page);
+  await expect(aba).toContainText('Informe a localização para feriados estaduais e municipais.');
+  await expect(aba.getByTestId('local-motivo')).toBeDisabled();
+
+  // Detectar (dublê do e2e: Curitiba pelo sistema) só pré-preenche; Salvar grava.
+  await aba.getByTestId('detectar-localizacao').click();
+  await expect(aba.getByTestId('aviso-deteccao')).toContainText(
+    'Detectado pela localização do sistema',
+  );
+  await expect(aba.getByTestId('localizacao-municipio')).toHaveValue('Curitiba');
+  await aba.getByTestId('salvar-localizacao').click();
+  await expect(page.getByText('Localização salva', { exact: false }).first()).toBeVisible();
+  await expect(aba).toContainText('Feriados de Curitiba/PR');
+
+  // Feriado municipal num dia livre: o dia vira "Feriado".
+  await aba.getByTestId('local-data').fill(iso(dia));
+  await aba.getByTestId('local-motivo').fill('Padroeira de teste');
+  await aba.getByTestId('form-local').getByRole('button', { name: 'Incluir' }).click();
+  await expect(page.getByText(/Feriado incluído: 1 dia preenchido/)).toBeVisible();
+  await expect(aba.getByTestId(`local-${iso(dia)}`)).toContainText('Municipal · Curitiba/PR');
+  await fecharConfiguracoes(page);
+  await expect(chipDoDia(page, dia)).toContainText('Feriado');
+
+  // Trocar para Londrina pela lista: a janela mostra o que sai e o efeito.
+  aba = await abrirAbaFeriados(page);
+  await aba.getByTestId('localizacao-municipio').fill('londr');
+  await page.getByRole('option', { name: 'Londrina', exact: true }).click();
+  await aba.getByTestId('salvar-localizacao').click();
+  const janela = page.locator('app-diferencas-dialog');
+  await expect(janela).toContainText('Feriados de Curitiba/PR → Londrina/PR');
+  await expect(janela).toContainText('Padroeira de teste');
+  await expect(janela.getByTestId('diferencas-efeito')).toContainText('1 dia será limpo');
+  await janela.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(page.getByText(/Localização salva: 1 dia limpo/)).toBeVisible();
+  await expect(aba).toContainText('Nenhum feriado estadual ou municipal neste ano.');
+  await fecharConfiguracoes(page);
+  await expect(linhaDaData(page, dia)).toContainText('Sem lançamento');
+});
+
+test('feriado municipal replicado em outro cliente e excluído só nele (RF32, RN41)', async ({
+  app,
+}) => {
+  const { page } = app;
+  await criarPrimeiraPlanilha(page);
+  let aba = await abrirAbaFeriados(page);
+  await aba.getByTestId('detectar-localizacao').click();
+  await expect(aba.getByTestId('localizacao-municipio')).toHaveValue('Curitiba');
+  await aba.getByTestId('salvar-localizacao').click();
+  await expect(aba).toContainText('Feriados de Curitiba/PR');
+  await fecharConfiguracoes(page);
+
+  // Segundo cliente (copia a configuração) com a planilha do mesmo período.
+  const clientes = await abrirClientes(page);
+  await clientes.getByTestId('novo-cliente').fill('XYZ');
+  await clientes.getByRole('button', { name: 'Incluir' }).click();
+  await expect(clientes.getByText('XYZ incluído e selecionado')).toBeVisible();
+  await clientes.getByRole('button', { name: 'Fechar' }).click();
+  await criarPrimeiraPlanilha(page);
+  const dia = await primeiroDiaPendente(page);
+
+  // No Cliente 1, incluir e replicar no XYZ: dois dias preenchidos.
+  await escolherCliente(page, 'Cliente 1');
+  aba = await abrirAbaFeriados(page);
+  await expect(aba).toContainText('Estaduais e municipais · Cliente 1');
+  await aba.getByTestId('local-data').fill(iso(dia));
+  await aba.getByTestId('local-motivo').fill('Padroeira replicada');
+  await aba.getByTestId('form-local').getByRole('button', { name: 'Incluir' }).click();
+  const modal = page.locator('app-replicar-dialog');
+  await expect(modal).toContainText('Deseja replicar em:');
+  await modal.getByText('XYZ', { exact: true }).click();
+  await modal.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(page.getByText(/Feriado incluído: 2 dias preenchidos/)).toBeVisible();
+  await fecharConfiguracoes(page);
+  await expect(chipDoDia(page, dia)).toContainText('Feriado');
+
+  // No XYZ: excluir tira só dele.
+  await escolherCliente(page, 'XYZ');
+  await expect(chipDoDia(page, dia)).toContainText('Feriado');
+  aba = await abrirAbaFeriados(page);
+  await aba.getByRole('button', { name: 'Excluir Padroeira replicada' }).click();
+  const confirmacao = page.locator('ts-confirm-dialog');
+  await expect(confirmacao).toContainText('Continua em Cliente 1.');
+  await confirmacao.getByRole('button', { name: 'Excluir' }).click();
+  await expect(page.getByText(/Feriado excluído: 1 dia limpo/)).toBeVisible();
+  await fecharConfiguracoes(page);
+  await expect(linhaDaData(page, dia)).toContainText('Sem lançamento');
+
+  await escolherCliente(page, 'Cliente 1');
+  await expect(chipDoDia(page, dia)).toContainText('Feriado');
 });

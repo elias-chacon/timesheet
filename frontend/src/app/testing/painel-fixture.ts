@@ -349,6 +349,32 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
     abaFeriados: vi.fn().mockResolvedValue({
       ano: 2026,
       anoAtual: 2026,
+      estados: [
+        { uf: 'PR', nome: 'Paraná' },
+        { uf: 'SP', nome: 'São Paulo' },
+      ],
+      localizacao: { ibge: 4106902, nome: 'Curitiba', uf: 'PR' },
+      cliente: {
+        nome: 'ABC',
+        fonte: 'colaborador',
+        municipio: { ibge: 0, nome: '', uf: '' },
+        incluirFacultativos: false,
+        efetiva: { ibge: 4106902, nome: 'Curitiba', uf: 'PR' },
+      },
+      variosClientes: true,
+      locais: [
+        {
+          id: 9,
+          data: '2026-09-08',
+          motivo: 'Nossa Senhora da Luz',
+          repete: true,
+          abrangencia: 'municipal',
+          origem: 'manual',
+          facultativo: false,
+          local: 'Curitiba/PR',
+          clientes: ['XYZ'],
+        },
+      ],
       nacionais: [
         {
           id: 1,
@@ -377,6 +403,58 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
       .fn()
       .mockResolvedValue({ preenchidos: 2, limpos: 0, naoAlterados: ['22/12/2026'] }),
     excluirFerias: vi.fn().mockResolvedValue({ preenchidos: 0, limpos: 0, naoAlterados: [] }),
+    municipios: vi.fn().mockResolvedValue([
+      { ibge: 4106902, nome: 'Curitiba', uf: 'PR' },
+      { ibge: 4125506, nome: 'São José dos Pinhais', uf: 'PR' },
+    ]),
+    detectarLocalizacao: vi.fn().mockResolvedValue({
+      municipio: { ibge: 3550308, nome: 'São Paulo', uf: 'SP' },
+      uf: 'SP',
+      fonte: 'ip',
+      mensagem: 'Detectado pelo IP (aproximado). Confira a cidade detectada.',
+    }),
+    preverLocalizacao: vi.fn().mockResolvedValue({
+      abre: true,
+      de: 'Curitiba/PR',
+      para: 'São Paulo/SP',
+      ano: 2026,
+      anoAtual: 2026,
+      saem: [
+        {
+          id: 9,
+          data: '2026-09-08',
+          motivo: 'Nossa Senhora da Luz',
+          abrangencia: 'municipal',
+          origem: 'manual',
+          local: 'Curitiba/PR',
+        },
+      ],
+      entram: [],
+      ficam: [],
+      clientes: ['ABC'],
+      limpos: 1,
+      preenchidos: 0,
+    }),
+    salvarLocalizacao: vi.fn().mockResolvedValue({ preenchidos: 0, limpos: 1, naoAlterados: [] }),
+    opcoesReplicacao: vi.fn().mockResolvedValue([
+      { clienteId: 2, nome: 'XYZ', marcado: false, nota: '', bloqueio: '' },
+      {
+        clienteId: 3,
+        nome: 'DEF',
+        marcado: false,
+        nota: '(feriados de São Paulo/SP)',
+        bloqueio: '',
+      },
+      {
+        clienteId: 4,
+        nome: 'GHI',
+        marcado: false,
+        nota: '',
+        bloqueio: "já tem 'Outro' nesta data",
+      },
+    ]),
+    salvarFeriadoLocal: vi.fn().mockResolvedValue({ preenchidos: 1, limpos: 0, naoAlterados: [] }),
+    excluirFeriadoLocal: vi.fn().mockResolvedValue({ preenchidos: 0, limpos: 1, naoAlterados: [] }),
     aplicarFeriados: vi.fn().mockResolvedValue({ preenchidos: 0, limpos: 0, naoAlterados: [] }),
     opcaoExportacao: vi.fn().mockResolvedValue({
       exportarAno: false,

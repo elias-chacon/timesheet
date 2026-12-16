@@ -15,103 +15,6 @@ import (
 // só para o presente e o futuro (RN42).
 var ErrAnoPassado = errors.New("feriados e férias valem do ano corrente em diante")
 
-// preenchedor aplica feriados e férias às linhas das planilhas em aberto de
-// todos os clientes (RN33): só períodos atual e futuros (RN42).
-type preenchedor struct {
-	banco *Banco
-	agora func() time.Time
-}
-
-// semItem tira um feriado ou umas férias da conta (exclusão: as linhas dele são limpas).
-type semItem struct {
-	feriado, ferias int64
-}
-
-// calcular devolve as mudanças nas linhas em aberto e o resumo; garante antes
-// os nacionais calculados dos anos dessas linhas (RN39).
-func (p preenchedor) calcular(ctx context.Context, st *store.Store, sem semItem) ([]domain.Lancamento, domain.ResultadoPreenchimento, error) {
-	hoje := domain.Dia(p.agora())
-	linhas, err := st.LinhasEmAberto(ctx, hoje)
-	if err != nil {
-		return nil, domain.ResultadoPreenchimento{}, err
-	}
-	anos := []int{hoje.Year()}
-	for _, l := range linhas {
-		if !slices.Contains(anos, l.Data.Year()) {
-			anos = append(anos, l.Data.Year())
-		}
-	}
-	for _, ano := range anos {
-		if _, err := st.GarantirNacionais(ctx, ano, domain.FeriadosNacionais(ano), p.agora()); err != nil {
-			return nil, domain.ResultadoPreenchimento{}, err
-		}
-	}
-	feriados, ferias, err := vigentes(ctx, st, sem)
-	if err != nil {
-		return nil, domain.ResultadoPreenchimento{}, err
-	}
-	var mudancas []domain.Lancamento
-	var r domain.ResultadoPreenchimento
-	for i := 0; i < len(linhas); {
-		j := i
-		for j < len(linhas) && linhas[j].PlanilhaID == linhas[i].PlanilhaID {
-			j++
-		}
-		m, rp := domain.Preencher(linhas[i:j], feriados, ferias)
-		mudancas = append(mudancas, m...)
-		r.Somar(rp)
-		i = j
-	}
-	return mudancas, r, nil
-}
-
-// vigentes: nacionais não excluídos e fora os pontos facultativos (P30: o
-// cliente escolhe incluí-los no cartão da localização) e as férias.
-func vigentes(ctx context.Context, st *store.Store, sem semItem) ([]domain.Feriado, []domain.Ferias, error) {
-	nacionais, err := st.FeriadosNacionais(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	feriados := slices.DeleteFunc(nacionais, func(f domain.Feriado) bool {
-		return f.Excluido || f.Facultativo || f.ID == sem.feriado
-	})
-	ferias, err := st.Ferias(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	ferias = slices.DeleteFunc(ferias, func(f domain.Ferias) bool { return f.ID == sem.ferias })
-	return feriados, ferias, nil
-}
-
-// ausenteNoDia diz se o dia é feriado vigente ou de férias (RN10), com os
-// nacionais do ano já calculados.
-func ausenteNoDia(ctx context.Context, banco *Banco, dia, agora time.Time) (bool, error) {
-	st, err := banco.global()
-	if err != nil {
-		return false, err
-	}
-	if _, err := st.GarantirNacionais(ctx, dia.Year(), domain.FeriadosNacionais(dia.Year()), agora); err != nil {
-		return false, err
-	}
-	feriados, ferias, err := vigentes(ctx, st, semItem{})
-	if err != nil {
-		return false, err
-	}
-	return domain.AusenteNoDia(dia, feriados, ferias), nil
-}
-
-// aplicar preenche e limpa as linhas em aberto (RF26).
-func (p preenchedor) aplicar(ctx context.Context, st *store.Store) (ResultadoFeriados, error) {
-	mudancas, r, err := p.calcular(ctx, st, semItem{})
-	if err != nil {
-		return ResultadoFeriados{}, err
-	}
-	if err := st.GravarPreenchimento(ctx, mudancas); err != nil {
-		return ResultadoFeriados{}, err
-	}
-	return resultadoTela(r), nil
-}
-
 // ResultadoFeriados é o aviso do preenchimento (RF26): "N dias preenchidos;
 // M dias com lançamento não alterados (datas)".
 type ResultadoFeriados struct {
@@ -152,12 +55,17 @@ type FeriasTela struct {
 	DiasUteis  int    `json:"diasUteis"`
 }
 
-// AbaFeriados é o conteúdo da aba Feriados de um ano (RF23, RF25).
+// AbaFeriados é o conteúdo da aba Feriados de um ano (RF22, RF23, RF25, RF31).
 type AbaFeriados struct {
-	Ano       int           `json:"ano"`
-	AnoAtual  int           `json:"anoAtual"` // anos antes dele não são mostrados (RN42)
-	Nacionais []FeriadoTela `json:"nacionais"`
-	Ferias    []FeriasTela  `json:"ferias"`
+	Ano            int                 `json:"ano"`
+	AnoAtual       int                 `json:"anoAtual"` // anos antes dele não são mostrados (RN42)
+	Estados        []EstadoTela        `json:"estados"`
+	Localizacao    MunicipioTela       `json:"localizacao"` // do colaborador; IBGE 0 = não informada
+	Cliente        FeriadosClienteTela `json:"cliente"`     // o selecionado
+	VariosClientes bool                `json:"variosClientes"`
+	Nacionais      []FeriadoTela       `json:"nacionais"`
+	Locais         []FeriadoLocalTela  `json:"locais"` // do cliente selecionado
+	Ferias         []FeriasTela        `json:"ferias"`
 }
 
 // FeriadoService é a aba Feriados de Configurações (RF23, RF25, RF26).
@@ -188,24 +96,20 @@ func (s *FeriadoService) AbaFeriados(ctx context.Context, ano int) (AbaFeriados,
 	if err != nil {
 		return AbaFeriados{}, err
 	}
-	aba := AbaFeriados{Ano: ano, AnoAtual: atual, Nacionais: []FeriadoTela{}, Ferias: []FeriasTela{}}
+	aba := AbaFeriados{Ano: ano, AnoAtual: atual, Estados: []EstadoTela{}, Nacionais: []FeriadoTela{},
+		Locais: []FeriadoLocalTela{}, Ferias: []FeriasTela{}}
 	for _, f := range nacionais {
-		if f.Excluido {
-			continue
+		if data, ok := noAno(f, ano); ok {
+			aba.Nacionais = append(aba.Nacionais, FeriadoTela{
+				ID: f.ID, Data: data.Format(domain.FormatoData), Motivo: f.Motivo, Repete: f.Repete,
+				Origem: string(f.Origem), Facultativo: f.Facultativo,
+			})
 		}
-		data := f.Data
-		if f.Repete {
-			data = time.Date(ano, data.Month(), data.Day(), 0, 0, 0, 0, time.UTC)
-		}
-		if !f.CaiEm(data) || data.Year() != ano {
-			continue
-		}
-		aba.Nacionais = append(aba.Nacionais, FeriadoTela{
-			ID: f.ID, Data: data.Format(domain.FormatoData), Motivo: f.Motivo, Repete: f.Repete,
-			Origem: string(f.Origem), Facultativo: f.Facultativo,
-		})
 	}
 	slices.SortStableFunc(aba.Nacionais, func(a, b FeriadoTela) int { return compararTexto(a.Data, b.Data) })
+	if err := s.completarAba(ctx, st, &aba); err != nil {
+		return AbaFeriados{}, err
+	}
 	ferias, err := st.Ferias(ctx)
 	if err != nil {
 		return AbaFeriados{}, err
@@ -216,6 +120,19 @@ func (s *FeriadoService) AbaFeriados(ctx context.Context, ano int) (AbaFeriados,
 		}
 	}
 	return aba, nil
+}
+
+// noAno devolve a data do feriado no ano mostrado (o que repete, no mesmo dia
+// e mês) e se ele vale naquele ano; excluídos não valem.
+func noAno(f domain.Feriado, ano int) (time.Time, bool) {
+	if f.Excluido {
+		return time.Time{}, false
+	}
+	data := f.Data
+	if f.Repete {
+		data = time.Date(ano, data.Month(), data.Day(), 0, 0, 0, 0, time.UTC)
+	}
+	return data, f.CaiEm(data) && data.Year() == ano
 }
 
 func compararTexto(a, b string) int {
@@ -291,7 +208,7 @@ func (s *FeriadoService) ExcluirFeriado(ctx context.Context, id int64) (Resultad
 		}
 		return ResultadoFeriados{}, err
 	}
-	mudancas, r, err := s.p.calcular(ctx, st, semItem{feriado: id})
+	mudancas, r, err := s.p.calcular(ctx, st, func(v vigencia) vigencia { return v.semFeriado(id) })
 	if err != nil {
 		return ResultadoFeriados{}, err
 	}
@@ -338,7 +255,7 @@ func (s *FeriadoService) ExcluirFerias(ctx context.Context, id int64) (Resultado
 	if err != nil {
 		return ResultadoFeriados{}, err
 	}
-	mudancas, r, err := s.p.calcular(ctx, st, semItem{ferias: id})
+	mudancas, r, err := s.p.calcular(ctx, st, func(v vigencia) vigencia { return v.semFerias(id) })
 	if err != nil {
 		return ResultadoFeriados{}, err
 	}

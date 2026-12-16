@@ -14,6 +14,7 @@ import (
 
 	"github.com/elias-chacon/timesheet/internal/app"
 	"github.com/elias-chacon/timesheet/internal/jira"
+	"github.com/elias-chacon/timesheet/internal/localizacao"
 )
 
 // assets contém o frontend Angular compilado (ng build → frontend/dist).
@@ -71,6 +72,7 @@ func main() {
 		application.NewService(app.NewPlanilhaService(banco, time.Now)),
 		application.NewService(app.NewPadraoService(banco, time.Now)),
 		application.NewService(app.NewFeriadoService(banco, time.Now)),
+		application.NewService(app.NewLocalizacaoService(banco, time.Now, app.DeteccaoDe(os.Getenv, localizacao.Novo().Detectar))),
 		application.NewService(app.NewDestinatarioService(banco)),
 		application.NewService(app.NewClienteService(banco, servicoJira)),
 		application.NewService(app.NewImportacaoService(banco,

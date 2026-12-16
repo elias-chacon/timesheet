@@ -15,6 +15,10 @@ import (
 const colunasFeriado = `id, data, motivo, abrangencia, repete, origem, facultativo, coalesce(uf, ''),
 	coalesce(ibge, 0), excluido`
 
+// colunasFeriadoF são as colunasFeriado com o alias f (consultas com JOIN).
+const colunasFeriadoF = `f.id, f.data, f.motivo, f.abrangencia, f.repete, f.origem, f.facultativo, coalesce(f.uf, ''),
+	coalesce(f.ibge, 0), f.excluido`
+
 // escopoNacional marca em feriado_carga o ano cujos nacionais calculados já foram gravados.
 const escopoNacional = "nacional"
 

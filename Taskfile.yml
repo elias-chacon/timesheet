@@ -30,10 +30,17 @@ tasks:
       # Metadados antes (o .syso do Windows lê build/windows/info.json);
       # .version só muda depois de um build bem-sucedido.
       - go run ./tools/version sync {{.NEXT_VERSION}}
+      # Migrações de dados (RN34): a lista do IBGE só é gerada se faltar; nunca falha o build.
+      - go run ./tools/feriados
       - task: "{{.GOOS}}:build"
         vars:
           VERSION: '{{.NEXT_VERSION}}'
       - go run ./tools/version commit-build {{.NEXT_VERSION}}
+
+  feriados:municipios:
+    summary: Gera de novo a lista de estados e municípios do IBGE (nova migração de dados, só por pedido explícito, RN34)
+    cmds:
+      - go run ./tools/feriados -municipios
 
   tag:
     summary: Fecha o CHANGELOG da versão atual, faz commit e envia a tag = .version (dispara a release, DT-12)

@@ -1,6 +1,12 @@
 package app
 
-import "strconv"
+import (
+	"context"
+	"strconv"
+	"strings"
+
+	"github.com/elias-chacon/timesheet/internal/localizacao"
+)
 
 // VariavelPortaE2E liga a porta de depuração do WebView2 para os testes e2e
 // (Playwright conecta por CDP). Sem a variável, nada muda (DT-14).
@@ -32,4 +38,23 @@ func IdentificadorInstancia(base string, getenv func(string) string) string {
 // início com o sistema viram dublês, sem efeito no Windows do usuário.
 func ModoE2E(getenv func(string) string) bool {
 	return len(ArgumentosNavegadorE2E(getenv)) > 0
+}
+
+// VariavelLocalizacaoE2E é a cidade que o "Detectar localização" devolve no
+// e2e ("Cidade/UF/fonte", fonte sistema ou ip): o teste nunca lê o serviço de
+// localização nem chama a internet (RN40). Vazia = detecção indisponível.
+const VariavelLocalizacaoE2E = "TIMESHEET_E2E_LOCALIZACAO"
+
+// DeteccaoDe devolve a detecção real ou, no e2e, a da variável.
+func DeteccaoDe(getenv func(string) string, real func(context.Context) (localizacao.Lugar, error)) func(context.Context) (localizacao.Lugar, error) {
+	if !ModoE2E(getenv) {
+		return real
+	}
+	partes := strings.Split(getenv(VariavelLocalizacaoE2E), "/")
+	return func(context.Context) (localizacao.Lugar, error) {
+		if len(partes) != 3 {
+			return localizacao.Lugar{}, localizacao.ErrIndisponivel
+		}
+		return localizacao.Lugar{Cidade: partes[0], UF: partes[1], Fonte: partes[2]}, nil
+	}
 }

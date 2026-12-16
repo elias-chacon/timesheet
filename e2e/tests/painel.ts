@@ -85,3 +85,22 @@ export async function cadastrarProjetos(app: AppEmExecucao, nomes: string[]): Pr
   }
   return app.reabrir();
 }
+
+/** Combobox do cliente visível (barra da tabela ou estado vazio). */
+export function comboCliente(page: Page): Locator {
+  return page.locator('app-client-select mat-select');
+}
+
+export async function escolherCliente(page: Page, nome: string): Promise<void> {
+  await comboCliente(page).click();
+  await page.getByRole('option', { name: nome, exact: true }).click();
+  await expect(comboCliente(page)).toContainText(nome);
+}
+
+export async function abrirClientes(page: Page): Promise<Locator> {
+  await comboCliente(page).click();
+  await page.getByRole('option', { name: 'Gerenciar clientes…' }).click();
+  const dialogo = page.locator('app-clientes-dialog');
+  await expect(dialogo.getByRole('heading', { name: 'Clientes' })).toBeVisible();
+  return dialogo;
+}

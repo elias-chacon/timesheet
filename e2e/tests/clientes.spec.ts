@@ -2,7 +2,13 @@ import { Locator, Page } from '@playwright/test';
 import { readdirSync } from 'node:fs';
 
 import { expect, test, tituloDoPeriodo } from './app';
-import { criarPrimeiraPlanilha, exportarXlsx } from './painel';
+import {
+  abrirClientes,
+  comboCliente,
+  criarPrimeiraPlanilha,
+  escolherCliente,
+  exportarXlsx,
+} from './painel';
 
 /** Mês cheio de hoje, no formato do título (dia de início 1, RN28). */
 function mesCheio(hoje = new Date()): string {
@@ -11,17 +17,6 @@ function mesCheio(hoje = new Date()): string {
   const inicio = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
   const fim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
   return `${f(inicio)} a ${f(fim)}`;
-}
-
-/** Combobox do cliente visível (barra da tabela ou estado vazio). */
-function comboCliente(page: Page): Locator {
-  return page.locator('app-client-select mat-select');
-}
-
-async function escolherCliente(page: Page, nome: string): Promise<void> {
-  await comboCliente(page).click();
-  await page.getByRole('option', { name: nome, exact: true }).click();
-  await expect(comboCliente(page)).toContainText(nome);
 }
 
 /** Abre Configurações e preenche o cabeçalho (campos de #form-padrao; Rótulos repete os nomes). */
@@ -39,14 +34,6 @@ async function salvarPadrao(page: Page, colaborador: string, diaInicio?: string)
   }
   await dialogo.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(dialogo).toHaveCount(0);
-}
-
-async function abrirClientes(page: Page): Promise<Locator> {
-  await comboCliente(page).click();
-  await page.getByRole('option', { name: 'Gerenciar clientes…' }).click();
-  const dialogo = page.locator('app-clientes-dialog');
-  await expect(dialogo.getByRole('heading', { name: 'Clientes' })).toBeVisible();
-  return dialogo;
 }
 
 test('clientes: cada um com padrão, período e planilhas; lembrado ao reabrir; excluir (RF21, RN27, RN28)', async ({

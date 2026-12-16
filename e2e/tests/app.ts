@@ -65,6 +65,8 @@ class Execucao {
         TIMESHEET_E2E_CDP_PORT: String(porta),
         TIMESHEET_E2E_EXPORT_DIR: this.exportacoes,
         TIMESHEET_E2E_IMPORT_FILE: this.importacao,
+        // "Detectar localização" sem o serviço do sistema nem internet (RN40).
+        TIMESHEET_E2E_LOCALIZACAO: 'Curitiba/PR/sistema',
       },
       stdio: 'ignore',
     });

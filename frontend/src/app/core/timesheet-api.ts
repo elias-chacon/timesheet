@@ -3,6 +3,15 @@ import { Events } from '@wailsio/runtime';
 
 import {
   AbaFeriados as AbaFeriadosGo,
+  DeteccaoTela,
+  DiferencasLocalizacao as DiferencasLocalizacaoGo,
+  EstadoTela,
+  FeriadoDiferenca,
+  FeriadoLocalTela as FeriadoLocalTelaGo,
+  LocalizacaoService,
+  MunicipioTela,
+  OpcaoReplicacao,
+  PedidoLocalizacao,
   AbaAnalisada as AbaAnalisadaGo,
   AnaliseImportacao as AnaliseImportacaoGo,
   ClienteService,
@@ -42,6 +51,13 @@ import {
 } from '../../../bindings/github.com/elias-chacon/timesheet/internal/app';
 
 export type {
+  DeteccaoTela,
+  FeriadoDiferenca,
+  EstadoTela,
+  FeriadosClienteTela,
+  MunicipioTela,
+  OpcaoReplicacao,
+  PedidoLocalizacao,
   FeriadoTela,
   FeriasTela,
   Cabecalho,
@@ -65,10 +81,31 @@ export type {
 } from '../../../bindings/github.com/elias-chacon/timesheet/internal/app';
 
 /** Aba Feriados (RF23, RF25) com listas sempre presentes. */
-export type AbaFeriados = Omit<AbaFeriadosGo, 'nacionais' | 'ferias'> & {
+/** Feriado estadual ou municipal do cliente (RF23) com a lista sempre presente. */
+export type FeriadoLocalTela = Omit<FeriadoLocalTelaGo, 'clientes'> & { clientes: string[] };
+
+/** Aba Feriados (RF22, RF23, RF25, RF31) com listas sempre presentes. */
+export type AbaFeriados = Omit<AbaFeriadosGo, 'estados' | 'nacionais' | 'locais' | 'ferias'> & {
+  estados: EstadoTela[];
   nacionais: FeriadoTela[];
+  locais: FeriadoLocalTela[];
   ferias: FeriasTela[];
 };
+
+/** Janela de diferenças ao trocar a localização (RF30) com listas sempre presentes. */
+export type DiferencasLocalizacao = Omit<
+  DiferencasLocalizacaoGo,
+  'saem' | 'entram' | 'ficam' | 'clientes'
+> & {
+  saem: FeriadoDiferenca[];
+  entram: FeriadoDiferenca[];
+  ficam: FeriadoDiferenca[];
+  clientes: string[];
+};
+
+function feriadoLocal(f: FeriadoLocalTelaGo): FeriadoLocalTela {
+  return { ...f, clientes: f.clientes ?? [] };
+}
 
 /** Resumo do preenchimento automático (RF26) com a lista sempre presente. */
 export type ResultadoFeriados = Omit<ResultadoFeriadosGo, 'naoAlterados'> & {
@@ -307,7 +344,13 @@ export class TimesheetApi {
   /** Aba Feriados do ano (do corrente em diante, RN42); calcula os nacionais se faltar. */
   async abaFeriados(ano: number): Promise<AbaFeriados> {
     const a = await FeriadoService.AbaFeriados(ano);
-    return { ...a, nacionais: a.nacionais ?? [], ferias: a.ferias ?? [] };
+    return {
+      ...a,
+      estados: a.estados ?? [],
+      nacionais: a.nacionais ?? [],
+      locais: (a.locais ?? []).map(feriadoLocal),
+      ferias: a.ferias ?? [],
+    };
   }
 
   /** Inclui (id 0) ou edita feriado nacional e reaplica o preenchimento (RF23, RN33). */
@@ -328,6 +371,48 @@ export class TimesheetApi {
   /** Exclui as férias e limpa as linhas automáticas delas (RN33). */
   async excluirFerias(id: number): Promise<ResultadoFeriados> {
     return resultadoFeriados(await FeriadoService.ExcluirFerias(id));
+  }
+
+  /** Municípios da UF pelo nome, sem acento (RF22); até 20. */
+  async municipios(uf: string, busca: string): Promise<MunicipioTela[]> {
+    return (await LocalizacaoService.Municipios(uf, busca)) ?? [];
+  }
+
+  /** Detectar localização (RN40): só pré-preenche; nada é gravado. */
+  detectarLocalizacao(): Promise<DeteccaoTela> {
+    return LocalizacaoService.DetectarLocalizacao();
+  }
+
+  /** Janela de diferenças do pedido no ano (RF30), sem gravar. */
+  async preverLocalizacao(ped: PedidoLocalizacao, ano: number): Promise<DiferencasLocalizacao> {
+    const d = await LocalizacaoService.PreverLocalizacao(ped, ano);
+    return {
+      ...d,
+      saem: d.saem ?? [],
+      entram: d.entram ?? [],
+      ficam: d.ficam ?? [],
+      clientes: d.clientes ?? [],
+    };
+  }
+
+  /** Grava a localização e aplica a diferença com os manuais mantidos (RF30, RN33). */
+  async salvarLocalizacao(ped: PedidoLocalizacao, manter: number[]): Promise<ResultadoFeriados> {
+    return resultadoFeriados(await LocalizacaoService.SalvarLocalizacao(ped, manter));
+  }
+
+  /** Opções da modal "Deseja replicar em:" (RF32). */
+  async opcoesReplicacao(f: FeriadoLocalTela): Promise<OpcaoReplicacao[]> {
+    return (await FeriadoService.OpcoesReplicacao(f)) ?? [];
+  }
+
+  /** Inclui (id 0) ou edita feriado local no cliente e nos replicados (RF23, RF32). */
+  async salvarFeriadoLocal(f: FeriadoLocalTela, replicar: number[]): Promise<ResultadoFeriados> {
+    return resultadoFeriados(await FeriadoService.SalvarFeriadoLocal(f, replicar));
+  }
+
+  /** Tira o feriado local só do cliente selecionado (RN41). */
+  async excluirFeriadoLocal(id: number): Promise<ResultadoFeriados> {
+    return resultadoFeriados(await FeriadoService.ExcluirFeriadoLocal(id));
   }
 
   /** Botão "Aplicar feriados e férias" (RF26): reaplica nos períodos atual e futuros. */

@@ -24,6 +24,15 @@ import (
 //go:embed migracoes/*.sql
 var migracoes embed.FS
 
+// Migrações de dados (RN38): só tabelas de referência (estados, municípios,
+// feriados de referência), registradas como "dados/<nome>", depois das de
+// esquema. Não fazem cópia do banco nem bloqueiam banco "mais novo".
+//
+//go:embed migracoes-dados/*.sql
+var migracoesDados embed.FS
+
+const prefixoDados = "dados/"
+
 var (
 	// ErrNaoEncontrado indica registro inexistente.
 	ErrNaoEncontrado = errors.New("registro não encontrado")
@@ -112,7 +121,7 @@ func (s *Store) migrar(ctx context.Context, dir string) error {
 		return err
 	}
 	for v := range aplicadas {
-		if !conhecidas[v] {
+		if !conhecidas[v] && !strings.HasPrefix(v, prefixoDados) {
 			return fmt.Errorf("%w (migração %s)", ErrBancoMaisNovo, v)
 		}
 	}
@@ -134,6 +143,29 @@ func (s *Store) migrar(ctx context.Context, dir string) error {
 		}
 		if err := s.aplicar(ctx, versao, string(script)); err != nil {
 			return fmt.Errorf("migração %s: %w", versao, err)
+		}
+	}
+	return s.migrarDados(ctx, aplicadas)
+}
+
+// migrarDados aplica as migrações de dados que faltam, em ordem de nome (RN38).
+func (s *Store) migrarDados(ctx context.Context, aplicadas map[string]bool) error {
+	nomes, err := fs.Glob(migracoesDados, "migracoes-dados/*.sql")
+	if err != nil {
+		return err
+	}
+	sort.Strings(nomes)
+	for _, nome := range nomes {
+		versao := prefixoDados + versaoDe(nome)
+		if aplicadas[versao] {
+			continue
+		}
+		script, err := migracoesDados.ReadFile(nome)
+		if err != nil {
+			return err
+		}
+		if err := s.aplicar(ctx, versao, string(script)); err != nil {
+			return fmt.Errorf("migração de dados %s: %w", versao, err)
 		}
 	}
 	return nil
