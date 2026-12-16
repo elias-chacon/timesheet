@@ -16,3 +16,8 @@ dist
 
 # Baixado pelo wails3 generate webview2bootstrapper ao gerar o instalador.
 build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
+
+# Segredos locais (ex.: FERIADOSAPI_TOKEN): nunca versionar
+.env
+.env.*
+!.env.exemplo
