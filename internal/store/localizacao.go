@@ -259,7 +259,8 @@ func (s *Store) ExcluirFeriadoLocalDoCliente(ctx context.Context, id, cliente in
 		if err := exigirAlteracao(res); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `DELETE FROM feriado WHERE id = ? AND origem = 'manual'
+		// O editado da API (manual com id_api) fica: apagado, a carga o traria de volta (RN32).
+		_, err = tx.ExecContext(ctx, `DELETE FROM feriado WHERE id = ? AND origem = 'manual' AND id_api IS NULL
 			AND NOT EXISTS (SELECT 1 FROM feriado_cliente WHERE feriado_id = ? AND excluido = 0)`, id, id)
 		return err
 	})

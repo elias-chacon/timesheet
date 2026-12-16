@@ -97,6 +97,16 @@ func (s *FeriadoService) completarAba(ctx context.Context, st *store.Store, aba 
 		})
 	}
 	slices.SortStableFunc(aba.Locais, func(a, b FeriadoLocalTela) int { return compararTexto(a.Data, b.Data) })
+	carregados, err := st.EscoposCarregados(ctx, aba.Ano)
+	if err != nil {
+		return err
+	}
+	nomesEscopo := novosNomesDeEscopo(st)
+	for _, e := range domain.EscoposDe(cfg.Efetiva(colab)) {
+		if !carregados[e] {
+			aba.Pendentes = append(aba.Pendentes, nomesEscopo.de(ctx, e))
+		}
+	}
 	return nil
 }
 

@@ -60,6 +60,7 @@ async function montar(api = apiFalsa(), dados: DadosConfiguracoes | null = null)
 }
 
 describe('SettingsDialogComponent', () => {
+  // Primeiro do arquivo: monta o diálogo inteiro a frio (6 abas), lento com a suíte em paralelo.
   it('mostra o padrão do Go no formulário, na pré-visualização e na lista', async () => {
     const { el } = await montar();
     const previa = el.querySelector('[data-testid="previa-cabecalho"]')!.textContent;
@@ -70,7 +71,7 @@ describe('SettingsDialogComponent', () => {
       [...el.querySelectorAll<HTMLInputElement>('ts-list-editor .nome')].map((i) => i.value),
     ).toEqual(['ABC', 'XYZ']);
     expect(el.textContent).toContain('Ajuste (sem rótulo)');
-  });
+  }, 15_000);
 
   it('salva cabeçalho, rótulos, logo e lista; atualiza o dashboard e fecha (RF11)', async () => {
     const { fixture, comp, api, ref, salvar } = await montar();

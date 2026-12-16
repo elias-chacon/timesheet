@@ -3,6 +3,9 @@ import { Events } from '@wailsio/runtime';
 
 import {
   AbaFeriados as AbaFeriadosGo,
+  ChaveFeriados,
+  ChaveFeriadosService,
+  ResultadoBusca as ResultadoBuscaGo,
   DeteccaoTela,
   DiferencasLocalizacao as DiferencasLocalizacaoGo,
   EstadoTela,
@@ -51,6 +54,8 @@ import {
 } from '../../../bindings/github.com/elias-chacon/timesheet/internal/app';
 
 export type {
+  ChaveFeriados,
+  SituacaoChave,
   DeteccaoTela,
   FeriadoDiferenca,
   EstadoTela,
@@ -85,22 +90,29 @@ export type {
 export type FeriadoLocalTela = Omit<FeriadoLocalTelaGo, 'clientes'> & { clientes: string[] };
 
 /** Aba Feriados (RF22, RF23, RF25, RF31) com listas sempre presentes. */
-export type AbaFeriados = Omit<AbaFeriadosGo, 'estados' | 'nacionais' | 'locais' | 'ferias'> & {
+export type AbaFeriados = Omit<
+  AbaFeriadosGo,
+  'estados' | 'nacionais' | 'locais' | 'ferias' | 'pendentes'
+> & {
   estados: EstadoTela[];
   nacionais: FeriadoTela[];
   locais: FeriadoLocalTela[];
   ferias: FeriasTela[];
+  /** Escopos da localização do cliente sem feriados do ano carregados (RN35): "Curitiba/PR". */
+  pendentes: string[];
 };
 
 /** Janela de diferenças ao trocar a localização (RF30) com listas sempre presentes. */
 export type DiferencasLocalizacao = Omit<
   DiferencasLocalizacaoGo,
-  'saem' | 'entram' | 'ficam' | 'clientes'
+  'saem' | 'entram' | 'ficam' | 'clientes' | 'avisos'
 > & {
   saem: FeriadoDiferenca[];
   entram: FeriadoDiferenca[];
   ficam: FeriadoDiferenca[];
   clientes: string[];
+  /** Da busca na feriadosapi (RF30, RN35): sem chave, fora do plano… */
+  avisos: string[];
 };
 
 function feriadoLocal(f: FeriadoLocalTelaGo): FeriadoLocalTela {
@@ -114,6 +126,31 @@ export type ResultadoFeriados = Omit<ResultadoFeriadosGo, 'naoAlterados'> & {
 
 function resultadoFeriados(r: ResultadoFeriadosGo): ResultadoFeriados {
   return { ...r, naoAlterados: r.naoAlterados ?? [] };
+}
+
+/** Buscar na API (RF24): quantos entraram, avisos e o preenchimento. */
+export type ResultadoBusca = Omit<ResultadoBuscaGo, 'avisos' | 'preenchido'> & {
+  avisos: string[];
+  preenchido: ResultadoFeriados;
+};
+
+/** URL fixa da feriadosapi (RF28): não é gravada nem editável. */
+export const URL_FERIADOSAPI = 'https://feriadosapi.com/api/v1';
+
+/** Cadastro grátis da feriadosapi, para obter a chave (RN37). */
+export const PAGINA_CHAVE_FERIADOS = 'https://feriadosapi.com/signup';
+
+/** Evento do Go quando a busca em segundo plano preencheu dias (app.EventoFeriados, RN35). */
+export const EVENTO_FERIADOS = 'timesheet:feriados';
+
+/** Dado do evento: o Go manda o ResultadoFeriados em JSON. */
+export function resultadoDoEvento(dado: unknown): ResultadoFeriados | null {
+  try {
+    const r = (typeof dado === 'string' ? JSON.parse(dado) : dado) as ResultadoFeriadosGo | null;
+    return r && typeof r.preenchidos === 'number' ? resultadoFeriados(r) : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -350,6 +387,7 @@ export class TimesheetApi {
       nacionais: a.nacionais ?? [],
       locais: (a.locais ?? []).map(feriadoLocal),
       ferias: a.ferias ?? [],
+      pendentes: a.pendentes ?? [],
     };
   }
 
@@ -392,6 +430,7 @@ export class TimesheetApi {
       entram: d.entram ?? [],
       ficam: d.ficam ?? [],
       clientes: d.clientes ?? [],
+      avisos: d.avisos ?? [],
     };
   }
 
@@ -413,6 +452,47 @@ export class TimesheetApi {
   /** Tira o feriado local só do cliente selecionado (RN41). */
   async excluirFeriadoLocal(id: number): Promise<ResultadoFeriados> {
     return resultadoFeriados(await FeriadoService.ExcluirFeriadoLocal(id));
+  }
+
+  /** Chave da feriadosapi (RF28): se há uma no cofre e a situação (RN37); a chave nunca volta. */
+  chaveFeriados(): Promise<ChaveFeriados> {
+    return ChaveFeriadosService.ChaveFeriados();
+  }
+
+  /** Grava a chave no cofre do sistema e busca em segundo plano o que falta (RN35, RN37). */
+  salvarChaveFeriados(chave: string): Promise<ChaveFeriados> {
+    return ChaveFeriadosService.SalvarChave(chave);
+  }
+
+  /** Apaga a chave do cofre: a situação volta a Não configurado (RN37). */
+  removerChaveFeriados(): Promise<ChaveFeriados> {
+    return ChaveFeriadosService.RemoverChave();
+  }
+
+  /** "Conectado" ou erro claro; chave vazia usa a salva; não grava (RF28). */
+  testarChaveFeriados(chave: string): Promise<string> {
+    return ChaveFeriadosService.TestarChave(chave);
+  }
+
+  /** Abre o cadastro da feriadosapi no navegador padrão (RN37). */
+  abrirPaginaChave(): Promise<void> {
+    return ChaveFeriadosService.AbrirPaginaChave();
+  }
+
+  /** Buscar na API (RF24): estaduais e municipais do ano para o cliente selecionado. */
+  async buscarNaAPI(ano: number): Promise<ResultadoBusca> {
+    const r = await ChaveFeriadosService.BuscarNaAPI(ano);
+    return { ...r, avisos: r.avisos ?? [], preenchido: resultadoFeriados(r.preenchido) };
+  }
+
+  /** Avisa quando a busca em segundo plano preencheu dias (RN35); devolve como parar. */
+  aoCarregarFeriados(callback: (r: ResultadoFeriados) => void): () => void {
+    return Events.On(EVENTO_FERIADOS, (evento: { data: unknown }) => {
+      const r = resultadoDoEvento(evento.data);
+      if (r) {
+        callback(r);
+      }
+    });
   }
 
   /** Botão "Aplicar feriados e férias" (RF26): reaplica nos períodos atual e futuros. */

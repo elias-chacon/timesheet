@@ -55,7 +55,8 @@ type Feriado struct {
 	Facultativo bool // ponto facultativo: fora do preenchimento por padrão (P30)
 	UF          string
 	IBGE        int
-	Excluido    bool // nacional calculado que o usuário tirou daquele ano
+	Excluido    bool   // nacional calculado que o usuário tirou daquele ano
+	IDAPI       string // de referência (feriadosapi), mesmo depois de editado (RN38)
 }
 
 // Ferias são um período de férias da pessoa (RF25, RN27).

@@ -13,6 +13,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
 	"github.com/elias-chacon/timesheet/internal/app"
+	"github.com/elias-chacon/timesheet/internal/feriadosapi"
 	"github.com/elias-chacon/timesheet/internal/jira"
 	"github.com/elias-chacon/timesheet/internal/localizacao"
 )
@@ -47,9 +48,12 @@ func main() {
 	var inicio app.InicioComSistema = &app.InicioE2E{}
 	var cofre app.Cofre = &app.CofreE2E{}
 	var fonteJira app.FonteJira = app.FonteJiraE2E{Agora: time.Now}
+	var cofreChave app.CofreChave = &app.CofreChaveE2E{}
+	var fonteFeriados app.FonteFeriados = app.FonteFeriadosE2E{Agora: time.Now}
 	abrirURL := func(string) error { return nil } // e2e não abre o navegador
 	if !e2e {
 		cofre, fonteJira = app.NewCofreKeyring(), jira.Novo()
+		cofreChave, fonteFeriados = app.NewCofreChaveKeyring(), feriadosapi.Novo()
 		abrirURL = func(url string) error { return application.Get().Browser.OpenURL(url) }
 		bandeja = app.NewBandejaWails(iconeApp,
 			func() map[string]func() { return app.AcaoDoMenu(desktop) },
@@ -64,15 +68,23 @@ func main() {
 	// Clique no toast: mostra a janela e pede a tela de hoje (RF14, RN14).
 	lembrete, servicoDeToast := novoLembrete(banco, inicio, e2e, func() { desktop.Pedir(app.PedidoAbrirDia) })
 	servicoJira := app.NewJiraService(banco, cofre, fonteJira, time.Now, abrirURL)
+	// Feriados estaduais e municipais da feriadosapi com a chave do usuário (RN35, RN37).
+	carga := app.NewCargaFeriados(banco, cofreChave, fonteFeriados, time.Now,
+		func(evento, dado string) { aplicacao.Event.Emit(evento, dado) })
+	servicoPlanilhas := app.NewPlanilhaService(banco, time.Now)
+	servicoPlanilhas.UsarCarga(carga)
+	servicoLocalizacao := app.NewLocalizacaoService(banco, time.Now, app.DeteccaoDe(os.Getenv, localizacao.Novo().Detectar))
+	servicoLocalizacao.UsarCarga(carga)
 	lembrete.AoLembrar(servicoJira.AtualizarEmSegundoPlano) // sugestões prontas ao clicar (RF19)
 
 	servicos := []application.Service{
 		application.NewService(banco), // primeiro: os demais dependem dele
 		application.NewService(app.NewSistemaService(version)),
-		application.NewService(app.NewPlanilhaService(banco, time.Now)),
+		application.NewService(servicoPlanilhas),
 		application.NewService(app.NewPadraoService(banco, time.Now)),
 		application.NewService(app.NewFeriadoService(banco, time.Now)),
-		application.NewService(app.NewLocalizacaoService(banco, time.Now, app.DeteccaoDe(os.Getenv, localizacao.Novo().Detectar))),
+		application.NewService(servicoLocalizacao),
+		application.NewService(app.NewChaveFeriadosService(banco, carga, time.Now, abrirURL)),
 		application.NewService(app.NewDestinatarioService(banco)),
 		application.NewService(app.NewClienteService(banco, servicoJira)),
 		application.NewService(app.NewImportacaoService(banco,

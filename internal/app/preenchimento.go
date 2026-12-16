@@ -45,13 +45,17 @@ func (v vigencia) semFerias(id int64) vigencia {
 	return v
 }
 
-// garantirAnos grava os nacionais calculados do ano corrente e dos anos das
-// linhas em aberto (RN39) e devolve essas linhas.
-func (p preenchedor) garantirAnos(ctx context.Context, st *store.Store) ([]domain.Lancamento, error) {
+// anosEmAberto são o ano corrente e os anos das linhas em aberto (RN42).
+func (p preenchedor) anosEmAberto(ctx context.Context, st *store.Store) ([]int, error) {
+	_, anos, err := p.linhasEAnos(ctx, st)
+	return anos, err
+}
+
+func (p preenchedor) linhasEAnos(ctx context.Context, st *store.Store) ([]domain.Lancamento, []int, error) {
 	hoje := domain.Dia(p.agora())
 	linhas, err := st.LinhasEmAberto(ctx, hoje)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	anos := []int{hoje.Year()}
 	for _, l := range linhas {
@@ -59,12 +63,42 @@ func (p preenchedor) garantirAnos(ctx context.Context, st *store.Store) ([]domai
 			anos = append(anos, l.Data.Year())
 		}
 	}
+	return linhas, anos, nil
+}
+
+// garantirAnos grava os nacionais calculados do ano corrente e dos anos das
+// linhas em aberto (RN39), copia e associa os de referência das localizações
+// em uso (RN38, RN41) e devolve essas linhas.
+func (p preenchedor) garantirAnos(ctx context.Context, st *store.Store) ([]domain.Lancamento, error) {
+	linhas, anos, err := p.linhasEAnos(ctx, st)
+	if err != nil {
+		return nil, err
+	}
 	for _, ano := range anos {
 		if _, err := st.GarantirNacionais(ctx, ano, domain.FeriadosNacionais(ano), p.agora()); err != nil {
 			return nil, err
 		}
 	}
+	if err := materializarLocais(ctx, st, p.agora()); err != nil {
+		return nil, err
+	}
 	return linhas, nil
+}
+
+// materializarLocais copia e associa os de referência de cada localização em
+// uso, do ano corrente em diante (RN38, RN42).
+func materializarLocais(ctx context.Context, st *store.Store, agora time.Time) error {
+	locais, err := locaisEmUso(ctx, st)
+	if err != nil {
+		return err
+	}
+	desde := time.Date(agora.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, l := range locais {
+		if _, err := st.MaterializarReferencias(ctx, l.municipio, l.clientes, desde); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // carregarVigencia lê os feriados de cada cliente e as férias.

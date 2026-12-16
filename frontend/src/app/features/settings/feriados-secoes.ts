@@ -7,6 +7,7 @@ import { ResultadoFeriados } from '../../core/timesheet-api';
  */
 export interface Alteracao {
   acao: () => Promise<ResultadoFeriados | null>;
-  feito: string;
+  /** Início do aviso; função quando depende do resultado (ex.: quantos entraram da API). */
+  feito: string | (() => string);
   depois?: () => void;
 }

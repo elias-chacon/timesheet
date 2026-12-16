@@ -79,6 +79,7 @@ type DiferencasLocalizacao struct {
 	Clientes    []string           `json:"clientes"` // afetados
 	Limpos      int                `json:"limpos"`
 	Preenchidos int                `json:"preenchidos"`
+	Avisos      []string           `json:"avisos"` // busca na API (RF30): sem chave, fora do plano…
 }
 
 // ErrSemLocalizacao indica feriado local sem localização efetiva (RN31).
@@ -91,6 +92,41 @@ type LocalizacaoService struct {
 	agora    func() time.Time
 	p        preenchedor
 	detectar func(ctx context.Context) (localizacao.Lugar, error)
+	carga    *CargaFeriados // nil = só o que já está no banco
+}
+
+// UsarCarga liga a busca na feriadosapi ao prever e salvar a troca (RF30, RN35).
+func (s *LocalizacaoService) UsarCarga(c *CargaFeriados) { s.carga = c }
+
+// prepararDestino busca na API (sem chave ou com falha, só avisa) e copia para
+// feriado os de referência da nova localização, para a janela mostrar o que
+// entra (RF30, RN38). Devolve os avisos da busca.
+func (s *LocalizacaoService) prepararDestino(ctx context.Context, st *store.Store, ped PedidoLocalizacao, ano int) ([]string, error) {
+	var m domain.Municipio
+	if ped.Alvo == alvoCliente && domain.FonteFeriadosLocais(ped.Fonte) != domain.FonteCliente {
+		var err error
+		if m, err = st.LocalizacaoColaborador(ctx); err != nil {
+			return nil, err
+		}
+	} else if achado, err := st.Municipio(ctx, ped.IBGE); err == nil {
+		m = achado
+	}
+	if m.IBGE == 0 {
+		return []string{}, nil // planejar recusa ou não há o que buscar
+	}
+	avisos := []string{}
+	if s.carga != nil {
+		rc, err := s.carga.buscar(ctx, st, ano, domain.EscoposDe(m), false)
+		if err != nil {
+			return nil, err
+		}
+		avisos = append(avisos, rc.Avisos...)
+	}
+	desde := time.Date(s.agora().Year(), 1, 1, 0, 0, 0, 0, time.UTC)
+	if _, err := st.MaterializarReferencias(ctx, m, nil, desde); err != nil {
+		return nil, err
+	}
+	return avisos, nil
 }
 
 // NewLocalizacaoService cria o serviço; detectar é a detecção da RN40
@@ -307,12 +343,16 @@ func (s *LocalizacaoService) PreverLocalizacao(ctx context.Context, ped PedidoLo
 	if err != nil {
 		return DiferencasLocalizacao{}, err
 	}
+	atual := s.agora().Year()
+	ano = max(ano, atual)
+	avisos, err := s.prepararDestino(ctx, st, ped, ano)
+	if err != nil {
+		return DiferencasLocalizacao{}, err
+	}
 	t, err := s.planejar(ctx, st, ped)
 	if err != nil {
 		return DiferencasLocalizacao{}, err
 	}
-	atual := s.agora().Year()
-	ano = max(ano, atual)
 	_, novos := t.comManter(nil)
 	_, r, err := s.mudancas(ctx, st, novos)
 	if err != nil {
@@ -324,7 +364,7 @@ func (s *LocalizacaoService) PreverLocalizacao(ctx context.Context, ped PedidoLo
 		Saem:     diferencasNoAno(ctx, nomes, t.saem, ano),
 		Entram:   diferencasNoAno(ctx, nomes, t.entram, ano),
 		Ficam:    diferencasNoAno(ctx, nomes, t.ficam, ano),
-		Clientes: t.clientes, Limpos: r.Limpos, Preenchidos: r.Preenchidos,
+		Clientes: t.clientes, Limpos: r.Limpos, Preenchidos: r.Preenchidos, Avisos: avisos,
 	}
 	if d.Clientes == nil {
 		d.Clientes = []string{}
@@ -339,6 +379,12 @@ func (s *LocalizacaoService) SalvarLocalizacao(ctx context.Context, ped PedidoLo
 	if err != nil {
 		return ResultadoFeriados{}, err
 	}
+	desde := time.Date(s.agora().Year(), 1, 1, 0, 0, 0, 0, time.UTC)
+	if destino, err := st.Municipio(ctx, ped.IBGE); err == nil {
+		if _, err := st.MaterializarReferencias(ctx, destino, nil, desde); err != nil {
+			return ResultadoFeriados{}, err
+		}
+	}
 	t, err := s.planejar(ctx, st, ped)
 	if err != nil {
 		return ResultadoFeriados{}, err
@@ -351,6 +397,9 @@ func (s *LocalizacaoService) SalvarLocalizacao(ctx context.Context, ped PedidoLo
 	gravar.Mudancas = mudancas
 	if err := st.TrocarLocalizacao(ctx, gravar); err != nil {
 		return ResultadoFeriados{}, err
+	}
+	if s.carga != nil {
+		s.carga.EmSegundoPlano() // os outros anos em aberto (RN35)
 	}
 	return resultadoTela(r), nil
 }

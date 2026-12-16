@@ -1,14 +1,23 @@
 // Command feriados gera as migrações de dados do Timesheet (RN34, RN38).
 //
-// Hoje gera a lista de estados e municípios do IBGE uma única vez, em
+// 1) Lista de estados e municípios do IBGE, uma única vez, em
 // internal/store/migracoes-dados/0000_municipios.sql. Existindo o arquivo, não
 // consulta nada; para atualizar, só por pedido explícito:
 //
 //	go run ./tools/feriados -municipios
 //
 // grava uma nova migração municipios-AAAAMMDD.sql com INSERT OR REPLACE (a
-// anterior já foi aplicada nos bancos e não roda de novo). Nunca falha o
-// build: IBGE fora do ar só avisa, e o próximo build tenta de novo.
+// anterior já foi aplicada nos bancos e não roda de novo).
+//
+// 2) Feriados estaduais e municipais do ano do build (AAAA.sql) com a chave
+// FERIADOSAPI_TOKEN (ambiente ou .env), só se o ano ainda não tem migração;
+// o que o limite da API deixar de fora vai num AAAA-2.sql no build seguinte.
+//
+// Nunca falha o build: API fora do ar só avisa, e o próximo build tenta.
+//
+//	go run ./tools/feriados -conferir bin internal/store/migracoes-dados
+//
+// sai com erro se a chave aparecer em algum arquivo (RNF12).
 package main
 
 import (
@@ -25,6 +34,7 @@ import (
 	"time"
 
 	"github.com/elias-chacon/timesheet/internal/domain"
+	"github.com/elias-chacon/timesheet/internal/feriadosapi"
 )
 
 const (
@@ -36,13 +46,43 @@ const (
 func main() {
 	atualizar := flag.Bool("municipios", false, "gera de novo a lista de municípios (nova migração com INSERT OR REPLACE)")
 	dir := flag.String("dir", dirDados, "pasta das migrações de dados")
+	verificar := flag.Bool("conferir", false, "procura a chave FERIADOSAPI_TOKEN nos arquivos dados (RNF12)")
 	flag.Parse()
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	chave := chaveDoBuild(os.Getenv, ".env")
+	if *verificar {
+		os.Exit(conferirArquivos(chave, flag.Args(), os.Stdout))
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	if err := executar(ctx, *dir, urlIBGE, *atualizar, time.Now(), os.Stdout); err != nil {
+	agora := time.Now()
+	if err := executar(ctx, *dir, urlIBGE, *atualizar, agora, os.Stdout); err != nil {
 		// Nunca falha o build (RN34): avisa e segue.
 		fmt.Fprintln(os.Stderr, "feriados: aviso:", err)
 	}
+	if err := gerarAno(ctx, *dir, feriadosapi.Novo(), chave, agora.Year(), agora, os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, "feriados: aviso:", err)
+	}
+}
+
+// conferirArquivos devolve o código de saída: 1 se a chave estiver em algum arquivo.
+func conferirArquivos(chave string, caminhos []string, saida io.Writer) int {
+	if chave == "" {
+		fmt.Fprintf(saida, "feriados: sem %s; nada a conferir\n", variavelChave)
+		return 0
+	}
+	achados, err := conferir(chave, caminhos)
+	if err != nil {
+		fmt.Fprintln(saida, "feriados: erro ao conferir:", err)
+		return 1
+	}
+	for _, a := range achados {
+		fmt.Fprintf(saida, "feriados: a chave da API está em %s\n", a)
+	}
+	if len(achados) > 0 {
+		return 1
+	}
+	fmt.Fprintf(saida, "feriados: chave ausente de %s\n", strings.Join(caminhos, ", "))
+	return 0
 }
 
 // executar gera a lista de municípios se falta (ou se atualizar), em dir.

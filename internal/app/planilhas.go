@@ -88,7 +88,12 @@ type PlanilhaService struct {
 	banco *Banco
 	agora func() time.Time
 	p     preenchedor
+	carga *CargaFeriados // nil = sem busca na feriadosapi
 }
+
+// UsarCarga busca na feriadosapi, em segundo plano, os feriados do ano da
+// planilha nova que faltam (RN35).
+func (s *PlanilhaService) UsarCarga(c *CargaFeriados) { s.carga = c }
 
 // NewPlanilhaService cria o serviço; agora permite fixar o relógio nos testes.
 func NewPlanilhaService(banco *Banco, agora func() time.Time) *PlanilhaService {
@@ -156,6 +161,9 @@ func (s *PlanilhaService) preencher(ctx context.Context) error {
 	}
 	if _, err := s.p.aplicar(ctx, st); err != nil {
 		return fmt.Errorf("planilha criada, mas o preenchimento de feriados e férias falhou: %w", err)
+	}
+	if s.carga != nil {
+		s.carga.EmSegundoPlano()
 	}
 	return nil
 }

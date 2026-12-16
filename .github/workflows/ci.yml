@@ -101,6 +101,8 @@ jobs:
             e2e/package-lock.json
       - run: go install github.com/wailsapp/wails/v3/cmd/wails3@$env:WAILS_VERSION
       - run: wails3 task build
+        env:
+          FERIADOSAPI_TOKEN: ${{ secrets.FERIADOSAPI_TOKEN }}
       - run: wails3 task e2e
       - if: failure()
         uses: actions/upload-artifact@v5

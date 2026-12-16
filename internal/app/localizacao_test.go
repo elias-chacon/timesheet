@@ -59,6 +59,15 @@ func TestDetectarLocalizacao(t *testing.T) {
 	}
 }
 
+// manuais tira os de referência (feriadosapi), que dependem da migração do ano.
+func manuais(locais []FeriadoLocalTela) []FeriadoLocalTela {
+	return slices.DeleteFunc(slices.Clone(locais), func(f FeriadoLocalTela) bool { return f.Origem == "referencia" })
+}
+
+func manuaisDif(l []FeriadoDiferenca) []FeriadoDiferenca {
+	return slices.DeleteFunc(slices.Clone(l), func(f FeriadoDiferenca) bool { return f.Origem == "referencia" })
+}
+
 func colaboradorEm(ibge int) PedidoLocalizacao {
 	return PedidoLocalizacao{Alvo: alvoColaborador, IBGE: ibge}
 }
@@ -125,13 +134,15 @@ func TestFeriadosLocaisPorCliente(t *testing.T) {
 	if l := linhaNoDia(t, planilhas, abc.ID, "2026-11-03"); l.Atividade != "Feriado" || l.Tarefa != "Padroeira" {
 		t.Fatalf("ABC 03/11 = %+v", l)
 	}
+	// Os de referência de Curitiba (migração do build) entram junto; aqui contam só os manuais.
 	aba = mustAba(t, feriados, 2026)
-	if len(aba.Locais) != 1 || aba.Locais[0].Local != "Curitiba/PR" || !slices.Equal(aba.Locais[0].Clientes, []string{"XYZ"}) {
+	locais := manuais(aba.Locais)
+	if len(locais) != 1 || locais[0].Local != "Curitiba/PR" || !slices.Equal(locais[0].Clientes, []string{"XYZ"}) {
 		t.Fatalf("locais = %+v", aba.Locais)
 	}
-	id := aba.Locais[0].ID
+	id := locais[0].ID
 	// Na edição a opção vem marcada; outro local na mesma data bloqueia.
-	edicao := aba.Locais[0]
+	edicao := locais[0]
 	if ops, _ := feriados.OpcoesReplicacao(ctx, edicao); !ops[0].Marcado {
 		t.Fatalf("edição = %+v", ops)
 	}
@@ -143,7 +154,7 @@ func TestFeriadosLocaisPorCliente(t *testing.T) {
 	if _, err := feriados.SalvarFeriadoLocal(ctx, padroeira, []int64{xyz}); err != nil {
 		t.Fatalf("incluir igual = %v", err)
 	}
-	if todos, _ := st.FeriadosLocais(ctx); len(todos) != 1 {
+	if todos, _ := st.FeriadosLocais(ctx); len(slices.DeleteFunc(todos, func(f domain.Feriado) bool { return f.IDAPI != "" })) != 1 {
 		t.Fatalf("duplicou: %+v", todos)
 	}
 
@@ -168,7 +179,10 @@ func TestFeriadosLocaisPorCliente(t *testing.T) {
 	sp := PedidoLocalizacao{Alvo: alvoCliente, Fonte: "cliente", IBGE: ibgeSaoPaulo}
 	d, err = loc.PreverLocalizacao(ctx, sp, 2020)
 	if err != nil || !d.Abre || d.De != "Curitiba/PR" || d.Para != "São Paulo/SP" || d.Ano != 2026 ||
-		len(d.Saem) != 1 || d.Saem[0].Motivo != "Padroeira" || d.Limpos != 1 || !slices.Equal(d.Clientes, []string{"XYZ"}) {
+		len(manuaisDif(d.Saem)) != 1 || manuaisDif(d.Saem)[0].Motivo != "Padroeira" || d.Limpos != 1 ||
+		!slices.Equal(d.Clientes, []string{"XYZ"}) || !slices.ContainsFunc(d.Entram, func(f FeriadoDiferenca) bool {
+		return f.Origem == "referencia" && f.Local == "SP"
+	}) {
 		t.Fatalf("diferenças = %+v, %v", d, err)
 	}
 	// Manter o manual: continua no XYZ mesmo em São Paulo.
@@ -176,12 +190,12 @@ func TestFeriadosLocaisPorCliente(t *testing.T) {
 		t.Fatalf("salvar mantendo = %+v, %v", r, err)
 	}
 	aba = mustAba(t, feriados, 2026)
-	if aba.Cliente.Efetiva.IBGE != ibgeSaoPaulo || len(aba.Locais) != 1 {
+	if aba.Cliente.Efetiva.IBGE != ibgeSaoPaulo || len(manuais(aba.Locais)) != 1 {
 		t.Fatalf("XYZ em SP = %+v %+v", aba.Cliente, aba.Locais)
 	}
 	// Voltar a Curitiba sem manter nada: o dia é limpo.
 	volta := PedidoLocalizacao{Alvo: alvoCliente, Fonte: "colaborador"}
-	if d, _ := loc.PreverLocalizacao(ctx, volta, 2026); len(d.Ficam) != 1 || len(d.Saem) != 0 {
+	if d, _ := loc.PreverLocalizacao(ctx, volta, 2026); len(manuaisDif(d.Ficam)) != 1 || len(manuaisDif(d.Saem)) != 0 {
 		t.Fatalf("volta: Padroeira é de Curitiba e fica = %+v", d)
 	}
 	if _, err := loc.PreverLocalizacao(ctx, PedidoLocalizacao{Alvo: alvoCliente, Fonte: "cliente"}, 2026); !errors.Is(err, domain.ErrLocalizacaoInvalida) {

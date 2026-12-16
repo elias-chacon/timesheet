@@ -84,10 +84,10 @@ export interface DadosDiferencas {
           <span class="onde">{{ descricao(f) }}</span>
         </div>
       } @empty {
-        <p class="vazio">
-          Nenhum. Os feriados locais de referência da nova cidade chegam com a busca na feriadosapi;
-          até lá, cadastre à mão.
-        </p>
+        <p class="vazio">Nenhum.</p>
+      }
+      @for (a of d().avisos; track a) {
+        <p class="aviso" role="note" data-testid="diferencas-aviso">{{ a }}</p>
       }
 
       <details>
@@ -152,6 +152,13 @@ export interface DadosDiferencas {
     }
     .erro {
       color: var(--ts-idle-fg);
+    }
+    .aviso {
+      padding: 8px 12px;
+      border-radius: var(--ts-radius-sm);
+      background: var(--ts-idle-bg);
+      color: var(--ts-idle-fg);
+      font-size: 13px;
     }
   `,
 })

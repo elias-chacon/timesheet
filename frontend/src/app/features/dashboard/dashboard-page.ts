@@ -123,7 +123,15 @@ export class DashboardPage {
       }
     });
     const parar = this.api.aoPedido((pedido) => void this.atender(pedido));
-    inject(DestroyRef).onDestroy(parar);
+    // Busca na feriadosapi em segundo plano preencheu dias (RN35): recarrega e avisa.
+    const pararFeriados = this.api.aoCarregarFeriados((r) => {
+      void this.store.recarregarPainel();
+      this.avisos.open(avisoDeFeriados(r, 'Feriados da API'), 'Fechar', { duration: 8000 });
+    });
+    inject(DestroyRef).onDestroy(() => {
+      parar();
+      pararFeriados();
+    });
   }
 
   /** Pedidos do toast (RF14) e do menu da bandeja (RF16). */

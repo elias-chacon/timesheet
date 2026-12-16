@@ -14,9 +14,14 @@ tasks:
     summary: Gera os pacotes Windows (.zip e instalador), Linux (.tar.gz, .deb, .rpm) e macOS em dist/
     cmds:
       - go run ./tools/version sync {{.VERSION}}
+      # Feriados do ano se faltarem no repositório (RN34): gerados uma vez, neste job, para os
+      # três pacotes; o aviso pede para versionar. Nunca falha.
+      - go run ./tools/feriados
       - task: windows
       - task: linux
       - task: macos
+      # A chave da feriadosapi do CI não pode estar nos pacotes (RNF12).
+      - go run ./tools/feriados -conferir {{.DIST}} internal/store/migracoes-dados
 
   windows:
     summary: dist/timesheet-VERSAO-windows-amd64.zip e -setup.exe (instalador NSIS; só em host Linux/macOS)

@@ -396,7 +396,28 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
       ferias: [
         { id: 5, inicio: '2026-12-21', fim: '2026-12-23', observacao: 'Viagem', diasUteis: 3 },
       ],
+      pendentes: [],
     }),
+    chaveFeriados: vi.fn().mockResolvedValue({
+      chaveSalva: false,
+      situacao: { estado: 'nao-configurado', em: '', ultimaBoa: '', ate: '', detalhe: '' },
+    }),
+    salvarChaveFeriados: vi.fn().mockResolvedValue({
+      chaveSalva: true,
+      situacao: { estado: 'nao-usada', em: '', ultimaBoa: '', ate: '', detalhe: '' },
+    }),
+    removerChaveFeriados: vi.fn().mockResolvedValue({
+      chaveSalva: false,
+      situacao: { estado: 'nao-configurado', em: '', ultimaBoa: '', ate: '', detalhe: '' },
+    }),
+    testarChaveFeriados: vi.fn().mockResolvedValue('Conectado'),
+    abrirPaginaChave: vi.fn().mockResolvedValue(undefined),
+    buscarNaAPI: vi.fn().mockResolvedValue({
+      entraram: 2,
+      avisos: [],
+      preenchido: { preenchidos: 1, limpos: 0, naoAlterados: [] },
+    }),
+    aoCarregarFeriados: vi.fn().mockReturnValue(() => undefined),
     salvarFeriado: vi.fn().mockResolvedValue({ preenchidos: 1, limpos: 0, naoAlterados: [] }),
     excluirFeriado: vi.fn().mockResolvedValue({ preenchidos: 0, limpos: 1, naoAlterados: [] }),
     salvarFerias: vi
@@ -434,6 +455,7 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
       clientes: ['ABC'],
       limpos: 1,
       preenchidos: 0,
+      avisos: [],
     }),
     salvarLocalizacao: vi.fn().mockResolvedValue({ preenchidos: 0, limpos: 1, naoAlterados: [] }),
     opcoesReplicacao: vi.fn().mockResolvedValue([

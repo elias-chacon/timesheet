@@ -191,3 +191,79 @@ test('feriado municipal replicado em outro cliente e excluído só nele (RF32, R
   await escolherCliente(page, 'Cliente 1');
   await expect(chipDoDia(page, dia)).toContainText('Feriado');
 });
+
+/** Próximo dia útil depois de hoje, "dd/mm/aaaa" (o dublê da API devolve um municipal nele). */
+function proximoDiaUtil(): string {
+  const d = new Date();
+  do {
+    d.setDate(d.getDate() + 1);
+  } while (d.getDay() === 0 || d.getDay() === 6);
+  const dois = (n: number) => String(n).padStart(2, '0');
+  return `${dois(d.getDate())}/${dois(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+
+test('chave da feriadosapi: testar, salvar no cofre, Buscar na API preenche e remover (RF24, RF28, RN35, RN37)', async ({
+  app,
+}) => {
+  const { page } = app;
+  await criarPrimeiraPlanilha(page);
+  let aba = await abrirAbaFeriados(page);
+  await aba.getByTestId('detectar-localizacao').click();
+  await expect(aba.getByTestId('localizacao-municipio')).toHaveValue('Curitiba');
+  await aba.getByTestId('salvar-localizacao').click();
+  await expect(aba).toContainText('Feriados de Curitiba/PR');
+
+  // Sem chave: URL fixa, Não configurado e o Buscar desabilitado com a dica.
+  await expect(aba.getByTestId('feriadosapi-url')).toHaveValue('https://feriadosapi.com/api/v1');
+  await expect(aba.getByTestId('feriadosapi-url')).toBeDisabled();
+  await expect(aba.getByTestId('situacao-feriadosapi')).toContainText('Não configurado');
+  await expect(aba.getByTestId('buscar-na-api')).toBeDisabled();
+  await expect(aba.getByTestId('dica-buscar')).toHaveText('Informe a chave da API acima');
+
+  // Testar não grava: chave errada e a do dublê do e2e.
+  await aba.getByTestId('feriadosapi-chave').fill('chave-errada');
+  await aba.getByTestId('feriadosapi-testar').click();
+  await expect(aba.getByTestId('feriadosapi-resultado')).toContainText('Chave inválida');
+  await aba.getByTestId('feriadosapi-chave').fill('chave-feriados-e2e');
+  await aba.getByTestId('feriadosapi-testar').click();
+  await expect(aba.getByTestId('feriadosapi-resultado')).toContainText('Conectado');
+
+  // Salvar do diálogo grava todas as abas: a chave vai ao cofre (do e2e, em memória). O
+  // padrão de um banco novo exige estes campos; a chave digitada continua na aba Feriados.
+  const dialogo = page.locator('app-settings-dialog');
+  const padrao = dialogo.locator('#form-padrao');
+  await dialogo.getByRole('tab', { name: 'Padrão da planilha' }).click();
+  await padrao.getByLabel('Colaborador').fill('Fulano');
+  await padrao.getByLabel(/^Projeto\W*$/).fill('Projeto X');
+  await padrao.getByLabel('Perfil').fill('Analista');
+  await page
+    .locator('app-settings-dialog mat-dialog-actions')
+    .getByRole('button', { name: 'Salvar' })
+    .click();
+  await expect(page.locator('app-settings-dialog')).toHaveCount(0);
+
+  // Buscar na API: o municipal do dublê entra e preenche o próximo dia útil.
+  const dia = proximoDiaUtil();
+  aba = await abrirAbaFeriados(page);
+  await expect(aba.getByTestId('feriadosapi-chave')).toHaveAttribute('placeholder', 'Chave salva');
+  await expect(aba.getByTestId('situacao-feriadosapi')).toContainText(/Conectado|Chave salva/);
+  await expect(aba.getByTestId('buscar-na-api')).toBeEnabled();
+  await aba.getByTestId('buscar-na-api').click();
+  await expect(page.getByText(/1 feriado entrou da API: 1 dia preenchido/)).toBeVisible();
+  await expect(aba.getByTestId(`local-${iso(dia)}`)).toContainText('Feriado municipal da API');
+  await expect(aba.getByTestId(`local-${iso(dia)}`)).toContainText('Referência');
+
+  // Buscar de novo: nada novo.
+  await aba.getByTestId('buscar-na-api').click();
+  await expect(
+    page.getByText(/0 feriados entraram da API: planilhas já estavam em dia/),
+  ).toBeVisible();
+
+  // Remover chave volta a Não configurado.
+  await aba.getByTestId('feriadosapi-remover').click();
+  await page.locator('ts-confirm-dialog').getByRole('button', { name: 'Remover' }).click();
+  await expect(aba.getByTestId('situacao-feriadosapi')).toContainText('Não configurado');
+  await expect(aba.getByTestId('buscar-na-api')).toBeDisabled();
+  await fecharConfiguracoes(page);
+  await expect(chipDoDia(page, dia)).toContainText('Feriado');
+});

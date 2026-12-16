@@ -30,11 +30,14 @@ tasks:
       # Metadados antes (o .syso do Windows lê build/windows/info.json);
       # .version só muda depois de um build bem-sucedido.
       - go run ./tools/version sync {{.NEXT_VERSION}}
-      # Migrações de dados (RN34): a lista do IBGE só é gerada se faltar; nunca falha o build.
+      # Migrações de dados (RN34): lista do IBGE e feriados do ano (FERIADOSAPI_TOKEN do
+      # ambiente ou do .env) só se faltarem; nunca falha o build.
       - go run ./tools/feriados
       - task: "{{.GOOS}}:build"
         vars:
           VERSION: '{{.NEXT_VERSION}}'
+      # A chave do build não pode estar no binário nem nas migrações (RNF12).
+      - go run ./tools/feriados -conferir bin internal/store/migracoes-dados
       - go run ./tools/version commit-build {{.NEXT_VERSION}}
 
   feriados:municipios:

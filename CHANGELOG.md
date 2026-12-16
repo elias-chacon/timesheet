@@ -19,6 +19,8 @@ Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de ne
 - Feriados estaduais e municipais por cliente: seção "Estaduais e municipais · <cliente>" com a origem (localização do colaborador ou do cliente, com estado e município próprios) e "Incluir pontos facultativos". Feriado local pertence à cidade ou ao estado e vale nos clientes associados; ao incluir ou editar com mais de um cliente, a janela "Deseja replicar em:" marca os outros clientes (cliente com outro feriado local na data fica travado). Excluir tira só do cliente e diz em quais continua.
 - Trocar a localização (do colaborador ou do cliente) mostra antes o que sai, o que entra e o que fica no ano escolhido, quais clientes mudam e quantos dias serão limpos e preenchidos; feriado manual que sai pode ser mantido. Cancelar não muda nada.
 - Migrações de dados: a lista de estados e municípios vem numa migração versionada (`0000_municipios`), aplicada depois das do banco e sem cópia; migração de dados desconhecida não impede abrir. O build só consulta o IBGE se o arquivo faltar; `wails3 task feriados:municipios` gera uma atualização por pedido explícito.
+- Feriados da feriadosapi com a chave do usuário: no topo da aba Feriados, URL fixa, Chave da API (guardada no cofre do sistema ao Salvar, nunca na tela nem no banco) com ajuda para obter a chave grátis, Testar conexão, Remover chave e a situação (Conectado, Chave inválida, Limite atingido, API sem resposta, Não configurado). O app busca sozinho, em segundo plano, só o ano e a cidade que faltam (ao abrir, criar planilha, salvar a chave ou trocar a cidade) e preenche os dias livres; "Buscar na API" na seção do cliente força a busca e diz quantos entraram e o que falhou (município do interior exige plano pago: cadastre à mão). Sem chave, o aviso diz o que falta.
+- O app já vem com os feriados estaduais e das capitais do ano (migração de dados gerada no build só quando falta o ano, com a chave do build, que nunca vai para o binário).
 - RN27: Clientes: padrão da planilha, período, planilhas, Projetos/Sistemas, destinatários e Jira por cliente; Notificações e Sistema para todos; lembrete, Inserir task e Exportar agem no cliente selecionado
 - RN28: Período por cliente: dia de início de 1 a 28 (16 por padrão); a troca gera um período de transição sem sobrepor planilhas
 - RN29: Migração do banco sem perder dados: cópia antes de migrar, chaves conferidas e desfeita se sumir planilha ou lançamento; banco mais novo não abre
@@ -28,6 +30,12 @@ Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de ne
 - RN31: Localização do colaborador (UF e município do IBGE), uma por app, sempre editável; sem ela, clientes do colaborador ficam só com nacionais e locais manuais
 - RN40: Detectar localização: sistema (Windows e Linux) e, se falhar, IP gratuito com HTTPS; só pré-preenche, com a origem; coordenadas e IP não gravados nem registrados
 - RN41: Feriados locais por cliente: feriado da UF ou do município associado aos clientes; origem do colaborador ou do cliente; excluir tira só do cliente; facultativos por cliente
+- RN33: Preenchimento automático completo: feriados nacionais, locais de referência e manuais e férias nos dias livres das planilhas atuais e futuras, reaplicado a cada mudança e quando a API traz feriados
+- RN34: Build gera a migração de dados do ano (27 UFs e 27 capitais) só quando falta, continua o que o limite deixou de fora e nunca falha; a chave do build não vai para binário, pacotes nem migrações
+- RN35: Busca na feriadosapi sob demanda e em segundo plano: só ano e escopo não carregados, de períodos atuais e futuros, uma tentativa por dia e escopo, limite de 5 s
+- RN37: Chave da feriadosapi do app no cofre do sistema, com situação (Conectado, Chave inválida, Limite atingido, API sem resposta, Não configurado), Testar conexão e Remover
+- RN38: Migrações de dados separadas das de esquema, aplicadas depois delas sem cópia, só em tabelas de referência; desconhecida não impede abrir
+- RN42: Feriados só para o presente e o futuro: período passado não é preenchido, limpo nem buscado na API
 
 ## 1.23.24
 

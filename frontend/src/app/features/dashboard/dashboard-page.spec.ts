@@ -334,6 +334,18 @@ describe('DashboardPage', () => {
     expect(document.body.textContent).toContain('banco fechado');
   });
 
+  it('busca da feriadosapi em segundo plano recarrega o painel e avisa (RN35)', async () => {
+    const api = apiFalsa();
+    await montar(api);
+    const aoCarregar = api.aoCarregarFeriados.mock.calls[0][0] as (r: unknown) => void;
+    const recargas = api.painel.mock.calls.length;
+    aoCarregar({ preenchidos: 2, limpos: 0, naoAlterados: [] });
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('Feriados da API: 2 dias preenchidos'),
+    );
+    expect(api.painel.mock.calls.length).toBeGreaterThan(recargas);
+  });
+
   it('menu da bandeja: Configurações de notificação e Exportar xlsx do último período fechado (RF16)', async () => {
     const api = apiFalsa();
     const { fixture } = await montar(api);

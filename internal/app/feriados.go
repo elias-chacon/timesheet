@@ -66,6 +66,7 @@ type AbaFeriados struct {
 	Nacionais      []FeriadoTela       `json:"nacionais"`
 	Locais         []FeriadoLocalTela  `json:"locais"` // do cliente selecionado
 	Ferias         []FeriasTela        `json:"ferias"`
+	Pendentes      []string            `json:"pendentes"` // escopos do cliente sem carga no ano ("Curitiba/PR"), RN35
 }
 
 // FeriadoService é a aba Feriados de Configurações (RF23, RF25, RF26).
@@ -97,7 +98,7 @@ func (s *FeriadoService) AbaFeriados(ctx context.Context, ano int) (AbaFeriados,
 		return AbaFeriados{}, err
 	}
 	aba := AbaFeriados{Ano: ano, AnoAtual: atual, Estados: []EstadoTela{}, Nacionais: []FeriadoTela{},
-		Locais: []FeriadoLocalTela{}, Ferias: []FeriasTela{}}
+		Locais: []FeriadoLocalTela{}, Ferias: []FeriasTela{}, Pendentes: []string{}}
 	for _, f := range nacionais {
 		if data, ok := noAno(f, ano); ok {
 			aba.Nacionais = append(aba.Nacionais, FeriadoTela{

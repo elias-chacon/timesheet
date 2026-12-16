@@ -109,6 +109,31 @@ const LOCAL_VAZIO: FeriadoLocalTela = {
           só deste cliente.
         </p>
       }
+      @if (aba().pendentes.length && !semLocalizacao()) {
+        <p class="aviso" role="note" data-testid="feriados-pendentes">
+          Feriados de {{ aba().ano }} ({{ aba().pendentes.join(', ') }}) não carregados:
+          {{ chaveSalva() ? 'use Buscar na API' : 'informe a chave da API acima' }} ou cadastre à
+          mão.
+        </p>
+      }
+      <div class="linha-form">
+        <button
+          mat-stroked-button
+          type="button"
+          data-testid="buscar-na-api"
+          [disabled]="!!dicaBuscar()"
+          [title]="dicaBuscar()"
+          (click)="buscar()"
+        >
+          Buscar na API
+        </button>
+        @if (dicaBuscar()) {
+          <span class="hint" data-testid="dica-buscar">{{ dicaBuscar() }}</span>
+        }
+      </div>
+      @for (a of avisosBusca(); track a) {
+        <p class="aviso" role="note" data-testid="aviso-busca">{{ a }}</p>
+      }
 
       <form class="linha-form" data-testid="form-local" (ngSubmit)="salvarLocal()">
         <mat-form-field subscriptSizing="dynamic">
@@ -305,6 +330,8 @@ export class FeriadosClienteComponent {
   private readonly dialog = inject(MatDialog);
 
   readonly aba = input.required<AbaFeriados>();
+  /** Há chave da feriadosapi no cofre (RF24). */
+  readonly chaveSalva = input(false);
   readonly alterar = output<Alteracao>();
 
   protected readonly fonte = linkedSignal(() => this.aba().cliente.fonte);
@@ -319,6 +346,15 @@ export class FeriadosClienteComponent {
     );
   });
   protected readonly semLocalizacao = computed(() => !this.aba().cliente.efetiva.ibge);
+  /** Por que o Buscar na API está desabilitado (RF24); vazio = habilitado. */
+  protected readonly dicaBuscar = computed(() => {
+    if (!this.chaveSalva()) {
+      return 'Informe a chave da API acima';
+    }
+    return this.semLocalizacao() ? 'Informe a localização' : '';
+  });
+  /** O que falhou na última busca (fora do plano, limite…), até a próxima. */
+  protected readonly avisosBusca = signal<string[]>([]);
   protected readonly local = signal<FeriadoLocalTela>({ ...LOCAL_VAZIO });
   protected readonly vazio = () => ({ ...LOCAL_VAZIO });
   protected readonly dataBr = dataBr;
@@ -345,6 +381,22 @@ export class FeriadosClienteComponent {
           this.facultativos.set(c.incluirFacultativos);
         }
         return r;
+      },
+    });
+  }
+
+  /** Buscar na API (RF24): estaduais e municipais do ano; mostra quantos entraram e o que falhou. */
+  protected buscar(): void {
+    let entraram = 0;
+    this.avisosBusca.set([]);
+    this.alterar.emit({
+      feito: () =>
+        entraram === 1 ? '1 feriado entrou da API' : `${entraram} feriados entraram da API`,
+      acao: async () => {
+        const r = await this.api.buscarNaAPI(this.aba().ano);
+        entraram = r.entraram;
+        this.avisosBusca.set(r.avisos);
+        return r.preenchido;
       },
     });
   }

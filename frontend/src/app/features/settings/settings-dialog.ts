@@ -125,6 +125,7 @@ export class SettingsDialogComponent {
   private readonly notificacoes = viewChild(NotificacoesFormComponent);
   private readonly sistema = viewChild(SistemaFormComponent);
   private readonly jira = viewChild(JiraFormComponent);
+  private readonly feriados = viewChild(FeriadosFormComponent);
   protected readonly abaInicial = ABAS.indexOf(this.dados?.aba ?? 'padrao');
   protected readonly aba = signal(this.abaInicial);
 
@@ -279,7 +280,8 @@ export class SettingsDialogComponent {
   }
 
   /**
-   * Salva as abas: Jira primeiro (a que mais recusa: URL, token), Notificações,
+   * Salva as abas: Jira primeiro (a que mais recusa: URL, token), a chave da
+   * feriadosapi (aba Feriados; o resto dela grava na hora), Notificações,
    * Sistema (depois, pois o modo logon liga o início, RN11) e Padrão.
    */
   protected async salvar(): Promise<void> {
@@ -311,6 +313,12 @@ export class SettingsDialogComponent {
         await this.jira()?.salvar();
       } catch (e) {
         this.aba.set(ABAS.indexOf('jira'));
+        throw e;
+      }
+      try {
+        await this.feriados()?.salvar();
+      } catch (e) {
+        this.aba.set(ABAS.indexOf('feriados'));
         throw e;
       }
       await notificacoes?.salvar();

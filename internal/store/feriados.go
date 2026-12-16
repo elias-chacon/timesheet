@@ -13,11 +13,11 @@ import (
 // por isso estes métodos não filtram pelo cliente do store.
 
 const colunasFeriado = `id, data, motivo, abrangencia, repete, origem, facultativo, coalesce(uf, ''),
-	coalesce(ibge, 0), excluido`
+	coalesce(ibge, 0), excluido, coalesce(id_api, '')`
 
 // colunasFeriadoF são as colunasFeriado com o alias f (consultas com JOIN).
 const colunasFeriadoF = `f.id, f.data, f.motivo, f.abrangencia, f.repete, f.origem, f.facultativo, coalesce(f.uf, ''),
-	coalesce(f.ibge, 0), f.excluido`
+	coalesce(f.ibge, 0), f.excluido, coalesce(f.id_api, '')`
 
 // escopoNacional marca em feriado_carga o ano cujos nacionais calculados já foram gravados.
 const escopoNacional = "nacional"
@@ -55,7 +55,7 @@ func lerFeriado(r linhaSQL) (domain.Feriado, error) {
 	var f domain.Feriado
 	var data, abrangencia, origem string
 	if err := r.Scan(&f.ID, &data, &f.Motivo, &abrangencia, &f.Repete, &origem, &f.Facultativo, &f.UF, &f.IBGE,
-		&f.Excluido); err != nil {
+		&f.Excluido, &f.IDAPI); err != nil {
 		return domain.Feriado{}, err
 	}
 	f.Abrangencia, f.Origem = domain.AbrangenciaFeriado(abrangencia), domain.OrigemFeriado(origem)

@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -20,6 +27,7 @@ import {
 import { dataBr } from '../../shared/ui/date-br.pipe';
 import { confirmar } from '../../shared/ui/ts-confirm-dialog';
 import { PeriodStore } from '../dashboard/period-store';
+import { FeriadosChaveComponent } from './feriados-chave';
 import { FeriadosClienteComponent } from './feriados-cliente';
 import { Alteracao } from './feriados-secoes';
 import { LocalizacaoColaboradorComponent } from './localizacao-colaborador';
@@ -90,8 +98,10 @@ const FERIAS_VAZIAS: FeriasTela = { id: 0, inicio: '', fim: '', observacao: '', 
     MatSelectModule,
     LocalizacaoColaboradorComponent,
     FeriadosClienteComponent,
+    FeriadosChaveComponent,
   ],
   template: `
+    <app-feriados-chave (mudou)="chaveSalva.set($event)" />
     @if (aba(); as a) {
       <p class="dica">
         Nacionais e férias valem para todos os clientes; estaduais e municipais são de cada cliente.
@@ -216,7 +226,7 @@ const FERIAS_VAZIAS: FeriasTela = { id: 0, inicio: '', fim: '', observacao: '', 
         </p>
       </section>
 
-      <app-feriados-cliente [aba]="a" (alterar)="alterar($event)" />
+      <app-feriados-cliente [aba]="a" [chaveSalva]="chaveSalva()" (alterar)="alterar($event)" />
 
       <section aria-labelledby="sec-ferias">
         <h3 id="sec-ferias">Férias</h3>
@@ -399,7 +409,11 @@ export class FeriadosFormComponent {
   private readonly dialog = inject(MatDialog);
   private readonly avisos = inject(MatSnackBar);
 
+  private readonly chave = viewChild(FeriadosChaveComponent);
+
   protected readonly aba = signal<AbaFeriados | null>(null);
+  /** Há chave da feriadosapi no cofre (RF24, RF28). */
+  protected readonly chaveSalva = signal(false);
   protected readonly feriado = signal<FeriadoTela>({ ...FERIADO_VAZIO });
   protected readonly ferias = signal<FeriasTela>({ ...FERIAS_VAZIAS });
   protected readonly ocupado = signal(false);
@@ -415,6 +429,11 @@ export class FeriadosFormComponent {
 
   constructor() {
     void this.carregar(new Date().getFullYear());
+  }
+
+  /** O diálogo chama ao Salvar: a chave digitada vai ao cofre (RF28). */
+  async salvar(): Promise<void> {
+    await this.chave()?.salvar();
   }
 
   protected async carregar(ano: number): Promise<void> {
@@ -508,7 +527,7 @@ export class FeriadosFormComponent {
    */
   private async executar(
     acao: () => Promise<ResultadoFeriados | null>,
-    feito: string,
+    feito: Alteracao['feito'],
     depois?: () => void,
   ): Promise<void> {
     this.ocupado.set(true);
@@ -519,7 +538,8 @@ export class FeriadosFormComponent {
         return;
       }
       depois?.();
-      this.avisos.open(avisoDeFeriados(r, feito), 'Fechar', { duration: 8000 });
+      const inicio = typeof feito === 'function' ? feito() : feito;
+      this.avisos.open(avisoDeFeriados(r, inicio), 'Fechar', { duration: 8000 });
       await Promise.all([
         this.carregar(this.aba()?.ano ?? new Date().getFullYear()),
         this.store.recarregarPainel(),
