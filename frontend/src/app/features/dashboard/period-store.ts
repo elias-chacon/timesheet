@@ -45,6 +45,14 @@ export class PeriodStore {
     }
   }
 
+  /** Recarrega o painel aberto (feriados e férias mudaram as linhas, RF26). */
+  async recarregarPainel(): Promise<void> {
+    const id = this.selecionadaId();
+    if (id !== null) {
+      this.painel.set(await this.api.painel(id));
+    }
+  }
+
   /** Troca o período pelo combobox (RF05). */
   async selecionar(id: number): Promise<void> {
     if (id === this.selecionadaId()) {

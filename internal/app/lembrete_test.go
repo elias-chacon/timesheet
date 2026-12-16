@@ -121,6 +121,37 @@ func TestLembreteAusenciaNaoLembra(t *testing.T) {
 	}
 }
 
+// RN10: feriado cadastrado ou férias calam o lembrete mesmo sem planilha.
+func TestLembreteFeriadoEFeriasCadastrados(t *testing.T) {
+	s, n, _, r, _ := novoLembreteTeste(t)
+	ctx := context.Background()
+	if _, err := s.SalvarNotificacoes(ctx, ConfigNotificacoes{Modo: "logon"}); err != nil {
+		t.Fatal(err)
+	}
+	feriados := NewFeriadoService(s.banco, r.agora)
+	if _, err := feriados.SalvarFeriado(ctx, FeriadoTela{Data: "2026-10-20", Motivo: "Ponte"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.verificar(ctx); err != nil || n.total() != 0 {
+		t.Fatalf("feriado lembrou: %d, %v", n.total(), err)
+	}
+	r.ir("2026-11-02 09:00") // Finados, calculado
+	if err := s.verificar(ctx); err != nil || n.total() != 0 {
+		t.Fatalf("Finados lembrou: %d, %v", n.total(), err)
+	}
+	if _, err := feriados.SalvarFerias(ctx, FeriasTela{Inicio: "2026-11-03", Fim: "2026-11-04"}); err != nil {
+		t.Fatal(err)
+	}
+	r.ir("2026-11-03 09:00")
+	if err := s.verificar(ctx); err != nil || n.total() != 0 {
+		t.Fatalf("férias lembraram: %d, %v", n.total(), err)
+	}
+	r.ir("2026-11-05 09:00")
+	if err := s.verificar(ctx); err != nil || n.total() != 1 {
+		t.Fatalf("dia comum: %d, %v", n.total(), err)
+	}
+}
+
 func TestLembreteAdiarELancar(t *testing.T) {
 	s, n, _, r, aberturas := novoLembreteTeste(t)
 	ctx := context.Background()

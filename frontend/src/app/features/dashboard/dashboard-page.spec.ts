@@ -265,6 +265,39 @@ describe('DashboardPage', () => {
     expect(api.exportarPlanilha).not.toHaveBeenCalled();
   });
 
+  it('Aplicar feriados e férias só aparece em período atual ou futuro e mostra o resumo (RF26, RN42)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 20, 9, 0) });
+    try {
+      const api = apiFalsa();
+      api.aplicarFeriados.mockResolvedValueOnce({
+        preenchidos: 2,
+        limpos: 0,
+        naoAlterados: ['02/11/2026'],
+      });
+      const { fixture, el } = await montar(api);
+      const botao = () => el.querySelector<HTMLButtonElement>('[data-testid="aplicar-feriados"]');
+      expect(botao()).not.toBeNull(); // 16-10 a 15-11-2026, hoje 20/10/2026
+      botao()!.click();
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain(
+          '2 dias preenchidos; 1 dia com lançamento não alterado (02/11/2026)',
+        ),
+      );
+      expect(api.painel).toHaveBeenCalledTimes(2); // painel recarregado
+
+      vi.setSystemTime(new Date(2026, 11, 16, 9, 0)); // o período virou passado
+      api.painel.mockResolvedValueOnce({ ...(await api.painel(1)) });
+      const pagina = fixture.componentInstance as unknown as {
+        store: { recarregarPainel(): Promise<void> };
+      };
+      await pagina.store.recarregarPainel();
+      fixture.detectChanges();
+      expect(botao()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('aviso do padrão diz se a planilha em aberto recebeu o cabeçalho (RN05)', () => {
     expect(avisoDoPadrao(0)).toBe('Padrão salvo');
     expect(avisoDoPadrao(1)).toBe('Padrão salvo e aplicado à planilha em aberto');

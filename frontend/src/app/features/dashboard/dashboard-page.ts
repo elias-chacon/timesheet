@@ -20,6 +20,7 @@ import {
   ResultadoExportacao,
   ResultadoImportacao,
   TimesheetApi,
+  avisoDeFeriados,
   mensagemDeErro,
 } from '../../core/timesheet-api';
 import { DateBrPipe, dataBr } from '../../shared/ui/date-br.pipe';
@@ -44,6 +45,13 @@ import { PeriodSelectComponent } from './period-select';
 import { CampoInline, PeriodStore } from './period-store';
 
 /** Dashboard (RF01, RF04–RF06): liga o PeriodStore aos componentes. */
+/** Data local de hoje, aaaa-mm-dd. */
+function hojeIso(): string {
+  const d = new Date();
+  const dois = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
+}
+
 @Component({
   selector: 'app-dashboard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -89,6 +97,12 @@ export class DashboardPage {
     [l.fimDeSemana ? 'ts-row-muted' : '', l.data === this.hoje() ? 'ts-row-marked' : ''].join(' ');
 
   protected readonly exportando = signal(false);
+  protected readonly aplicando = signal(false);
+  /** Período atual ou futuro (fim ≥ hoje): só nele vale o preenchimento (RN42). */
+  protected readonly emAberto = computed(() => {
+    const fim = this.store.painel()?.planilha.fim;
+    return !!fim && fim >= hojeIso();
+  });
   protected readonly importando = signal(false);
 
   private readonly hoje = computed(() => this.store.painel()?.dias.find((d) => d.hoje)?.data ?? '');
@@ -222,6 +236,23 @@ export class DashboardPage {
     // Cancelar, Esc e clique fora fecham sem escolha: não exporta.
     if (typeof ano === 'boolean') {
       await this.gravarXlsx(() => this.api.exportarPlanilha(id, ano));
+    }
+  }
+
+  /**
+   * "Aplicar feriados e férias" (RF26): reaplica o preenchimento nos períodos
+   * atual e futuros e mostra o resumo; o painel aberto recarrega.
+   */
+  protected async aplicarFeriados(): Promise<void> {
+    this.aplicando.set(true);
+    try {
+      const r = await this.api.aplicarFeriados();
+      await this.store.recarregarPainel();
+      this.avisos.open(avisoDeFeriados(r), 'Fechar', { duration: 8000 });
+    } catch (erro) {
+      this.avisos.open(mensagemDeErro(erro), 'Fechar', { duration: 8000 });
+    } finally {
+      this.aplicando.set(false);
     }
   }
 

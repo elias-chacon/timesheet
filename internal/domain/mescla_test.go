@@ -61,3 +61,15 @@ func TestLinhaVazia(t *testing.T) {
 		t.Error("linha com ajuste não é vazia")
 	}
 }
+
+// Linha preenchida pelo app com feriado conta como vazia: o xlsx entra sem conflito (RN33, RN26).
+func TestMesclarLinhaAutomaticaContaComoVazia(t *testing.T) {
+	app := []Lancamento{{Data: data("2026-11-02"), Ordem: 1, Atividade: "Feriado", Tarefa: "Finados", PreenchidoFeriadoID: 7}}
+	xlsx := []Lancamento{{Data: data("2026-11-02"), Ordem: 1, Atividade: "Feriado"}}
+	if m := MesclarDias(app, xlsx); len(m.DoXlsx) != 1 || len(m.Conflitos) != 0 {
+		t.Fatalf("mescla = %+v", m)
+	}
+	if m := MesclarDias(app, []Lancamento{{Data: data("2026-11-02"), Ordem: 1}}); m.Iguais != 1 {
+		t.Fatalf("xlsx vazio = %+v", m)
+	}
+}

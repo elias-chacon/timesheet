@@ -36,7 +36,7 @@ const MAX_NOME = 60;
     <mat-dialog-content class="corpo">
       <p class="dica">
         Cada cliente tem o próprio padrão da planilha, período, planilhas, Projetos/Sistemas,
-        destinatários e Jira. Notificações e Sistema valem para todos.
+        destinatários e Jira. Notificações, Sistema, feriados nacionais e férias valem para todos.
       </p>
 
       <form class="novo" (ngSubmit)="incluir()">

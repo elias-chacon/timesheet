@@ -29,13 +29,14 @@ import { TsListEditorComponent } from '../../shared/ui/ts-list-editor';
 import { ClienteStore } from '../clientes/cliente-store';
 import { PeriodStore } from '../dashboard/period-store';
 import { HeaderPreviewComponent } from './header-preview';
+import { FeriadosFormComponent } from './feriados-form';
 import { JiraFormComponent } from './jira-form';
 import { NotificacoesFormComponent } from './notificacoes-form';
 import { SistemaFormComponent } from './sistema-form';
 
 /** Aba inicial do diálogo (a bandeja abre direto em Notificações, RF16). */
 export interface DadosConfiguracoes {
-  aba?: 'padrao' | 'notificacoes' | 'sistema' | 'jira';
+  aba?: 'padrao' | 'notificacoes' | 'sistema' | 'jira' | 'feriados';
 }
 
 /** Ordem das abas no diálogo. */
@@ -44,6 +45,7 @@ const ABAS: readonly NonNullable<DadosConfiguracoes['aba']>[] = [
   'notificacoes',
   'sistema',
   'jira',
+  'feriados',
 ];
 
 /** Amostras do fundo da logo: tokens do app e cores comuns de marca. */
@@ -110,6 +112,7 @@ export function corHex(texto: string): string | null {
     NotificacoesFormComponent,
     SistemaFormComponent,
     JiraFormComponent,
+    FeriadosFormComponent,
   ],
   templateUrl: './settings-dialog.html',
   styleUrl: './settings-dialog.scss',

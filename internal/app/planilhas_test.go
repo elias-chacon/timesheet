@@ -118,7 +118,9 @@ func TestNovaPlanilhaSegueOUltimoPeriodo(t *testing.T) {
 	if painel.Planilha.ID != primeira.ID || painel.Cabecalho.Titulo != "Timesheet" || len(painel.Dias) != 31 {
 		t.Fatalf("painel = %+v", painel.Planilha)
 	}
-	if painel.Indicadores.DiasUteis != 21 || painel.Indicadores.Pendencias != 21 || painel.Indicadores.HorasPrevistas != "168:00" {
+	// 02/11 (Finados, segunda) já vem preenchido como Feriado (RF26): 20 pendências e 160 h previstas.
+	if painel.Indicadores.DiasUteis != 21 || painel.Indicadores.Pendencias != 20 || painel.Indicadores.HorasPrevistas != "160:00" ||
+		painel.Indicadores.Ausencias != 1 {
 		t.Fatalf("indicadores = %+v", painel.Indicadores)
 	}
 	if len(linhas) != 31 || linhas[0].Dia != "sex" || linhas[1].FimDeSemana != true || linhas[0].Horas != "" {

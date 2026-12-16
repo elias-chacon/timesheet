@@ -74,6 +74,17 @@
         {{ exportando() ? 'Exportando…' : 'Exportar xlsx' }}
       </button>
       <button mat-stroked-button type="button" (click)="novaPlanilha()">Nova planilha</button>
+      @if (emAberto()) {
+        <button
+          mat-stroked-button
+          type="button"
+          data-testid="aplicar-feriados"
+          [disabled]="aplicando()"
+          (click)="aplicarFeriados()"
+        >
+          Aplicar feriados e férias
+        </button>
+      }
       <button mat-stroked-button type="button" [disabled]="importando()" (click)="importar()">
         Importar xlsx
       </button>

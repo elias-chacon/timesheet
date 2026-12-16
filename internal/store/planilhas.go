@@ -12,7 +12,8 @@ import (
 const colunasPlanilha = `id, inicio, fim, titulo, cab_titulo, cab_colaborador, cab_projeto, cab_perfil,
 	coluna_inicial, logo_id, logo_fundo, origem, criada_em`
 
-const colunasLancamento = `id, planilha_id, data, ordem, ajuste, projeto_sistema, ticket, elemento_pep, atividade, tarefa`
+const colunasLancamento = `id, planilha_id, data, ordem, ajuste, projeto_sistema, ticket, elemento_pep, atividade, tarefa,
+	preenchido_feriado_id, preenchido_ferias_id`
 
 // doCliente restringe lançamentos às planilhas do cliente (um ID de outro
 // cliente vira ErrNaoEncontrado, RN27); o parâmetro é o cliente.
@@ -90,13 +91,8 @@ func (s *Store) Lancamentos(ctx context.Context, planilhaID int64) ([]domain.Lan
 	defer linhas.Close()
 	var lista []domain.Lancamento
 	for linhas.Next() {
-		var l domain.Lancamento
-		var data string
-		if err := linhas.Scan(&l.ID, &l.PlanilhaID, &data, &l.Ordem, &l.Ajuste, &l.ProjetoSistema,
-			&l.Ticket, &l.ElementoPEP, &l.Atividade, &l.Tarefa); err != nil {
-			return nil, err
-		}
-		if l.Data, err = lerData(data); err != nil {
+		l, err := lerLancamento(linhas)
+		if err != nil {
 			return nil, err
 		}
 		lista = append(lista, l)
@@ -116,13 +112,8 @@ func (s *Store) LancamentosDaData(ctx context.Context, data time.Time) ([]domain
 	defer linhas.Close()
 	var lista []domain.Lancamento
 	for linhas.Next() {
-		var l domain.Lancamento
-		var d string
-		if err := linhas.Scan(&l.ID, &l.PlanilhaID, &d, &l.Ordem, &l.Ajuste, &l.ProjetoSistema,
-			&l.Ticket, &l.ElementoPEP, &l.Atividade, &l.Tarefa); err != nil {
-			return nil, err
-		}
-		if l.Data, err = lerData(d); err != nil {
+		l, err := lerLancamento(linhas)
+		if err != nil {
 			return nil, err
 		}
 		lista = append(lista, l)
@@ -132,23 +123,32 @@ func (s *Store) LancamentosDaData(ctx context.Context, data time.Time) ([]domain
 
 // Lancamento busca uma linha pelo ID.
 func (s *Store) Lancamento(ctx context.Context, id int64) (domain.Lancamento, error) {
-	var l domain.Lancamento
-	var data string
-	err := s.db.QueryRowContext(ctx, `SELECT `+colunasLancamento+` FROM lancamento WHERE id = ? AND `+doCliente,
-		id, s.cliente).Scan(
-		&l.ID, &l.PlanilhaID, &data, &l.Ordem, &l.Ajuste, &l.ProjetoSistema, &l.Ticket, &l.ElementoPEP, &l.Atividade, &l.Tarefa)
+	l, err := lerLancamento(s.db.QueryRowContext(ctx, `SELECT `+colunasLancamento+` FROM lancamento
+		WHERE id = ? AND `+doCliente, id, s.cliente))
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.Lancamento{}, ErrNaoEncontrado
 	}
-	if err != nil {
+	return l, err
+}
+
+// lerLancamento lê uma linha de colunasLancamento.
+func lerLancamento(r linhaSQL) (domain.Lancamento, error) {
+	var l domain.Lancamento
+	var data string
+	var feriado, ferias sql.NullInt64
+	if err := r.Scan(&l.ID, &l.PlanilhaID, &data, &l.Ordem, &l.Ajuste, &l.ProjetoSistema, &l.Ticket, &l.ElementoPEP,
+		&l.Atividade, &l.Tarefa, &feriado, &ferias); err != nil {
 		return domain.Lancamento{}, err
 	}
+	l.PreenchidoFeriadoID, l.PreenchidoFeriasID = feriado.Int64, ferias.Int64
+	var err error
 	l.Data, err = lerData(data)
 	return l, err
 }
 
 // SalvarLancamento insere (ID 0) ou atualiza a linha e devolve o ID; planilha
-// ou linha de outro cliente devolve ErrNaoEncontrado.
+// ou linha de outro cliente devolve ErrNaoEncontrado. Linha editada pelo
+// usuário deixa de ser automática (RN33): as marcas de preenchimento zeram.
 func (s *Store) SalvarLancamento(ctx context.Context, l domain.Lancamento) (int64, error) {
 	if l.ID == 0 {
 		if _, err := s.Planilha(ctx, l.PlanilhaID); err != nil {
@@ -157,7 +157,8 @@ func (s *Store) SalvarLancamento(ctx context.Context, l domain.Lancamento) (int6
 		return inserirLancamento(ctx, s.db, l)
 	}
 	res, err := s.db.ExecContext(ctx, `UPDATE lancamento SET data = ?, ordem = ?, ajuste = ?, projeto_sistema = ?,
-		ticket = ?, elemento_pep = ?, atividade = ?, tarefa = ? WHERE id = ? AND `+doCliente,
+		ticket = ?, elemento_pep = ?, atividade = ?, tarefa = ?, preenchido_feriado_id = NULL, preenchido_ferias_id = NULL
+		WHERE id = ? AND `+doCliente,
 		formatarData(l.Data), l.Ordem, l.Ajuste, l.ProjetoSistema, l.Ticket, l.ElementoPEP, l.Atividade, l.Tarefa, l.ID,
 		s.cliente)
 	if err != nil {

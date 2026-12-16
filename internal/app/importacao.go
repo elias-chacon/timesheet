@@ -280,6 +280,13 @@ func (s *ImportacaoService) Importar(ctx context.Context, escolhas []EscolhaImpo
 	if r.PlanilhaID, err = idDaMaisRecente(ctx, st, gravar); err != nil {
 		return ResultadoImportacao{}, err
 	}
+	// Período atual ou futuro importado recebe feriados e férias como os
+	// criados; os passados ficam como vieram (RN42).
+	if g, err := s.banco.global(); err != nil {
+		return ResultadoImportacao{}, err
+	} else if _, err := (preenchedor{banco: s.banco, agora: s.agora}).aplicar(ctx, g); err != nil {
+		avisos = append(avisos, "feriados e férias não aplicados: "+err.Error())
+	}
 	r.ProjetosIncluidos = append([]string{}, r.ProjetosIncluidos...)
 	r.Aviso = strings.Join(avisos, "; ")
 	return r, nil

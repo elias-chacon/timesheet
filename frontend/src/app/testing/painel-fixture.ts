@@ -346,6 +346,38 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
       .fn()
       .mockImplementation(async (d: Destinatario) => ({ ...d, id: d.id || 99 })),
     excluirDestinatario: vi.fn().mockResolvedValue(undefined),
+    abaFeriados: vi.fn().mockResolvedValue({
+      ano: 2026,
+      anoAtual: 2026,
+      nacionais: [
+        {
+          id: 1,
+          data: '2026-02-16',
+          motivo: 'Carnaval',
+          repete: false,
+          origem: 'calculado',
+          facultativo: true,
+        },
+        {
+          id: 2,
+          data: '2026-11-02',
+          motivo: 'Finados',
+          repete: false,
+          origem: 'calculado',
+          facultativo: false,
+        },
+      ],
+      ferias: [
+        { id: 5, inicio: '2026-12-21', fim: '2026-12-23', observacao: 'Viagem', diasUteis: 3 },
+      ],
+    }),
+    salvarFeriado: vi.fn().mockResolvedValue({ preenchidos: 1, limpos: 0, naoAlterados: [] }),
+    excluirFeriado: vi.fn().mockResolvedValue({ preenchidos: 0, limpos: 1, naoAlterados: [] }),
+    salvarFerias: vi
+      .fn()
+      .mockResolvedValue({ preenchidos: 2, limpos: 0, naoAlterados: ['22/12/2026'] }),
+    excluirFerias: vi.fn().mockResolvedValue({ preenchidos: 0, limpos: 0, naoAlterados: [] }),
+    aplicarFeriados: vi.fn().mockResolvedValue({ preenchidos: 0, limpos: 0, naoAlterados: [] }),
     opcaoExportacao: vi.fn().mockResolvedValue({
       exportarAno: false,
       abas: ['16-10-2026 a 15-11-2026', '16-09-2026 a 15-10-2026'],

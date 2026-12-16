@@ -74,6 +74,10 @@ type Lancamento struct {
 	ElementoPEP    string
 	Atividade      string
 	Tarefa         string
+	// Preenchimento automático (RN33): feriado ou férias que preencheram a
+	// linha; zeram quando o usuário edita.
+	PreenchidoFeriadoID int64
+	PreenchidoFeriasID  int64
 }
 
 // Destinatario recebe a planilha (envio futuro, RF07–RF08).

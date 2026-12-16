@@ -26,7 +26,8 @@ type Mescla struct {
 
 // MesclarDias compara os lançamentos do app com os da aba, por data (RN26).
 // Um dia vale pelo conjunto das linhas preenchidas, na ordem; linha vazia
-// (todos os campos em branco) não conta, porque o app cria uma por dia (RN25).
+// (todos os campos em branco) não conta, porque o app cria uma por dia (RN25),
+// nem a preenchida automaticamente com feriado ou férias (RN33).
 func MesclarDias(app, xlsx []Lancamento) Mescla {
 	doApp := linhasPorDia(app)
 	daAba := linhasPorDia(xlsx)
@@ -80,10 +81,12 @@ func LinhaVazia(l Lancamento) bool {
 	return conteudo(l) == [6]string{}
 }
 
+// preenchidas: as linhas com conteúdo do usuário; a preenchida pelo app com
+// feriado ou férias (RN33) conta como vazia, para o xlsx entrar sem conflito.
 func preenchidas(linhas []Lancamento) []Lancamento {
 	var r []Lancamento
 	for _, l := range linhas {
-		if !LinhaVazia(l) {
+		if !LinhaVazia(l) && !l.Automatica() {
 			r = append(r, l)
 		}
 	}

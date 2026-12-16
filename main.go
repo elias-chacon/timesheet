@@ -70,6 +70,7 @@ func main() {
 		application.NewService(app.NewSistemaService(version)),
 		application.NewService(app.NewPlanilhaService(banco, time.Now)),
 		application.NewService(app.NewPadraoService(banco, time.Now)),
+		application.NewService(app.NewFeriadoService(banco, time.Now)),
 		application.NewService(app.NewDestinatarioService(banco)),
 		application.NewService(app.NewClienteService(banco, servicoJira)),
 		application.NewService(app.NewImportacaoService(banco,

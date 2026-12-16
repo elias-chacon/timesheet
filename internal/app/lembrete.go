@@ -123,6 +123,10 @@ func (s *LembreteService) verificar(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// RN10: feriado ou férias cadastrados também calam o lembrete, mesmo sem a linha preenchida.
+	if ausente, err := ausenteNoDia(ctx, s.banco, hoje, agora); err != nil || ausente {
+		return err
+	}
 	lembrar := false
 	_, err = s.banco.atualizarPreferencias(ctx, func(p domain.Preferencias) (domain.Preferencias, error) {
 		if !domain.DeveLembrar(p, agora, doDia) {

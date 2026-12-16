@@ -87,11 +87,12 @@ type Painel struct {
 type PlanilhaService struct {
 	banco *Banco
 	agora func() time.Time
+	p     preenchedor
 }
 
 // NewPlanilhaService cria o serviço; agora permite fixar o relógio nos testes.
 func NewPlanilhaService(banco *Banco, agora func() time.Time) *PlanilhaService {
-	return &PlanilhaService{banco: banco, agora: agora}
+	return &PlanilhaService{banco: banco, agora: agora, p: preenchedor{banco: banco, agora: agora}}
 }
 
 // Planilhas lista os períodos, do mais recente ao mais antigo (RF05).
@@ -112,7 +113,8 @@ func (s *PlanilhaService) Planilhas(ctx context.Context) ([]ResumoPlanilha, erro
 }
 
 // NovaPlanilha cria a planilha do período seguinte ao último (ou do período de
-// hoje, sem planilhas), com uma linha por dia (RF02, RN01, RN05).
+// hoje, sem planilhas), com uma linha por dia (RF02, RN01, RN05), já com os
+// feriados e férias preenchidos (RF26).
 func (s *PlanilhaService) NovaPlanilha(ctx context.Context) (ResumoPlanilha, error) {
 	st, err := s.banco.store()
 	if err != nil {
@@ -140,7 +142,22 @@ func (s *PlanilhaService) NovaPlanilha(ctx context.Context) (ResumoPlanilha, err
 		return ResumoPlanilha{}, err
 	}
 	p.ID = id
+	if err := s.preencher(ctx); err != nil {
+		return ResumoPlanilha{}, err
+	}
 	return resumo(p), nil
+}
+
+// preencher aplica feriados e férias depois de criar planilha (RF26).
+func (s *PlanilhaService) preencher(ctx context.Context) error {
+	st, err := s.banco.global()
+	if err != nil {
+		return err
+	}
+	if _, err := s.p.aplicar(ctx, st); err != nil {
+		return fmt.Errorf("planilha criada, mas o preenchimento de feriados e férias falhou: %w", err)
+	}
+	return nil
 }
 
 // DiaDeHoje diz o que o clique no lembrete abre (RN14).
@@ -184,6 +201,9 @@ func (s *PlanilhaService) AbrirHoje(ctx context.Context) (DiaDeHoje, error) {
 			return DiaDeHoje{}, err
 		}
 		r.Planilha, r.Criada = resumo(p), true
+		if err := s.preencher(ctx); err != nil {
+			return DiaDeHoje{}, err
+		}
 	}
 	lancamentos, err := st.Lancamentos(ctx, r.Planilha.ID)
 	if err != nil {

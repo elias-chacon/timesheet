@@ -176,7 +176,9 @@ describe('SettingsDialogComponent', () => {
     );
     const { el } = await montar(api);
     expect(el.querySelector('[data-testid="cliente-configuracoes"]')?.textContent).toContain('ABC');
-    expect(el.textContent).toContain('Notificações e Sistema valem para todos os clientes');
+    expect(el.textContent).toContain(
+      'Notificações, Sistema e Feriados valem para todos os clientes',
+    );
   });
 
   it('com um cliente só, não fala de clientes', async () => {

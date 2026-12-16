@@ -109,7 +109,8 @@ func TestMigracaoClientesPreservaDados(t *testing.T) {
 	antigo := bancoAte(t, caminho, "0002_logo_fundo")
 	dadosDeUmCliente(t, antigo)
 	consultas := map[string]string{
-		"lancamento": `SELECT * FROM lancamento ORDER BY id`,
+		"lancamento": `SELECT id, planilha_id, data, ordem, ajuste, projeto_sistema, ticket, elemento_pep, atividade, tarefa
+			FROM lancamento ORDER BY id`,
 		"planilha": `SELECT id, inicio, fim, titulo, cab_titulo, cab_colaborador, cab_projeto, cab_perfil, coluna_inicial,
 			logo_id, origem, criada_em, logo_fundo FROM planilha ORDER BY id`,
 		"padrao": `SELECT logo_id, titulo, colaborador, projeto, perfil, coluna_inicial, rotulos, jornada_min,

@@ -81,6 +81,14 @@ test('ausência digitada vira grafia canônica, chip e sai das pendências (RN04
   const { page } = app;
   await criarPrimeiraPlanilha(page);
   const antes = await pendencias(page);
+  // Feriados nacionais do período já vêm preenchidos (RN33): conta a partir deles.
+  const ausencias = async () =>
+    Number(
+      /(\d+) ausências?/.exec(
+        (await indicador(page, 'Dias úteis com lançamento').locator('.dica').textContent()) ?? '',
+      )?.[1] ?? 0,
+    );
+  const ausenciasAntes = await ausencias();
   const data = await primeiroDiaPendente(page);
 
   await editarInline(page, data, COL.atividade, 'feriado');
@@ -89,7 +97,9 @@ test('ausência digitada vira grafia canônica, chip e sai das pendências (RN04
     celula(linhaDaData(page, data), COL.atividade).locator('ts-status-chip.absence'),
   ).toHaveText('Feriado');
   expect(await pendencias(page)).toBe(antes - 1);
-  await expect(indicador(page, 'Dias úteis com lançamento')).toContainText('1 ausência');
+  await expect(indicador(page, 'Dias úteis com lançamento')).toContainText(
+    ausenciasAntes === 0 ? '1 ausência' : `${ausenciasAntes + 1} ausências`,
+  );
 });
 
 test('lançamentos continuam lá ao reabrir o app', async ({ app }) => {

@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { Events } from '@wailsio/runtime';
 
 import {
+  AbaFeriados as AbaFeriadosGo,
   AbaAnalisada as AbaAnalisadaGo,
   AnaliseImportacao as AnaliseImportacaoGo,
   ClienteService,
@@ -19,6 +20,9 @@ import {
   DestinatarioService,
   DiaPainel,
   ExportacaoService,
+  FeriadoService,
+  FeriadoTela,
+  FeriasTela,
   LembreteService,
   Linha,
   OpcaoExportacao as OpcaoExportacaoGo,
@@ -28,6 +32,7 @@ import {
   RotuloPadrao,
   PreviaHoras,
   ResultadoExportacao,
+  ResultadoFeriados as ResultadoFeriadosGo,
   ResumoPlanilha,
   SistemaService,
   ImportacaoService,
@@ -37,6 +42,8 @@ import {
 } from '../../../bindings/github.com/elias-chacon/timesheet/internal/app';
 
 export type {
+  FeriadoTela,
+  FeriasTela,
   Cabecalho,
   Cliente,
   EscolhaImportacao,
@@ -56,6 +63,43 @@ export type {
   RotuloPadrao,
   Destinatario,
 } from '../../../bindings/github.com/elias-chacon/timesheet/internal/app';
+
+/** Aba Feriados (RF23, RF25) com listas sempre presentes. */
+export type AbaFeriados = Omit<AbaFeriadosGo, 'nacionais' | 'ferias'> & {
+  nacionais: FeriadoTela[];
+  ferias: FeriasTela[];
+};
+
+/** Resumo do preenchimento automático (RF26) com a lista sempre presente. */
+export type ResultadoFeriados = Omit<ResultadoFeriadosGo, 'naoAlterados'> & {
+  naoAlterados: string[];
+};
+
+function resultadoFeriados(r: ResultadoFeriadosGo): ResultadoFeriados {
+  return { ...r, naoAlterados: r.naoAlterados ?? [] };
+}
+
+/**
+ * Aviso do preenchimento (RF26): "N dias preenchidos; M dias com lançamento
+ * não alterados (datas)"; sem mudança, "Planilhas já estavam em dia".
+ */
+export function avisoDeFeriados(r: ResultadoFeriados, inicio = ''): string {
+  const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+  const partes: string[] = [];
+  if (r.preenchidos > 0) {
+    partes.push(plural(r.preenchidos, 'dia preenchido', 'dias preenchidos'));
+  }
+  if (r.limpos > 0) {
+    partes.push(plural(r.limpos, 'dia limpo', 'dias limpos'));
+  }
+  if (r.naoAlterados.length > 0) {
+    partes.push(
+      `${plural(r.naoAlterados.length, 'dia com lançamento não alterado', 'dias com lançamento não alterados')} (${r.naoAlterados.join(', ')})`,
+    );
+  }
+  const texto = partes.length > 0 ? partes.join('; ') : 'planilhas já estavam em dia';
+  return inicio ? `${inicio}: ${texto}` : texto.charAt(0).toUpperCase() + texto.slice(1);
+}
 
 /** Modal "Exportar xlsx" (RF27): escolha gravada e abas do ano, a aberta primeiro (RN36). */
 export type OpcaoExportacao = Omit<OpcaoExportacaoGo, 'abas'> & { abas: string[] };
@@ -258,6 +302,37 @@ export class TimesheetApi {
   /** Abre o gerenciador de arquivos com o xlsx exportado selecionado. */
   mostrarNaPasta(caminho: string): Promise<void> {
     return ExportacaoService.MostrarNaPasta(caminho);
+  }
+
+  /** Aba Feriados do ano (do corrente em diante, RN42); calcula os nacionais se faltar. */
+  async abaFeriados(ano: number): Promise<AbaFeriados> {
+    const a = await FeriadoService.AbaFeriados(ano);
+    return { ...a, nacionais: a.nacionais ?? [], ferias: a.ferias ?? [] };
+  }
+
+  /** Inclui (id 0) ou edita feriado nacional e reaplica o preenchimento (RF23, RN33). */
+  async salvarFeriado(f: FeriadoTela): Promise<ResultadoFeriados> {
+    return resultadoFeriados(await FeriadoService.SalvarFeriado(f));
+  }
+
+  /** Exclui o feriado e limpa as linhas automáticas dele (RN32, RN33). */
+  async excluirFeriado(id: number): Promise<ResultadoFeriados> {
+    return resultadoFeriados(await FeriadoService.ExcluirFeriado(id));
+  }
+
+  /** Inclui (id 0) ou edita férias e reaplica o preenchimento (RF25, RN33). */
+  async salvarFerias(f: FeriasTela): Promise<ResultadoFeriados> {
+    return resultadoFeriados(await FeriadoService.SalvarFerias(f));
+  }
+
+  /** Exclui as férias e limpa as linhas automáticas delas (RN33). */
+  async excluirFerias(id: number): Promise<ResultadoFeriados> {
+    return resultadoFeriados(await FeriadoService.ExcluirFerias(id));
+  }
+
+  /** Botão "Aplicar feriados e férias" (RF26): reaplica nos períodos atual e futuros. */
+  async aplicarFeriados(): Promise<ResultadoFeriados> {
+    return resultadoFeriados(await FeriadoService.AplicarFeriados());
   }
 
   /** Aba Notificações: modo do lembrete, horário e Iniciar com o sistema (RF13). */
