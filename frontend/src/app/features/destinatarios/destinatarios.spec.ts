@@ -6,6 +6,7 @@ import { Cliente, Destinatario, TimesheetApi } from '../../core/timesheet-api';
 import { apiFalsa, clientes } from '../../testing/painel-fixture';
 import { DadosDestinatario, DestinatarioFormDialogComponent } from './destinatario-form-dialog';
 import { DestinatariosFormComponent } from './destinatarios-form';
+import { textoDoToast } from '../../testing/toast';
 
 const abc: Cliente = { id: 1, nome: 'ABC', planilhas: 2 };
 const xyz: Cliente = { id: 2, nome: 'XYZ', planilhas: 0 };
@@ -162,7 +163,7 @@ describe('DestinatarioFormDialogComponent', () => {
     botao(el, 'Salvar').click();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(el.querySelector('[role="alert"]')?.textContent).toContain('cliente não encontrado');
+      expect(textoDoToast()).toContain('cliente não encontrado');
     });
   });
 });
@@ -274,7 +275,7 @@ describe('DestinatariosFormComponent', () => {
     botao(el, 'Excluir Ana').click();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(el.querySelector('[role="alert"]')?.textContent).toContain('registro não encontrado');
+      expect(textoDoToast()).toContain('registro não encontrado');
     });
   });
 

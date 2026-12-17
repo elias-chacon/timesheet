@@ -12,6 +12,7 @@ import {
   corHex,
   exemploDePeriodo,
 } from './settings-dialog';
+import { textoDoToast } from '../../testing/toast';
 
 const esperar = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
@@ -114,9 +115,7 @@ describe('SettingsDialogComponent', () => {
     salvar().click();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(el.querySelector('[role="alert"]')?.textContent).toContain(
-        'Preencha o nome do colaborador',
-      );
+      expect(textoDoToast()).toContain('Preencha o nome do colaborador');
     });
     expect(el.querySelector('app-colaborador-form #form-colaborador')).not.toBeNull();
     expect(api.salvarColaborador).not.toHaveBeenCalled();
@@ -154,10 +153,7 @@ describe('SettingsDialogComponent', () => {
     salvar().click();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(
-        el.querySelector('mat-dialog-content [role="alert"], .erro[role="alert"]'),
-      ).not.toBeNull();
-      expect(el.textContent).toContain('Informe o servidor SMTP.');
+      expect(textoDoToast()).toContain('Informe o servidor SMTP.');
     });
     expect(api.salvarColaborador).not.toHaveBeenCalled();
     expect(api.salvarPadrao).not.toHaveBeenCalled();
@@ -255,7 +251,7 @@ describe('SettingsDialogComponent', () => {
     salvar().click();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(el.querySelector('[role="alert"]')?.textContent).toContain('Projeto/Sistema repetido');
+      expect(textoDoToast()).toContain('Projeto/Sistema repetido');
     });
     expect(ref.close).not.toHaveBeenCalled();
   });
@@ -268,9 +264,7 @@ describe('SettingsDialogComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(api.salvarPadrao).not.toHaveBeenCalled();
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
-      'Corrija os campos destacados',
-    );
+    expect(textoDoToast()).toContain('Corrija os campos destacados');
   });
 
   it('recusa arquivo que não é imagem', async () => {
@@ -449,7 +443,7 @@ describe('SettingsDialogComponent', () => {
     salvar().click();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(el.querySelector('[role="alert"]')?.textContent).toContain('horário do lembrete');
+      expect(textoDoToast()).toContain('horário do lembrete');
     });
     expect(api.salvarNotificacoes).not.toHaveBeenCalled();
 
@@ -537,7 +531,7 @@ describe('SettingsDialogComponent', () => {
     salvar().click();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(el.querySelector('[role="alert"]')?.textContent).toContain('use https://');
+      expect(textoDoToast()).toContain('use https://');
       expect(el.querySelector('[role=tab][aria-selected=true]')?.textContent).toContain('Jira');
     });
     expect(ordem).toEqual([]);

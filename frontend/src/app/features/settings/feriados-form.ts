@@ -13,7 +13,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
 
 import {
   AbaFeriados,
@@ -24,6 +23,7 @@ import {
   avisoDeFeriados,
   mensagemDeErro,
 } from '../../core/timesheet-api';
+import { Toast } from '../../core/toast';
 import { dataBr } from '../../shared/ui/date-br.pipe';
 import { confirmar } from '../../shared/ui/ts-confirm-dialog';
 import { PeriodStore } from '../dashboard/period-store';
@@ -337,11 +337,17 @@ const FERIAS_VAZIAS: FeriasTela = { id: 0, inicio: '', fim: '', observacao: '', 
       font-size: 14px;
       font-weight: 600;
     }
+    /* Ano à direita do título, centrado nele, com o mesmo respiro do h3 sozinho
+       acima e abaixo (o campo não encosta na linha de inclusão). */
     .titulo-secao {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
+      margin: 16px 0 12px;
+    }
+    .titulo-secao h3 {
+      margin: 0;
     }
     .ano {
       width: 110px;
@@ -405,9 +411,9 @@ const FERIAS_VAZIAS: FeriasTela = { id: 0, inicio: '', fim: '', observacao: '', 
 })
 export class FeriadosFormComponent {
   private readonly api = inject(TimesheetApi);
+  private readonly toast = inject(Toast);
   private readonly store = inject(PeriodStore);
   private readonly dialog = inject(MatDialog);
-  private readonly avisos = inject(MatSnackBar);
 
   private readonly chave = viewChild(FeriadosChaveComponent);
 
@@ -454,11 +460,11 @@ export class FeriadosFormComponent {
 
   protected async salvarFeriado(): Promise<void> {
     const f = this.feriado();
-    await this.executar(
+    const ok = await this.executar(
       () => this.api.salvarFeriado(f),
       f.id ? 'Feriado salvo' : 'Feriado incluído',
     );
-    if (!this.erro()) {
+    if (ok) {
       this.feriado.set({ ...FERIADO_VAZIO });
     }
   }
@@ -495,11 +501,11 @@ export class FeriadosFormComponent {
         return;
       }
     }
-    await this.executar(
+    const ok = await this.executar(
       () => this.api.salvarFerias(f),
       f.id ? 'Férias salvas' : 'Férias incluídas',
     );
-    if (!this.erro()) {
+    if (ok) {
       this.ferias.set({ ...FERIAS_VAZIAS });
     }
   }
@@ -529,23 +535,25 @@ export class FeriadosFormComponent {
     acao: () => Promise<ResultadoFeriados | null>,
     feito: Alteracao['feito'],
     depois?: () => void,
-  ): Promise<void> {
+  ): Promise<boolean> {
     this.ocupado.set(true);
     this.erro.set('');
     try {
       const r = await acao();
       if (r === null) {
-        return;
+        return false;
       }
       depois?.();
       const inicio = typeof feito === 'function' ? feito() : feito;
-      this.avisos.open(avisoDeFeriados(r, inicio), 'Fechar', { duration: 8000 });
+      this.toast.sucesso(avisoDeFeriados(r, inicio));
       await Promise.all([
         this.carregar(this.aba()?.ano ?? new Date().getFullYear()),
         this.store.recarregarPainel(),
       ]);
+      return true;
     } catch (e) {
-      this.erro.set(mensagemDeErro(e));
+      this.toast.erro(e);
+      return false;
     } finally {
       this.ocupado.set(false);
     }

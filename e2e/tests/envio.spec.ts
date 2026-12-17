@@ -78,7 +78,7 @@ test('Como enviar: cliente de e-mail por padrão; SMTP testado e salvo com a sen
   await dialogo.getByTestId('smtp-servidor').fill('');
   await dialogo.getByRole('tab', { name: 'Padrão da planilha' }).click();
   await dialogo.locator('mat-dialog-actions').getByRole('button', { name: 'Salvar' }).click();
-  await expect(dialogo.getByText('Informe o servidor SMTP.').first()).toBeVisible();
+  await expect(page.getByTestId('toast').last()).toContainText('Informe o servidor SMTP.');
   await expect(dialogo.getByTestId('smtp-servidor')).toBeVisible();
 });
 
@@ -127,7 +127,9 @@ test('Modelos de e-mail: Padrão do banco novo; novo modelo com campo, imagem e 
   await page.getByRole('option', { name: 'Cliente 1 (em Padrão)' }).click();
   await expect(form.getByTestId('chip-modelo')).toContainText('sai de Padrão');
   await form.getByRole('button', { name: 'Salvar' }).click();
+  // Salvar fecha o modal e confirma num toast (DT-29).
   await expect(form).toHaveCount(0);
+  await expect(page.getByTestId('toast').last()).toContainText('Modelo Cliente com logo salvo');
 
   await expect(secao.getByText('2 modelos')).toBeVisible();
   const linhaNovo = secao.getByRole('row', { name: /Cliente com logo/ });

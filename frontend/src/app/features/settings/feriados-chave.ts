@@ -17,6 +17,7 @@ import {
   URL_FERIADOSAPI,
   mensagemDeErro,
 } from '../../core/timesheet-api';
+import { Toast } from '../../core/toast';
 import { confirmar } from '../../shared/ui/ts-confirm-dialog';
 import { AjudaCredencial, CredencialAjudaComponent } from '../credencial/credencial-ajuda';
 import {
@@ -168,6 +169,7 @@ export function textoDaSituacaoChave(s: SituacaoChave): VisaoSituacao {
 })
 export class FeriadosChaveComponent {
   private readonly api = inject(TimesheetApi);
+  private readonly toast = inject(Toast);
   private readonly dialog = inject(MatDialog);
 
   /** Se há chave no cofre: o Buscar na API depende dela (RF24). */
@@ -212,20 +214,33 @@ export class FeriadosChaveComponent {
     });
   }
 
-  /** Testa a chave digitada; sem ela, a salva. Não grava (RF28). */
+  /**
+   * Testa a chave digitada (sem ela, a salva). Chave digitada que conecta vai
+   * já ao cofre e libera o Buscar na API, sem esperar o Salvar (RF28, DT-29).
+   */
   protected async testar(): Promise<void> {
     this.ocupado.set(true);
     this.resultado.set(null);
+    const digitada = this.chave.value.trim();
+    let salva = false;
     try {
-      this.resultado.set({ ok: true, texto: await this.api.testarChaveFeriados(this.chave.value) });
+      const texto = await this.api.testarChaveFeriados(this.chave.value);
+      if (digitada) {
+        this.preencher(await this.api.salvarChaveFeriados(digitada));
+        salva = true;
+      }
+      this.resultado.set({ ok: true, texto: salva ? `${texto}; chave salva no cofre` : texto });
     } catch (e) {
       this.resultado.set({ ok: false, texto: mensagemDeErro(e) });
     } finally {
       this.ocupado.set(false);
-      this.api
-        .chaveFeriados()
-        .then((c) => this.situacao.set(c.situacao))
-        .catch(() => undefined);
+      // Gravada, a situação já veio do Salvar; senão, relê o resultado do teste.
+      if (!salva) {
+        this.api
+          .chaveFeriados()
+          .then((c) => this.situacao.set(c.situacao))
+          .catch(() => undefined);
+      }
     }
   }
 
@@ -244,8 +259,9 @@ export class FeriadosChaveComponent {
     try {
       this.preencher(await this.api.removerChaveFeriados());
       this.erro.set('');
+      this.toast.sucesso('Chave da feriadosapi removida');
     } catch (e) {
-      this.erro.set(mensagemDeErro(e));
+      this.toast.erro(e);
     } finally {
       this.ocupado.set(false);
     }

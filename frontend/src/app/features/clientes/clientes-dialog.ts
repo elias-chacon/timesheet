@@ -6,7 +6,8 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 
-import { Cliente, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
+import { Cliente, TimesheetApi } from '../../core/timesheet-api';
+import { Toast } from '../../core/toast';
 import { confirmar } from '../../shared/ui/ts-confirm-dialog';
 import { TsStatusChipComponent } from '../../shared/ui/ts-status-chip';
 import { ClienteStore } from './cliente-store';
@@ -112,13 +113,6 @@ const MAX_NOME = 60;
           </li>
         }
       </ul>
-
-      @if (aviso()) {
-        <p class="aviso" role="status">{{ aviso() }}</p>
-      }
-      @if (erro()) {
-        <p class="erro" role="alert">{{ erro() }}</p>
-      }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button type="button" mat-dialog-close>Fechar</button>
@@ -187,6 +181,7 @@ const MAX_NOME = 60;
 })
 export class ClientesDialogComponent {
   private readonly api = inject(TimesheetApi);
+  private readonly toast = inject(Toast);
   private readonly dialog = inject(MatDialog);
   protected readonly clientes = inject(ClienteStore);
 
@@ -196,8 +191,6 @@ export class ClientesDialogComponent {
   protected nome = '';
   protected readonly renomeando = signal<number | null>(null);
   protected readonly ocupado = signal(false);
-  protected readonly erro = signal('');
-  protected readonly aviso = signal('');
 
   constructor() {
     void this.executar(() => this.clientes.carregar());
@@ -214,7 +207,7 @@ export class ClientesDialogComponent {
       const id = await this.api.criarCliente(nome, this.copiar);
       await this.clientes.selecionar(id);
       this.novo = '';
-      this.aviso.set(
+      this.toast.sucesso(
         `${nome} incluído e selecionado. Confira o padrão da planilha em Configurações.`,
       );
     });
@@ -223,7 +216,7 @@ export class ClientesDialogComponent {
   protected selecionar(c: Cliente): Promise<void> {
     return this.executar(async () => {
       await this.clientes.selecionar(c.id);
-      this.aviso.set(`${c.nome} selecionado.`);
+      this.toast.sucesso(`${c.nome} selecionado.`);
     });
   }
 
@@ -237,6 +230,7 @@ export class ClientesDialogComponent {
       await this.api.renomearCliente(c.id, this.nome);
       this.renomeando.set(null);
       await this.clientes.carregar();
+      this.toast.sucesso(`${this.nome.trim()} renomeado.`);
     });
   }
 
@@ -255,18 +249,16 @@ export class ClientesDialogComponent {
     }
     await this.executar(async () => {
       await this.clientes.atualizado(await this.api.excluirCliente(c.id));
-      this.aviso.set(`${c.nome} excluído.`);
+      this.toast.sucesso(`${c.nome} excluído.`);
     });
   }
 
   private async executar(acao: () => Promise<void>): Promise<void> {
     this.ocupado.set(true);
-    this.erro.set('');
-    this.aviso.set('');
     try {
       await acao();
     } catch (e) {
-      this.erro.set(mensagemDeErro(e));
+      this.toast.erro(e);
     } finally {
       this.ocupado.set(false);
     }

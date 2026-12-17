@@ -25,6 +25,7 @@ import {
   TimesheetApi,
   mensagemDeErro,
 } from '../../core/timesheet-api';
+import { Toast } from '../../core/toast';
 import { TsHtmlEditorComponent } from '../../shared/ui/ts-html-editor';
 
 /** O que o formulário recebe: o modelo (null = novo), os clientes e os outros modelos. */
@@ -169,9 +170,6 @@ interface ChipModelo {
             </mat-select>
           </mat-form-field>
         }
-        @if (erro()) {
-          <p class="erro" role="alert">{{ erro() }}</p>
-        }
       </mat-dialog-content>
       <mat-dialog-actions align="end">
         <button mat-button type="button" mat-dialog-close>Cancelar</button>
@@ -255,6 +253,7 @@ interface ChipModelo {
 })
 export class ModeloEmailFormDialogComponent {
   private readonly api = inject(TimesheetApi);
+  private readonly toast = inject(Toast);
   private readonly ref =
     inject<MatDialogRef<ModeloEmailFormDialogComponent, ModeloEmail>>(MatDialogRef);
   private readonly dados = inject<DadosModeloEmail>(MAT_DIALOG_DATA);
@@ -279,7 +278,6 @@ export class ModeloEmailFormDialogComponent {
   protected readonly alvo = signal<'assunto' | 'corpo'>('corpo');
   protected readonly clientesDoModelo = signal<number[]>([...(this.original?.clientes ?? [])]);
   protected readonly ocupado = signal(false);
-  protected readonly erro = signal('');
 
   /** Modelo atual de cada cliente (outros modelos), para o aviso "sai de". */
   private readonly modeloDe = new Map(
@@ -360,10 +358,10 @@ export class ModeloEmailFormDialogComponent {
   protected async salvar(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.toast.aviso('Corrija os campos destacados.');
       return;
     }
     this.ocupado.set(true);
-    this.erro.set('');
     try {
       const salvo = await this.api.salvarModeloEmail({
         id: this.original?.id ?? 0,
@@ -371,9 +369,10 @@ export class ModeloEmailFormDialogComponent {
         corpo: this.corpo(),
         clientes: this.clientesDoModelo(),
       });
+      this.toast.sucesso(`Modelo ${salvo.nome} salvo`);
       this.ref.close(salvo);
     } catch (e) {
-      this.erro.set(mensagemDeErro(e));
+      this.toast.erro(e);
     } finally {
       this.ocupado.set(false);
     }

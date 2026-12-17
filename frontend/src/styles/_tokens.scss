@@ -21,6 +21,9 @@
   --ts-today-bar: #e0a800;
   --ts-idle-bg: #fdecec;
   --ts-idle-fg: #9b2c2c;
+  // Alerta do toast (DT-29): âmbar escuro sobre creme, contraste 6,2:1.
+  --ts-warn-bg: #fff4d6;
+  --ts-warn-fg: #7a5300;
 
   --ts-font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   --ts-font-mono: 'Cascadia Mono', Consolas, monospace;

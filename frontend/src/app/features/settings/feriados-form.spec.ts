@@ -4,6 +4,7 @@ import { TimesheetApi } from '../../core/timesheet-api';
 import { apiFalsa } from '../../testing/painel-fixture';
 import { PeriodStore } from '../dashboard/period-store';
 import { FeriadosFormComponent, diaDaSemana, diasCorridos, diasUteis } from './feriados-form';
+import { textoDoToast } from '../../testing/toast';
 
 const esperar = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
@@ -80,9 +81,7 @@ describe('FeriadosFormComponent', () => {
     await preencher('feriado-data', '2026-11-02');
     await preencher('feriado-motivo', 'Outro');
     await enviar('form-feriado');
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
-      'já existe feriado nesta data',
-    );
+    expect(textoDoToast()).toContain('já existe feriado nesta data');
     expect(el.querySelector<HTMLInputElement>('[data-testid="feriado-motivo"]')!.value).toBe(
       'Outro',
     );

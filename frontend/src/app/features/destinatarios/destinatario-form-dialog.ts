@@ -14,6 +14,7 @@ import {
   VinculoDestinatario,
   mensagemDeErro,
 } from '../../core/timesheet-api';
+import { Toast } from '../../core/toast';
 
 /** O que a aba passa ao formulário: o destinatário (null = novo) e os clientes do app. */
 export interface DadosDestinatario {
@@ -108,9 +109,6 @@ export interface DadosDestinatario {
           </mat-form-field>
         }
         <p class="dica">★ = principal naquele cliente; recebe quando o envio por e-mail existir.</p>
-        @if (erro()) {
-          <p class="erro" role="alert">{{ erro() }}</p>
-        }
       </mat-dialog-content>
       <mat-dialog-actions align="end">
         <button mat-button type="button" mat-dialog-close>Cancelar</button>
@@ -162,6 +160,7 @@ export interface DadosDestinatario {
 })
 export class DestinatarioFormDialogComponent {
   private readonly api = inject(TimesheetApi);
+  private readonly toast = inject(Toast);
   private readonly ref =
     inject<MatDialogRef<DestinatarioFormDialogComponent, Destinatario>>(MatDialogRef);
   private readonly dados = inject<DadosDestinatario>(MAT_DIALOG_DATA);
@@ -191,7 +190,6 @@ export class DestinatarioFormDialogComponent {
     return this.todos.filter((c) => !amarrados.has(c.id));
   });
   protected readonly ocupado = signal(false);
-  protected readonly erro = signal('');
   /** Recusa do Go para o e-mail (inválido ou já cadastrado), mostrada no campo (RF08). */
   protected readonly erroEmail = signal('');
 
@@ -219,16 +217,17 @@ export class DestinatarioFormDialogComponent {
   protected async salvar(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.toast.aviso('Corrija os campos destacados.');
       return;
     }
     this.ocupado.set(true);
-    this.erro.set('');
     try {
       const salvo = await this.api.salvarDestinatario({
         id: this.original?.id ?? 0,
         ...this.form.getRawValue(),
         clientes: this.vinculos(),
       });
+      this.toast.sucesso(`${salvo.nome} salvo`);
       this.ref.close(salvo);
     } catch (e) {
       const mensagem = mensagemDeErro(e);
@@ -236,9 +235,8 @@ export class DestinatarioFormDialogComponent {
         this.erroEmail.set(mensagem);
         this.form.controls.email.setErrors({ go: mensagem });
         this.form.controls.email.markAsTouched();
-      } else {
-        this.erro.set(mensagem);
       }
+      this.toast.erro(mensagem);
     } finally {
       this.ocupado.set(false);
     }

@@ -10,8 +10,8 @@ import {
   LinhaResumo,
   ResultadoImportacao,
   TimesheetApi,
-  mensagemDeErro,
 } from '../../core/timesheet-api';
+import { Toast } from '../../core/toast';
 import { TsStatusChipComponent } from '../../shared/ui/ts-status-chip';
 
 /** "1 planilha" / "3 planilhas". */
@@ -241,10 +241,6 @@ export function situacaoDoExistente(aba: AbaAnalisada): string {
           </ul>
         </section>
       }
-
-      @if (erro()) {
-        <p class="erro" role="alert">{{ erro() }}</p>
-      }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       @if (resultado()) {
@@ -414,6 +410,7 @@ export function situacaoDoExistente(aba: AbaAnalisada): string {
 })
 export class ImportDialogComponent {
   private readonly api = inject(TimesheetApi);
+  private readonly toast = inject(Toast);
   private readonly ref =
     inject<MatDialogRef<ImportDialogComponent, ResultadoImportacao>>(MatDialogRef);
   protected readonly analise = inject<AnaliseImportacao>(MAT_DIALOG_DATA);
@@ -421,7 +418,6 @@ export class ImportDialogComponent {
   /** Conflitos em que o usuário escolheu o xlsx, como "aba|aaaa-mm-dd"; os demais ficam com o app. */
   protected readonly usarXlsx = signal<ReadonlySet<string>>(new Set());
   protected readonly ocupado = signal(false);
-  protected readonly erro = signal('');
   protected readonly resultado = signal<ResultadoImportacao | null>(null);
   protected readonly resumo = computed(() => {
     const r = this.resultado();
@@ -487,12 +483,11 @@ export class ImportDialogComponent {
 
   protected async importar(): Promise<void> {
     this.ocupado.set(true);
-    this.erro.set('');
     try {
       this.resultado.set(await this.api.importar(this.escolhas()));
       this.ref.disableClose = true; // o dashboard precisa do resultado para recarregar
     } catch (e) {
-      this.erro.set(mensagemDeErro(e));
+      this.toast.erro(e);
     } finally {
       this.ocupado.set(false);
     }

@@ -7,6 +7,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 
 import { ConfigJira, SituacaoJira, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
+import { Toast } from '../../core/toast';
 import { confirmar } from '../../shared/ui/ts-confirm-dialog';
 import {
   ConfigCredencial,
@@ -135,6 +136,7 @@ const CREDENCIAL_JIRA: ConfigCredencial = {
 })
 export class JiraFormComponent {
   private readonly api = inject(TimesheetApi);
+  private readonly toast = inject(Toast);
   private readonly dialog = inject(MatDialog);
 
   protected readonly carregando = signal(true);
@@ -217,8 +219,9 @@ export class JiraFormComponent {
     try {
       this.preencher(await this.api.removerToken());
       this.erro.set('');
+      this.toast.sucesso('Token do Jira removido');
     } catch (e) {
-      this.erro.set(mensagemDeErro(e));
+      this.toast.erro(e);
     } finally {
       this.ocupado.set(false);
     }

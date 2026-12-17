@@ -5,6 +5,7 @@ import { TimesheetApi } from '../../core/timesheet-api';
 import { apiFalsa } from '../../testing/painel-fixture';
 import { PeriodStore } from './period-store';
 import { ProjetosDialogComponent } from './projetos-dialog';
+import { textoDoToast } from '../../testing/toast';
 
 async function montar(api = apiFalsa()) {
   const ref = { close: vi.fn() };
@@ -49,7 +50,7 @@ describe('ProjetosDialogComponent', () => {
     botao('Salvar lista').click();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(el.querySelector('[role="alert"]')?.textContent).toContain('repetido');
+      expect(textoDoToast()).toContain('repetido');
     });
     expect(ref.close).not.toHaveBeenCalled();
   });

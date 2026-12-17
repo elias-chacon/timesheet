@@ -8,6 +8,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 
 import { Envio, TimesheetApi, envioVazio, mensagemDeErro } from '../../core/timesheet-api';
+import { Toast } from '../../core/toast';
 import { confirmar } from '../../shared/ui/ts-confirm-dialog';
 import { AjudaCredencial, CredencialAjudaComponent } from '../credencial/credencial-ajuda';
 import {
@@ -181,6 +182,7 @@ export class EnvioAjudaComponent {
 })
 export class EnvioFormComponent {
   private readonly api = inject(TimesheetApi);
+  private readonly toast = inject(Toast);
   private readonly dialog = inject(MatDialog);
 
   /** E-mail digitado na aba (ainda não salvo): usuário do Testar quando o campo vem vazio. */
@@ -220,7 +222,6 @@ export class EnvioFormComponent {
       this.form.markAllAsTouched();
       motivo = 'Porta de 1 a 65535.';
     }
-    this.erro.set(motivo);
     return motivo;
   }
 
@@ -274,8 +275,9 @@ export class EnvioFormComponent {
     try {
       this.preencher(await this.api.removerSenhaSmtp());
       this.erro.set('');
+      this.toast.sucesso('Senha do SMTP removida');
     } catch (e) {
-      this.erro.set(mensagemDeErro(e));
+      this.toast.erro(e);
     } finally {
       this.ocupado.set(false);
     }

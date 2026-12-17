@@ -23,6 +23,7 @@ import {
   TimesheetApi,
   mensagemDeErro,
 } from '../../core/timesheet-api';
+import { Toast } from '../../core/toast';
 import { dataBr } from '../../shared/ui/date-br.pipe';
 import { confirmar } from '../../shared/ui/ts-confirm-dialog';
 import { TsStatusChipComponent } from '../../shared/ui/ts-status-chip';
@@ -71,6 +72,7 @@ const ATRASO_PREVIA_MS = 250;
 })
 export class EntryDialogComponent {
   protected readonly linha = inject<Linha>(MAT_DIALOG_DATA);
+  private readonly toast = inject(Toast);
   protected readonly store = inject(PeriodStore);
   private readonly api = inject(TimesheetApi);
   private readonly ref = inject<MatDialogRef<EntryDialogComponent, ResultadoEdicao>>(MatDialogRef);
@@ -272,7 +274,7 @@ export class EntryDialogComponent {
     try {
       await acao();
     } catch (e) {
-      this.erro.set(mensagemDeErro(e));
+      this.toast.erro(e);
     } finally {
       this.ocupado.set(false);
     }

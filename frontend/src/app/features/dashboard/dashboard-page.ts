@@ -9,7 +9,6 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { firstValueFrom } from 'rxjs';
 
 import {
@@ -21,8 +20,8 @@ import {
   ResultadoImportacao,
   TimesheetApi,
   avisoDeFeriados,
-  mensagemDeErro,
 } from '../../core/timesheet-api';
+import { Toast } from '../../core/toast';
 import { DateBrPipe, dataBr } from '../../shared/ui/date-br.pipe';
 import {
   TsCellDef,
@@ -74,7 +73,7 @@ export class DashboardPage {
   protected readonly store = inject(PeriodStore);
   protected readonly clientes = inject(ClienteStore);
   private readonly api = inject(TimesheetApi);
-  private readonly avisos = inject(MatSnackBar);
+  private readonly toast = inject(Toast);
   private readonly dialog = inject(MatDialog);
   private readonly tabela = viewChild(TsDataTableComponent);
 
@@ -127,7 +126,7 @@ export class DashboardPage {
     // Busca na feriadosapi em segundo plano preencheu dias (RN35): recarrega e avisa.
     const pararFeriados = this.api.aoCarregarFeriados((r) => {
       void this.store.recarregarPainel();
-      this.avisos.open(avisoDeFeriados(r, 'Feriados da API'), 'Fechar', { duration: 8000 });
+      this.toast.info(avisoDeFeriados(r, 'Feriados da API'));
     });
     inject(DestroyRef).onDestroy(() => {
       parar();
@@ -161,10 +160,10 @@ export class DashboardPage {
         this.abrir(linha);
       }
       if (hoje.aviso) {
-        this.avisos.open(hoje.aviso, 'Fechar', { duration: 8000 });
+        this.toast.aviso(hoje.aviso);
       }
     } catch (erro) {
-      this.avisos.open(mensagemDeErro(erro), 'Fechar', { duration: 8000 });
+      this.toast.erro(erro);
     }
   }
 
@@ -176,9 +175,7 @@ export class DashboardPage {
   protected selecionarCliente(id: number): void {
     this.executar(async () => {
       await this.clientes.selecionar(id);
-      this.avisos.open(`Cliente: ${this.clientes.nomeSelecionado()}`, undefined, {
-        duration: 3000,
-      });
+      this.toast.info(`Cliente: ${this.clientes.nomeSelecionado()}`);
     });
   }
 
@@ -222,7 +219,7 @@ export class DashboardPage {
         limpo: `Linha de ${dataBr(linha.data)} limpa; o dia continua na planilha`,
       };
       if (resultado) {
-        this.avisos.open(avisos[resultado], undefined, { duration: 3000 });
+        this.toast.sucesso(avisos[resultado]);
       }
     });
   }
@@ -258,9 +255,9 @@ export class DashboardPage {
     try {
       await this.api.marcarEnviada(planilhaId, para);
       await this.store.recarregarEnvio();
-      this.avisos.open(`Marcada como enviada para ${para}`, 'Fechar', { duration: 6000 });
+      this.toast.sucesso(`Marcada como enviada para ${para}`);
     } catch (erro) {
-      this.avisos.open(mensagemDeErro(erro), 'Fechar', { duration: 8000 });
+      this.toast.erro(erro);
     }
   }
 
@@ -273,9 +270,9 @@ export class DashboardPage {
     try {
       const r = await this.api.aplicarFeriados();
       await this.store.recarregarPainel();
-      this.avisos.open(avisoDeFeriados(r), 'Fechar', { duration: 8000 });
+      this.toast.sucesso(avisoDeFeriados(r));
     } catch (erro) {
-      this.avisos.open(mensagemDeErro(erro), 'Fechar', { duration: 8000 });
+      this.toast.erro(erro);
     } finally {
       this.aplicando.set(false);
     }
@@ -301,27 +298,21 @@ export class DashboardPage {
         return;
       }
       if (!envio?.para) {
-        this.avisos
-          .open(`Planilha exportada: ${resultado.arquivo}`, 'Mostrar na pasta', { duration: 10000 })
-          .onAction()
+        this.toast
+          .comAcao(`Planilha exportada: ${resultado.arquivo}`, 'Mostrar na pasta')
           .subscribe(() => this.executar(() => this.api.mostrarNaPasta(resultado.caminho)));
       } else if (envio.erro) {
-        this.avisos.open(`Exportado; o e-mail não foi enviado: ${envio.erro}`, 'Fechar', {
-          duration: 15000,
-        });
+        this.toast.erro(`Exportado; o e-mail não foi enviado: ${envio.erro}`);
       } else if (envio.enviado) {
-        this.avisos.open(`Exportado e enviado para ${envio.para}`, 'Fechar', { duration: 10000 });
+        this.toast.sucesso(`Exportado e enviado para ${envio.para}`);
         await this.store.recarregarEnvio();
       } else {
-        this.avisos
-          .open('E-mail aberto no seu programa de e-mail', 'Marcar como enviada', {
-            duration: 30000,
-          })
-          .onAction()
+        this.toast
+          .comAcao('E-mail aberto no seu programa de e-mail', 'Marcar como enviada', 'info', 30000)
           .subscribe(() => void this.marcarEnviada(planilhaId, envio.para));
       }
     } catch (erro) {
-      this.avisos.open(mensagemDeErro(erro), 'Fechar', { duration: 8000 });
+      this.toast.erro(erro);
     } finally {
       this.exportando.set(false);
     }
@@ -357,10 +348,10 @@ export class DashboardPage {
       // Merge (RN26) muda dias de planilha existente sem importar nenhuma nova: recarrega também.
       if (resultado && resultado.importadas + resultado.mescladas > 0) {
         await this.store.importado(resultado.planilhaId);
-        this.avisos.open(resumoDaImportacao(resultado), undefined, { duration: 4000 });
+        this.toast.sucesso(resumoDaImportacao(resultado));
       }
     } catch (erro) {
-      this.avisos.open(mensagemDeErro(erro), 'Fechar', { duration: 8000 });
+      this.toast.erro(erro);
     } finally {
       this.importando.set(false);
     }
@@ -384,9 +375,7 @@ export class DashboardPage {
       .afterClosed()
       .subscribe((salvo) => {
         if (salvo) {
-          this.avisos.open(avisoDoPadrao(salvo.planilhasAtualizadas), undefined, {
-            duration: 4000,
-          });
+          this.toast.sucesso(avisoDoPadrao(salvo.planilhasAtualizadas));
         }
       });
   }
@@ -400,10 +389,10 @@ export class DashboardPage {
     try {
       await acao();
       if (sucesso) {
-        this.avisos.open(sucesso, undefined, { duration: 3000 });
+        this.toast.sucesso(sucesso);
       }
     } catch (erro) {
-      this.avisos.open(mensagemDeErro(erro), 'Fechar', { duration: 8000 });
+      this.toast.erro(erro);
     }
   }
 }

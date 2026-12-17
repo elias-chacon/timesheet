@@ -5,6 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 
 import { Cliente, Destinatario, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
+import { Toast } from '../../core/toast';
 import { confirmar } from '../../shared/ui/ts-confirm-dialog';
 import { TsCellDef, TsColumn, TsDataTableComponent } from '../../shared/ui/ts-data-table';
 import { TsEmptyStateComponent } from '../../shared/ui/ts-empty-state';
@@ -143,6 +144,7 @@ interface ChipCliente {
 })
 export class DestinatariosFormComponent {
   private readonly api = inject(TimesheetApi);
+  private readonly toast = inject(Toast);
   private readonly dialog = inject(MatDialog);
 
   protected readonly colunas: TsColumn<Destinatario>[] = [
@@ -209,9 +211,10 @@ export class DestinatariosFormComponent {
     }
     try {
       await this.api.excluirDestinatario(d.id);
+      this.toast.sucesso(`${d.nome} excluído`);
       await this.recarregar();
     } catch (e) {
-      this.erro.set(mensagemDeErro(e));
+      this.toast.erro(e);
     }
   }
 

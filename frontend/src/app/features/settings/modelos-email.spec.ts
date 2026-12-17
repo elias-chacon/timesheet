@@ -7,6 +7,7 @@ import { apiFalsa, clientes, modeloPadrao } from '../../testing/painel-fixture';
 import { TsHtmlEditorComponent } from '../../shared/ui/ts-html-editor';
 import { DadosModeloEmail, ModeloEmailFormDialogComponent } from './modelo-email-form-dialog';
 import { ModelosEmailFormComponent } from './modelos-email-form';
+import { textoDoToast } from '../../testing/toast';
 
 type Api = ReturnType<typeof apiFalsa>;
 
@@ -126,7 +127,7 @@ describe('ModeloEmailFormDialogComponent', () => {
     salvar().click();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(el.querySelector('[role="alert"]')?.textContent).toContain('já existe');
+      expect(textoDoToast()).toContain('já existe');
     });
   });
 

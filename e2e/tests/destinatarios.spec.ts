@@ -92,7 +92,7 @@ test('destinatários: aba de Configurações, clientes em chips, principal por c
   const clientes = await abrirClientes(page);
   await clientes.getByTestId('novo-cliente').fill('XYZ');
   await clientes.getByRole('button', { name: 'Incluir' }).click();
-  await expect(clientes.getByText('XYZ incluído e selecionado')).toBeVisible();
+  await expect(page.getByTestId('toast').last()).toContainText('XYZ incluído e selecionado');
   await clientes.getByRole('button', { name: 'Fechar' }).click();
   await expect(clientes).toHaveCount(0);
   aba = await abrirDestinatarios(page);

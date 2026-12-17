@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 
-import { mensagemDeErro } from '../../core/timesheet-api';
+import { Toast } from '../../core/toast';
 import { TsListEditorComponent } from '../../shared/ui/ts-list-editor';
 import { PeriodStore } from './period-store';
 
@@ -27,9 +27,6 @@ import { PeriodStore } from './period-store';
         textoVazio="Nenhum Projeto/Sistema cadastrado."
         [maximo]="50"
       />
-      @if (erro()) {
-        <p class="erro" role="alert">{{ erro() }}</p>
-      }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button type="button" mat-dialog-close>Cancelar</button>
@@ -55,20 +52,19 @@ import { PeriodStore } from './period-store';
 })
 export class ProjetosDialogComponent {
   private readonly store = inject(PeriodStore);
+  private readonly toast = inject(Toast);
   private readonly ref = inject<MatDialogRef<ProjetosDialogComponent, boolean>>(MatDialogRef);
 
   protected readonly lista = signal([...this.store.projetosSistemas()]);
   protected readonly ocupado = signal(false);
-  protected readonly erro = signal('');
 
   protected async salvar(): Promise<void> {
     this.ocupado.set(true);
-    this.erro.set('');
     try {
       await this.store.salvarProjetosSistemas(this.lista());
       this.ref.close(true);
     } catch (e) {
-      this.erro.set(mensagemDeErro(e));
+      this.toast.erro(e);
     } finally {
       this.ocupado.set(false);
     }

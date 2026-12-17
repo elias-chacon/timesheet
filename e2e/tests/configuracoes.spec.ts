@@ -93,7 +93,7 @@ test('Padrão recusado: campo obrigatório na tela e jornada inválida pelo Go',
   const salvar = dialogo.getByRole('button', { name: 'Salvar', exact: true });
 
   await salvar.click();
-  await expect(dialogo.getByRole('alert')).toContainText('Corrija os campos destacados');
+  await expect(page.getByTestId('toast').last()).toContainText('Corrija os campos destacados');
 
   // Aba Colaborador visitada com o nome vazio: o Salvar volta para ela; e-mail inválido,
   // recusa do Go no campo (RF33).
@@ -106,7 +106,7 @@ test('Padrão recusado: campo obrigatório na tela e jornada inválida pelo Go',
   await expect(colaborador.getByLabel('Nome do colaborador')).toBeVisible();
   await dialogo.getByRole('tab', { name: 'Padrão da planilha' }).click();
   await salvar.click();
-  await expect(dialogo.getByRole('alert')).toContainText('Preencha o nome do colaborador');
+  await expect(page.getByTestId('toast').last()).toContainText('Preencha o nome do colaborador');
   await expect(colaborador.getByLabel('Nome do colaborador')).toBeVisible();
   await colaborador.getByLabel('Nome do colaborador').fill('Fulano');
   await colaborador.getByLabel('E-mail do colaborador').fill('fulano@');
@@ -120,7 +120,7 @@ test('Padrão recusado: campo obrigatório na tela e jornada inválida pelo Go',
   await campos(dialogo).getByLabel('Perfil').fill('Dev');
   await campos(dialogo).getByLabel('Jornada diária').fill('25:00');
   await salvar.click();
-  await expect(dialogo.getByRole('alert')).toContainText('jornada inválida');
+  await expect(page.getByTestId('toast').last()).toContainText('jornada inválida');
   await expect(dialogo).toBeVisible();
 });
 

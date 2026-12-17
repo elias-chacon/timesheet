@@ -44,7 +44,7 @@ test('Notificações: horário validado e gravado; logon trava Iniciar com o Win
   await horario.fill('25:00');
   await preencherPadrao(dialogo);
   await dialogo.getByRole('button', { name: 'Salvar', exact: true }).click();
-  await expect(dialogo.getByRole('alert')).toContainText('horário do lembrete');
+  await expect(page.getByTestId('toast').last()).toContainText('horário do lembrete');
   await expect(dialogo.getByText('Use HH:MM')).toBeVisible();
 
   await horario.fill('23:59'); // não dispara durante o teste

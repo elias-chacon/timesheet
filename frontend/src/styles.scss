@@ -82,3 +82,23 @@ body {
     min-width: 0;
   }
 }
+
+// Toast (DT-29): cartão branco no canto superior direito, abaixo da barra de
+// título; a cor do tipo vem do componente ts-toast.
+.ts-toast-painel {
+  --mat-snack-bar-container-color: var(--ts-surface);
+  --mat-snack-bar-supporting-text-color: var(--ts-text);
+  --mat-snack-bar-container-shape: var(--ts-radius-sm);
+  margin: 16px 16px 0 0 !important;
+  max-width: min(420px, calc(100vw - 32px)) !important;
+  min-width: 280px !important;
+  box-shadow: var(--ts-shadow);
+
+  .mat-mdc-snackbar-surface {
+    padding: 0;
+    box-shadow: var(--ts-shadow);
+  }
+  .mat-mdc-snack-bar-label {
+    padding: 0;
+  }
+}

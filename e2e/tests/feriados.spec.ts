@@ -157,7 +157,7 @@ test('feriado municipal replicado em outro cliente e excluído só nele (RF32, R
   const clientes = await abrirClientes(page);
   await clientes.getByTestId('novo-cliente').fill('XYZ');
   await clientes.getByRole('button', { name: 'Incluir' }).click();
-  await expect(clientes.getByText('XYZ incluído e selecionado')).toBeVisible();
+  await expect(page.getByTestId('toast').last()).toContainText('XYZ incluído e selecionado');
   await clientes.getByRole('button', { name: 'Fechar' }).click();
   await criarPrimeiraPlanilha(page);
   const dia = await primeiroDiaPendente(page);
@@ -221,16 +221,21 @@ test('chave da feriadosapi: testar, salvar no cofre, Buscar na API preenche e re
   await expect(aba.getByTestId('buscar-na-api')).toBeDisabled();
   await expect(aba.getByTestId('dica-buscar')).toHaveText('Informe a chave da API acima');
 
-  // Testar não grava: chave errada e a do dublê do e2e.
+  // Testar: a chave errada não grava; a do dublê do e2e conecta, vai já ao cofre (do e2e,
+  // em memória) e libera o Buscar, sem esperar o Salvar.
   await aba.getByTestId('feriadosapi-chave').fill('chave-errada');
   await aba.getByTestId('feriadosapi-testar').click();
   await expect(aba.getByTestId('feriadosapi-resultado')).toContainText('Chave inválida');
+  await expect(aba.getByTestId('buscar-na-api')).toBeDisabled();
   await aba.getByTestId('feriadosapi-chave').fill('chave-feriados-e2e');
   await aba.getByTestId('feriadosapi-testar').click();
-  await expect(aba.getByTestId('feriadosapi-resultado')).toContainText('Conectado');
+  await expect(aba.getByTestId('feriadosapi-resultado')).toContainText(
+    'Conectado; chave salva no cofre',
+  );
+  await expect(aba.getByTestId('situacao-feriadosapi')).not.toContainText('Não configurado');
+  await expect(aba.getByTestId('buscar-na-api')).toBeEnabled();
 
-  // Salvar do diálogo grava todas as abas: a chave vai ao cofre (do e2e, em memória). O
-  // padrão de um banco novo exige estes campos; a chave digitada continua na aba Feriados.
+  // Salvar do diálogo grava as outras abas; o padrão de um banco novo exige estes campos.
   const dialogo = page.locator('app-settings-dialog');
   const padrao = dialogo.locator('#form-padrao');
   await preencherColaborador(dialogo, 'Fulano');

@@ -14,6 +14,7 @@ import {
   situacaoDoExistente,
   textoDaLinha,
 } from './import-dialog';
+import { textoDoToast } from '../../testing/toast';
 
 const EXISTENTE = '16-10-2026 a 15-11-2026';
 
@@ -154,7 +155,7 @@ describe('ImportDialogComponent', () => {
     confirmar().click();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(el.querySelector('[role="alert"]')?.textContent).toContain('banco fechado');
+      expect(textoDoToast()).toContain('banco fechado');
     });
     expect(api.importar).toHaveBeenCalledWith([]);
     expect(confirmar().disabled).toBe(false);

@@ -64,15 +64,28 @@ describe('Aba Feriados: chave da feriadosapi (RF28, RN37)', () => {
     expect(document.body.textContent).toContain('municípios do interior exigem plano pago');
   });
 
-  it('Testar usa a chave digitada sem gravar; Salvar do diálogo grava e libera o Buscar (RF28)', async () => {
-    const { fixture, api, porId, digitar, atualizar } = await montar();
+  it('Testar que conecta grava a chave e libera o Buscar; recusada não grava (RF28)', async () => {
+    const { api, porId, digitar, atualizar } = await montar();
+    api.testarChaveFeriados.mockRejectedValueOnce(new Error('Chave inválida'));
+    digitar('feriadosapi-chave', 'chave-ruim');
+    porId('feriadosapi-testar')!.click();
+    await atualizar();
+    expect(api.salvarChaveFeriados).not.toHaveBeenCalled();
+    expect((porId('buscar-na-api') as HTMLButtonElement).disabled).toBe(true);
+
     digitar('feriadosapi-chave', 'minha-chave');
     porId('feriadosapi-testar')!.click();
     await atualizar();
     expect(api.testarChaveFeriados).toHaveBeenCalledWith('minha-chave');
-    expect(porId('feriadosapi-resultado')!.textContent).toContain('Conectado');
-    expect(api.salvarChaveFeriados).not.toHaveBeenCalled();
+    expect(api.salvarChaveFeriados).toHaveBeenCalledWith('minha-chave');
+    expect(porId('feriadosapi-resultado')!.textContent).toContain('chave salva no cofre');
+    expect(porId('situacao-feriadosapi')!.textContent).toContain('Chave salva');
+    expect((porId('buscar-na-api') as HTMLButtonElement).disabled).toBe(false);
+  });
 
+  it('Salvar do diálogo grava a chave digitada e libera o Buscar (RF28)', async () => {
+    const { fixture, api, porId, digitar, atualizar } = await montar();
+    digitar('feriadosapi-chave', 'minha-chave');
     await fixture.componentInstance.salvar();
     await atualizar();
     expect(api.salvarChaveFeriados).toHaveBeenCalledWith('minha-chave');

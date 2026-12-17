@@ -6,6 +6,7 @@ import { TimesheetApi } from '../../core/timesheet-api';
 import { JQL_PADRAO, apiFalsa, configJira, situacaoJira } from '../../testing/painel-fixture';
 import { JiraTokenHelpDialogComponent } from '../jira/jira-token-help-dialog';
 import { JiraFormComponent } from './jira-form';
+import { textoDoToast } from '../../testing/toast';
 
 async function montar(api = apiFalsa(), confirma = true) {
   TestBed.configureTestingModule({
@@ -143,7 +144,7 @@ describe('JiraFormComponent', () => {
     outro.clicar('remover-token');
     await vi.waitFor(() => {
       outro.fixture.detectChanges();
-      expect(outro.el.querySelector('[role="alert"]')?.textContent).toContain('cofre trancado');
+      expect(textoDoToast()).toContain('cofre trancado');
     });
   });
 

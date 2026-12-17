@@ -5,6 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 
 import { Cliente, ModeloEmail, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
+import { Toast } from '../../core/toast';
 import { confirmar } from '../../shared/ui/ts-confirm-dialog';
 import { TsCellDef, TsColumn, TsDataTableComponent } from '../../shared/ui/ts-data-table';
 import { TsStatusChipComponent } from '../../shared/ui/ts-status-chip';
@@ -122,6 +123,7 @@ import { DadosModeloEmail, ModeloEmailFormDialogComponent } from './modelo-email
 })
 export class ModelosEmailFormComponent {
   private readonly api = inject(TimesheetApi);
+  private readonly toast = inject(Toast);
   private readonly dialog = inject(MatDialog);
 
   protected readonly colunas: TsColumn<ModeloEmail>[] = [
@@ -182,9 +184,10 @@ export class ModelosEmailFormComponent {
     }
     try {
       await this.api.excluirModeloEmail(m.id);
+      this.toast.sucesso(`Modelo ${m.nome} excluído`);
       await this.recarregar();
     } catch (e) {
-      this.erro.set(mensagemDeErro(e));
+      this.toast.erro(e);
     }
   }
 

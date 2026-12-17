@@ -24,6 +24,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { catchError, debounceTime, from, map, of, startWith, switchMap } from 'rxjs';
 
 import { ConfigPadrao, RotuloPadrao, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
+import { Toast } from '../../core/toast';
 import { corDoCanto, imagemDaAreaDeTransferencia, logoComoDataUrl } from '../../shared/imagem';
 import { TsListEditorComponent } from '../../shared/ui/ts-list-editor';
 import { ClienteStore } from '../clientes/cliente-store';
@@ -128,6 +129,7 @@ export function corHex(texto: string): string | null {
 })
 export class SettingsDialogComponent {
   private readonly api = inject(TimesheetApi);
+  private readonly toast = inject(Toast);
   private readonly store = inject(PeriodStore);
   private readonly ref = inject<MatDialogRef<SettingsDialogComponent, ConfigPadrao>>(MatDialogRef);
   private readonly dados = inject<DadosConfiguracoes | null>(MAT_DIALOG_DATA, { optional: true });
@@ -298,20 +300,20 @@ export class SettingsDialogComponent {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.aba.set(ABAS.indexOf('padrao'));
-      this.erro.set('Corrija os campos destacados.');
+      this.toast.aviso('Corrija os campos destacados.');
       return;
     }
     const colaborador = this.colaborador();
     const motivo = colaborador?.problema() ?? '';
     if (motivo) {
       this.aba.set(ABAS.indexOf('colaborador'));
-      this.erro.set(motivo);
+      this.toast.aviso(motivo);
       return;
     }
     const notificacoes = this.notificacoes();
     if (notificacoes && !notificacoes.valido()) {
       this.aba.set(ABAS.indexOf('notificacoes'));
-      this.erro.set('Corrija o horário do lembrete.');
+      this.toast.aviso('Corrija o horário do lembrete.');
       return;
     }
     this.ocupado.set(true);
@@ -350,7 +352,7 @@ export class SettingsDialogComponent {
       await this.store.padraoSalvo(salvo);
       this.ref.close(salvo);
     } catch (e) {
-      this.erro.set(mensagemDeErro(e));
+      this.toast.erro(e);
     } finally {
       this.ocupado.set(false);
     }

@@ -50,13 +50,13 @@ test('clientes: cada um com padrão, período e planilhas; lembrado ao reabrir; 
   await expect(dialogo.getByTestId('cliente-Cliente 1')).toContainText('1 planilha');
   await dialogo.getByTestId('novo-cliente').fill('XYZ');
   await dialogo.getByRole('button', { name: 'Incluir' }).click();
-  await expect(dialogo.getByText('XYZ incluído e selecionado')).toBeVisible();
+  await expect(page.getByTestId('toast').last()).toContainText('XYZ incluído e selecionado');
   await expect(dialogo.getByTestId('cliente-XYZ')).toContainText('Selecionado');
 
   // Nome repetido, sem diferenciar maiúsculas: recusado pelo Go.
   await dialogo.getByTestId('novo-cliente').fill('xyz');
   await dialogo.getByRole('button', { name: 'Incluir' }).click();
-  await expect(dialogo.getByRole('alert')).toContainText('já existe');
+  await expect(page.getByTestId('toast').last()).toContainText('já existe');
   await dialogo.getByRole('button', { name: 'Fechar' }).click();
   await expect(page.getByText('Nenhuma planilha ainda')).toBeVisible();
   await expect(comboCliente(page)).toContainText('XYZ');
@@ -94,7 +94,7 @@ test('clientes: cada um com padrão, período e planilhas; lembrado ao reabrir; 
   const confirmacao = page.locator('ts-confirm-dialog');
   await expect(confirmacao).toContainText('1 planilha com todos os lançamentos');
   await confirmacao.getByRole('button', { name: 'Excluir' }).click();
-  await expect(dialogo.getByText('XYZ excluído')).toBeVisible();
+  await expect(page.getByTestId('toast').last()).toContainText('XYZ excluído');
   await expect(dialogo.getByRole('button', { name: 'Excluir Cliente 1' })).toBeDisabled();
   await dialogo.getByRole('button', { name: 'Fechar' }).click();
   await expect(comboCliente(page)).toContainText('Cliente 1');
@@ -113,7 +113,7 @@ test('clientes: renomear aparece no combobox e no nome do xlsx exportado (RN08)'
   await expect(dialogo.getByTestId('cliente-ABC')).toBeVisible();
   await dialogo.getByTestId('novo-cliente').fill('DEF');
   await dialogo.getByRole('button', { name: 'Incluir' }).click();
-  await expect(dialogo.getByText('DEF incluído e selecionado')).toBeVisible();
+  await expect(page.getByTestId('toast').last()).toContainText('DEF incluído e selecionado');
   await dialogo.getByRole('button', { name: 'Fechar' }).click();
 
   await escolherCliente(page, 'ABC');
@@ -142,7 +142,7 @@ test('projetos: cada um exporta com o próprio modelo de nome (RN30)', async ({ 
   await expect(dialogo.getByTestId('cliente-Projeto A')).toBeVisible();
   await dialogo.getByTestId('novo-cliente').fill('Projeto B');
   await dialogo.getByRole('button', { name: 'Incluir' }).click();
-  await expect(dialogo.getByText('Projeto B incluído e selecionado')).toBeVisible();
+  await expect(page.getByTestId('toast').last()).toContainText('Projeto B incluído e selecionado');
   await dialogo.getByRole('button', { name: 'Fechar' }).click();
 
   // Projeto B: modelo com o mês do fim; modelo inválido mostra o motivo e não salva.

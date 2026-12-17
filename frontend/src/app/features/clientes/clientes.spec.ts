@@ -9,6 +9,7 @@ import { apiFalsa, clientes } from '../../testing/painel-fixture';
 import { ClientSelectComponent } from './client-select';
 import { ClienteStore } from './cliente-store';
 import { ClientesDialogComponent } from './clientes-dialog';
+import { textoDoToast } from '../../testing/toast';
 
 const dois = () =>
   clientes([
@@ -92,7 +93,7 @@ describe('ClientesDialogComponent', () => {
     await vi.waitFor(() => expect(api.selecionarCliente).toHaveBeenCalledWith(2));
     expect(api.criarCliente).toHaveBeenCalledWith('DEF', true);
     fixture.detectChanges();
-    expect(el.textContent).toContain('DEF incluído e selecionado');
+    expect(textoDoToast()).toContain('DEF incluído e selecionado');
   });
 
   it('inclui em branco quando desmarca a cópia', async () => {
@@ -117,7 +118,7 @@ describe('ClientesDialogComponent', () => {
     botao(el, 'Incluir').click();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(el.querySelector('[role="alert"]')?.textContent).toContain('já existe');
+      expect(textoDoToast()).toContain('já existe');
     });
   });
 
@@ -149,7 +150,7 @@ describe('ClientesDialogComponent', () => {
     await vi.waitFor(() => expect(api.excluirCliente).toHaveBeenCalledWith(2));
     expect(dialog.open.mock.calls[0][1].data.mensagem).toContain('1 planilha com todos');
     fixture.detectChanges();
-    expect(el.textContent).toContain('XYZ excluído');
+    expect(textoDoToast()).toContain('XYZ excluído');
     expect(el.querySelector('[data-testid="cliente-XYZ"]')).toBeNull();
   });
 
