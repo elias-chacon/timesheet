@@ -102,3 +102,13 @@ body {
     padding: 0;
   }
 }
+
+// Configurações (abas num diálogo): um scroll só, o do mat-dialog-content. A
+// aba ativa do mat-tab-group também é um contêiner com overflow: auto e, com
+// as margens do primeiro e do último título, passava alguns px da própria
+// altura e mostrava uma segunda barra (relato do usuário, 2026-12-17).
+// Duas classes, como a regra do Material que põe overflow: auto na aba ativa.
+app-settings-dialog .mat-mdc-tab-body.mat-mdc-tab-body-active,
+app-settings-dialog .mat-mdc-tab-body.mat-mdc-tab-body-active > .mat-mdc-tab-body-content {
+  overflow: visible;
+}

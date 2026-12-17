@@ -1,5 +1,11 @@
+// Um scroll só, o do conteúdo: o diálogo tem altura máxima da janela e o
+// corpo ocupa o que sobra entre o título e os botões, rolando por dentro. O
+// mínimo de 420 px evita o diálogo pular de altura entre as abas, mas cede em
+// janela baixa (antes ele vencia o limite e o diálogo inteiro rolava também).
 .corpo {
-  min-height: 420px;
+  flex: 1 1 auto;
+  min-height: min(420px, calc(100vh - 220px));
+  max-height: none;
 }
 
 h3 {

@@ -298,3 +298,48 @@ test('barra da tabela: combobox, botões e título não se sobrepõem, nem na la
     }
   }
 });
+
+test('Configurações em janela baixa: um scroll só, o do conteúdo', async ({ app }) => {
+  const { page } = app;
+  // Janela baixa como a do relato (≈ 630 px de altura) e mais baixa ainda, pelo
+  // DevTools do WebView2.
+  const cdp = await page.context().newCDPSession(page);
+  const janela = (height: number) =>
+    cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 900,
+      height,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+  try {
+    await janela(630);
+    const dialogo = await abrirConfiguracoes(page);
+    for (const altura of [630, 480]) {
+      await janela(altura);
+      for (const aba of ['Jira', 'Feriados', 'Notificações', 'Padrão da planilha']) {
+        await dialogo.getByRole('tab', { name: aba }).click();
+        // Quem rola: elementos com overflow auto/scroll e conteúdo maior que a caixa.
+        const rolam = await dialogo.evaluate((el) => {
+          const superficie = el.closest('.mat-mdc-dialog-surface')!;
+          return [superficie, ...superficie.querySelectorAll('*')]
+            .filter((n) => {
+              const oy = getComputedStyle(n).overflowY;
+              // Abas guardadas (preserveContent) ficam fora da tela, invisíveis.
+              const visivel = n.checkVisibility({ visibilityProperty: true });
+              return (
+                visivel && (oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight + 1
+              );
+            })
+            .map((n) => n.tagName.toLowerCase());
+        });
+        expect(rolam, `aba ${aba} com ${altura} px`).toEqual(['mat-dialog-content']);
+        if (aba === 'Jira' && altura === 630 && process.env.CAPTURA) {
+          await page.screenshot({ path: process.env.CAPTURA });
+        }
+      }
+      await expect(dialogo.getByRole('button', { name: 'Salvar', exact: true })).toBeInViewport();
+    }
+  } finally {
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+  }
+});
