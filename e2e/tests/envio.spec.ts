@@ -204,6 +204,58 @@ function enviadaPara(app: AppEmExecucao): string {
   }
 }
 
+const SVG_ASSINATURA =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><rect width="120" height="40" fill="#0b1641"/><circle cx="20" cy="20" r="12" fill="#f58220"/></svg>';
+
+test('Modelo de e-mail: SVG colado ou escolhido vira PNG e continua depois de salvar (RN47)', async ({
+  app,
+}) => {
+  const { page } = app;
+  const dialogo = await abrirColaborador(page);
+  const secao = dialogo.locator('app-modelos-email-form');
+  await secao.getByRole('button', { name: 'Novo modelo' }).click();
+  const form = page.locator('app-modelo-email-form-dialog');
+  await form.getByLabel('Nome do modelo').fill('Assinatura');
+  const corpo = form.getByRole('textbox', { name: 'Corpo do e-mail' });
+  await corpo.click();
+  await page.keyboard.type('Atenciosamente');
+
+  // Colar HTML de assinatura com SVG embutido (ex.: copiado do webmail).
+  const html = `<p><img width="120" src="data:image/svg+xml;base64,${Buffer.from(SVG_ASSINATURA).toString('base64')}"></p>`;
+  await corpo.evaluate((alvo, h) => {
+    const dados = new DataTransfer();
+    dados.setData('text/html', h);
+    alvo.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: dados, bubbles: true, cancelable: true }),
+    );
+  }, html);
+  // Arquivo .svg pelo botão de imagem.
+  const escolha = page.waitForEvent('filechooser');
+  await form.locator('.ql-image').click();
+  await (
+    await escolha
+  ).setFiles({
+    name: 'assinatura.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(SVG_ASSINATURA),
+  });
+  const imagens = corpo.locator('img');
+  await expect(imagens).toHaveCount(2);
+  await expect(imagens.nth(0)).toHaveAttribute('src', /^data:image\/png;base64,/);
+  await expect(imagens.nth(1)).toHaveAttribute('src', /^data:image\/png;base64,/);
+  await expect(form.locator('.ts-html-editor-erro')).toHaveCount(0);
+
+  await form.getByRole('button', { name: 'Salvar' }).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByTestId('toast').last()).toContainText('Modelo Assinatura salvo');
+
+  // Reaberto: as duas imagens voltam ao editor.
+  await secao.getByRole('button', { name: 'Editar Assinatura' }).click();
+  await expect(corpo.locator('img')).toHaveCount(2);
+  await expect(corpo.locator('img').first()).toHaveAttribute('src', /^data:image\/png;base64,/);
+  await form.getByRole('button', { name: 'Cancelar' }).click();
+});
+
 test('Exportar período encerrado: abre o e-mail no programa (.eml) e Marcar como enviada (RF36, RF37, RN50, P45)', async ({
   app,
 }) => {

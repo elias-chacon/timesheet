@@ -78,6 +78,12 @@ func TestPrepararModeloEmailRecusa(t *testing.T) {
 		{"formato no nome", func(m *ModeloEmail) { m.Corpo = "<p>{nome-arquivo:slug}</p>" }, ErrModeloEmail, "não aceita formato"},
 		{"formato de data", func(m *ModeloEmail) { m.Corpo = "<p>{fim:xx}</p>" }, ErrModeloEmail, "formato de data"},
 		{"gif", func(m *ModeloEmail) { m.Corpo = `<img src="` + dataURL("image/gif", []byte("GIF89a")) + `">` }, ErrModeloEmail, "PNG ou JPEG"},
+		{"svg some no sanitizador: recusado antes", func(m *ModeloEmail) {
+			m.Corpo = `<p>Assinatura</p><img src="` + dataURL("image/svg+xml", []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`)) + `">`
+		}, ErrModeloEmail, "image/svg+xml"},
+		{"svg em texto", func(m *ModeloEmail) {
+			m.Corpo = `<p>Oi</p><img width="300" src="data:image/svg+xml;utf8,&lt;svg/&gt;">`
+		}, ErrModeloEmail, "PNG ou JPEG"},
 		{"base64 ruim", func(m *ModeloEmail) { m.Corpo = `<img src="data:image/png;base64,%%%">` }, ErrCampoObrigatorio, "corpo"},
 		{"imagem grande", func(m *ModeloEmail) {
 			m.Corpo = `<img src="` + dataURL("image/png", append(pngMin, make([]byte, MaxImagemEmail)...)) + `">`

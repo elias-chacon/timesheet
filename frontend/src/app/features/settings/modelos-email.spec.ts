@@ -142,6 +142,24 @@ describe('ModeloEmailFormDialogComponent', () => {
     fixture.detectChanges();
     expect(el.querySelector('.ts-html-editor-erro')?.textContent).toContain('não é uma imagem');
   });
+  it('editor: imagem de endereço externo sai com aviso; PNG embutido fica (RN47)', async () => {
+    const modelo: ModeloEmail = {
+      ...modeloPadrao(),
+      corpo: `<p>Oi</p><p><img src="${PNG_1X1}"><img src="https://exemplo.test/assinatura.svg"></p>`,
+    };
+    const { fixture, editor, el } = await montarFormulario({ modelo });
+    expect(editor.html()).toContain('https://exemplo.test');
+    await editor.normalizarImagens();
+    fixture.detectChanges();
+    expect(editor.html()).not.toContain('https://exemplo.test');
+    expect(editor.html()).toContain('data:image/png;base64,');
+    expect(el.querySelector('.ts-html-editor-erro')?.textContent).toContain(
+      'Imagem de endereço externo removida',
+    );
+    // Nada fora do formato: não mexe nem avisa.
+    await editor.normalizarImagens();
+    expect(editor.html()).toContain('data:image/png;base64,');
+  });
 });
 
 async function montarLista(api: Api = apiFalsa(), confirma = true) {

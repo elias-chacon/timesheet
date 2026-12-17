@@ -278,19 +278,23 @@ describe('SettingsDialogComponent', () => {
     expect(comp.logo()).toBe('');
   });
 
+  // Sem decodificador (jsdom), o <img> nunca carrega: a conversão desiste em 5 s.
   it('formato que o navegador não decodifica vira erro, sem trocar a logo', async () => {
     const { fixture, el, comp } = await montar();
     comp.escolherLogo({
       target: { files: [new File(['x'], 'a.tif', { type: 'image/tiff' })], value: 'x' },
     } as unknown as Event);
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(el.querySelector('[role="alert"]')?.textContent).toContain(
-        'Formato de imagem não reconhecido',
-      );
-    });
+    await vi.waitFor(
+      () => {
+        fixture.detectChanges();
+        expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+          'Formato de imagem não reconhecido',
+        );
+      },
+      { timeout: 8000 },
+    );
     expect(comp.logo()).toBe('');
-  });
+  }, 12_000);
 
   it('lê PNG como data URL', async () => {
     const { comp } = await montar();

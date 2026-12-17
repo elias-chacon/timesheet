@@ -12,7 +12,10 @@ import {
 } from '@angular/core';
 import type Quill from 'quill';
 
-import { logoComoDataUrl } from '../imagem';
+import { blobDaUrl, logoComoDataUrl } from '../imagem';
+
+/** O que o e-mail leva como está (domain.mimeDaImagem); o resto vira PNG. */
+const IMAGEM_DO_EMAIL = /^data:image\/(png|jpeg);base64,/;
 
 /** Barra do editor: o que o e-mail aceita (domain.politicaHTML, RF35). */
 const BARRA = [
@@ -79,6 +82,8 @@ export class TsHtmlEditorComponent implements AfterViewInit, OnDestroy {
   protected readonly erro = signal('');
   private readonly area = viewChild.required<ElementRef<HTMLDivElement>>('area');
   private quill?: Quill;
+  private quillClasse?: typeof Quill;
+  private normalizando: Promise<void> = Promise.resolve();
 
   /** Resolve quando o editor está pronto (o Quill carrega à parte, fora do pacote inicial). */
   readonly pronto: Promise<void>;
@@ -95,7 +100,14 @@ export class TsHtmlEditorComponent implements AfterViewInit, OnDestroy {
       modules: {
         toolbar: { container: BARRA, handlers: { image: () => this.escolherImagem() } },
         uploader: {
-          mimetypes: ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp'],
+          mimetypes: [
+            'image/png',
+            'image/jpeg',
+            'image/gif',
+            'image/webp',
+            'image/bmp',
+            'image/svg+xml',
+          ],
           handler: (indice: { index: number }, arquivos: File[]) =>
             void this.inserirArquivos(indice.index, arquivos),
         },
@@ -107,9 +119,17 @@ export class TsHtmlEditorComponent implements AfterViewInit, OnDestroy {
     if (this.valor()) {
       quill.clipboard.dangerouslyPasteHTML(this.valor(), 'silent');
     }
-    quill.on('text-change', () => this.mudou.emit(this.html()));
+    quill.on('text-change', (_delta, _antes, origem) => {
+      this.mudou.emit(this.html());
+      // Colar ou arrastar HTML traz <img> de qualquer tipo (SVG de assinatura,
+      // link externo): converte já, para não sumir ao salvar (RN47).
+      if (origem === 'user') {
+        void this.normalizarImagens();
+      }
+    });
     quill.root.addEventListener('focus', () => this.focado.emit());
     this.quill = quill;
+    this.quillClasse = QuillClasse;
     this.avisarPronto();
   }
 
@@ -160,5 +180,65 @@ export class TsHtmlEditorComponent implements AfterViewInit, OnDestroy {
         this.erro.set(e instanceof Error ? e.message : String(e));
       }
     }
+  }
+
+  /**
+   * Deixa toda imagem do corpo como o e-mail leva: PNG ou JPG embutido (RN47).
+   * SVG, GIF, WebP e blob: viram PNG; link externo (http, cid…) sai, com aviso,
+   * pois o e-mail não busca imagem fora. O formulário espera isto antes de salvar.
+   */
+  normalizarImagens(): Promise<void> {
+    this.normalizando = this.normalizando.then(() => this.converterImagens());
+    return this.normalizando;
+  }
+
+  private async converterImagens(): Promise<void> {
+    const quill = this.quill;
+    const Classe = this.quillClasse;
+    if (!quill || !Classe) {
+      return;
+    }
+    const fora = Array.from(quill.root.querySelectorAll('img')).filter(
+      (img) => !IMAGEM_DO_EMAIL.test(img.getAttribute('src') ?? ''),
+    );
+    if (fora.length === 0) {
+      return;
+    }
+    let externas = 0;
+    let falha = '';
+    for (const img of fora) {
+      const blot = Classe.find(img);
+      if (!blot || blot instanceof Classe) {
+        continue;
+      }
+      const indice = quill.getIndex(blot);
+      const src = img.getAttribute('src') ?? '';
+      const largura = img.getAttribute('width');
+      let url = '';
+      if (/^(data|blob):/i.test(src)) {
+        try {
+          url = await logoComoDataUrl(await blobDaUrl(src));
+        } catch (e) {
+          falha = e instanceof Error ? e.message : String(e);
+        }
+      } else {
+        externas += 1;
+      }
+      quill.deleteText(indice, 1, 'silent');
+      if (url) {
+        quill.insertEmbed(indice, 'image', url, 'silent');
+        if (largura) {
+          quill.formatText(indice, 1, { width: largura }, 'silent');
+        }
+      }
+    }
+    if (externas > 0) {
+      falha =
+        externas === 1
+          ? 'Imagem de endereço externo removida: o e-mail não busca imagem fora. Insira o arquivo pelo botão de imagem.'
+          : `${externas} imagens de endereço externo removidas: o e-mail não busca imagem fora. Insira os arquivos pelo botão de imagem.`;
+    }
+    this.erro.set(falha);
+    this.mudou.emit(this.html());
   }
 }

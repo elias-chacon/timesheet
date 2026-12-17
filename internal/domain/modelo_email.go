@@ -100,6 +100,11 @@ func PrepararModeloEmail(m ModeloEmail) (ModeloEmail, error) {
 	if len(m.Corpo) > MaxCorpoEmail*2 { // base64 ocupa mais: corta antes de analisar
 		return ModeloEmail{}, fmt.Errorf("%w: corpo acima de 10 MB", ErrModeloEmail)
 	}
+	// O sanitizador tira em silêncio a imagem embutida que não conhece (SVG):
+	// recusa antes, para o usuário não perder a imagem sem saber (RN47).
+	if err := conferirTiposDeImagem(m.Corpo); err != nil {
+		return ModeloEmail{}, err
+	}
 	corpo, imagens, err := separarImagens(politicaHTML.Sanitize(m.Corpo))
 	if err != nil {
 		return ModeloEmail{}, err
@@ -156,6 +161,19 @@ func separarImagens(corpo string) (string, []ImagemEmail, error) {
 		return ""
 	})
 	return corpo, imagens, nil
+}
+
+var reImgDataTipo = regexp.MustCompile(`(?i)<img\b[^>]*\ssrc="data:(image/[a-z0-9+.-]+)`)
+
+// conferirTiposDeImagem recusa imagem embutida que não seja PNG ou JPEG pelo
+// tipo declarado (o conteúdo é conferido depois, em separarImagens).
+func conferirTiposDeImagem(corpo string) error {
+	for _, m := range reImgDataTipo.FindAllStringSubmatch(corpo, -1) {
+		if tipo := strings.ToLower(m[1]); tipo != "image/png" && tipo != "image/jpeg" {
+			return fmt.Errorf("%w: imagem precisa ser PNG ou JPEG (veio %s); insira de novo pelo botão de imagem, que converte", ErrModeloEmail, tipo)
+		}
+	}
+	return nil
 }
 
 func mimeDaImagem(b []byte) (string, bool) {

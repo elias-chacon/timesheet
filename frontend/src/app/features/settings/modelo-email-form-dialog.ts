@@ -363,6 +363,8 @@ export class ModeloEmailFormDialogComponent {
     }
     this.ocupado.set(true);
     try {
+      // Imagem colada ou arrastada (SVG, link externo) ainda em conversão: espera (RN47).
+      await this.editor().normalizarImagens();
       const salvo = await this.api.salvarModeloEmail({
         id: this.original?.id ?? 0,
         ...this.form.getRawValue(),

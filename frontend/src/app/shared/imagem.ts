@@ -6,6 +6,9 @@ const LADO_MAXIMO = 1024;
 
 const TIPOS_ACEITOS = ['image/png', 'image/jpeg'];
 
+/** Imagem que não carrega nem falha (arquivo estranho) não trava a tela. */
+const ESPERA_DECODIFICAR_MS = 5000;
+
 /** Imagem da área de transferência (Ctrl+V), vinda de navegador, Paint, captura ou arquivo copiado. */
 export function imagemDaAreaDeTransferencia(dados: DataTransfer | null): File | null {
   for (const item of Array.from(dados?.items ?? [])) {
@@ -18,7 +21,7 @@ export function imagemDaAreaDeTransferencia(dados: DataTransfer | null): File | 
 
 /**
  * Lê a imagem como data URL PNG ou JPG até MAX_LOGO_BYTES. Outros formatos
- * (BMP, GIF, WebP…) e imagens grandes demais são redesenhados em PNG com lado
+ * (SVG, BMP, GIF, WebP…) e imagens grandes demais são redesenhados em PNG com lado
  * de até 1024 px. Recusa o que não for imagem.
  */
 export async function logoComoDataUrl(arquivo: Blob): Promise<string> {
@@ -45,24 +48,83 @@ function lerComoDataUrl(arquivo: Blob): Promise<string> {
 }
 
 async function redesenharEmPng(arquivo: Blob): Promise<Blob> {
-  let bitmap: ImageBitmap;
-  try {
-    bitmap = await createImageBitmap(arquivo);
-  } catch {
-    throw new Error('Formato de imagem não reconhecido.');
-  }
-  const escala = Math.min(1, LADO_MAXIMO / Math.max(bitmap.width, bitmap.height));
+  const { fonte, largura, altura, fechar } = await decodificar(arquivo);
+  const escala = Math.min(1, LADO_MAXIMO / Math.max(largura, altura));
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(bitmap.width * escala));
-  canvas.height = Math.max(1, Math.round(bitmap.height * escala));
-  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
+  canvas.width = Math.max(1, Math.round(largura * escala));
+  canvas.height = Math.max(1, Math.round(altura * escala));
+  canvas.getContext('2d')?.drawImage(fonte, 0, 0, canvas.width, canvas.height);
+  fechar();
   return new Promise((resolve, reject) =>
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error('Não foi possível converter a imagem.'))),
       'image/png',
     ),
   );
+}
+
+interface Decodificada {
+  fonte: CanvasImageSource;
+  largura: number;
+  altura: number;
+  fechar: () => void;
+}
+
+/**
+ * Decodifica para desenhar no canvas. SVG (assinatura de e-mail, logo
+ * vetorial) não passa pelo createImageBitmap do Chromium: vai por <img>, com
+ * 300 × 150 quando o SVG não diz o tamanho, como o navegador faz.
+ */
+async function decodificar(arquivo: Blob): Promise<Decodificada> {
+  if (arquivo.type !== 'image/svg+xml') {
+    try {
+      const bitmap = await createImageBitmap(arquivo);
+      return {
+        fonte: bitmap,
+        largura: bitmap.width,
+        altura: bitmap.height,
+        fechar: () => bitmap.close(),
+      };
+    } catch {
+      // segue pelo <img>, que entende mais formatos
+    }
+  }
+  const url = URL.createObjectURL(arquivo);
+  const img = new Image();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const desistir = setTimeout(
+        () => reject(new Error('Formato de imagem não reconhecido.')),
+        ESPERA_DECODIFICAR_MS,
+      );
+      img.onload = () => {
+        clearTimeout(desistir);
+        resolve();
+      };
+      img.onerror = () => {
+        clearTimeout(desistir);
+        reject(new Error('Formato de imagem não reconhecido.'));
+      };
+      img.src = url;
+    });
+  } catch (e) {
+    URL.revokeObjectURL(url);
+    throw e;
+  }
+  return {
+    fonte: img,
+    largura: img.naturalWidth || 300,
+    altura: img.naturalHeight || 150,
+    fechar: () => URL.revokeObjectURL(url),
+  };
+}
+
+/** Data URL (data: ou blob:) como arquivo, para converter com logoComoDataUrl. */
+export async function blobDaUrl(url: string): Promise<Blob> {
+  const blob = await (await fetch(url)).blob();
+  // data:image/svg+xml;utf8,<svg…> chega como text/plain em alguns navegadores.
+  const tipo = /^data:(image\/[a-z+.-]+)[;,]/i.exec(url)?.[1];
+  return tipo && blob.type !== tipo ? new Blob([blob], { type: tipo }) : blob;
 }
 
 /** Cor (#RRGGBB) do pixel do canto superior esquerdo da imagem; transparente conta como branco. */
