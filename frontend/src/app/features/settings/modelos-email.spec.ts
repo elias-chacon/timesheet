@@ -10,6 +10,9 @@ import { ModelosEmailFormComponent } from './modelos-email-form';
 
 type Api = ReturnType<typeof apiFalsa>;
 
+// O Quill carrega sob demanda e a prévia espera 300 ms: na suíte inteira, 5 s não bastam.
+vi.setConfig({ testTimeout: 15_000 });
+
 const PNG_1X1 =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 

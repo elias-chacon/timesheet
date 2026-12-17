@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"sync"
 
 	"github.com/elias-chacon/timesheet/internal/domain"
@@ -122,17 +121,10 @@ func (s *EnvioService) TestarConexao(ctx context.Context, e Envio, senha string)
 	defer cancelar()
 	err = s.testar(ctx, email.Servidor{Host: pronto.Servidor, Porta: pronto.Porta, Seguranca: pronto.Seguranca,
 		Usuario: pronto.Usuario, Senha: senha})
-	switch {
-	case err == nil:
-		return "Conectado", nil
-	case errors.Is(err, email.ErrAutenticacao):
-		return "", errors.New("Usuário ou senha inválidos")
-	case errors.Is(err, email.ErrCifra):
-		return "", errors.New("O servidor não aceitou conexão cifrada (confira a segurança e a porta)")
-	case errors.Is(err, email.ErrSemResposta):
-		return "", errors.New("Servidor SMTP sem resposta (confira o nome, a porta e a rede)")
+	if err != nil {
+		return "", errors.New(mensagemSMTP(err))
 	}
-	return "", errors.New(strings.TrimPrefix(err.Error(), "falha no SMTP: "))
+	return "Conectado", nil
 }
 
 func configDe(e Envio) domain.ConfigEnvio {

@@ -18,6 +18,8 @@ import {
   Envio,
   envioVazio,
   ModeloEmail,
+  ResultadoEnvio,
+  envioFechado,
 } from '../core/timesheet-api';
 
 /** Linha de teste com os campos que a tela usa. */
@@ -333,6 +335,11 @@ export function modeloPadrao(): ModeloEmail {
   };
 }
 
+/** Resultado de exportação sem e-mail pedido. */
+export function semEnvio(): ResultadoEnvio {
+  return { para: '', enviado: false, aberto: false, erro: '' };
+}
+
 /** TimesheetApi falso, com respostas configuráveis por teste. */
 export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
   return {
@@ -514,11 +521,14 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
     opcaoExportacao: vi.fn().mockResolvedValue({
       exportarAno: false,
       abas: ['16-10-2026 a 15-11-2026', '16-09-2026 a 15-10-2026'],
+      envio: envioFechado(),
     }),
+    marcarEnviada: vi.fn().mockResolvedValue(undefined),
     exportarPlanilha: vi.fn().mockResolvedValue({
       cancelado: false,
       caminho: 'C:/Docs/timesheet-2026-10-16-ate-11-15-fulano-de-tal-PC-01.xlsx',
       arquivo: 'timesheet-2026-10-16-ate-11-15-fulano-de-tal-PC-01.xlsx',
+      envio: semEnvio(),
     }),
     mostrarNaPasta: vi.fn().mockResolvedValue(undefined),
     previaDoNome: vi
@@ -551,6 +561,7 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
       cancelado: false,
       caminho: 'C:/Docs/fechado.xlsx',
       arquivo: 'fechado.xlsx',
+      envio: semEnvio(),
     }),
     clientes: vi.fn().mockResolvedValue(clientes()),
     selecionarCliente: vi

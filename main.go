@@ -53,11 +53,14 @@ func main() {
 	var fonteFeriados app.FonteFeriados = app.FonteFeriadosE2E{Agora: time.Now}
 	var cofreSMTP app.CofreChave = &app.CofreChaveE2E{}
 	testarSMTP := app.TestarSMTP(app.TestarSMTPE2E) // e2e não usa rede nem cofre real
+	enviarSMTP := app.EnviarSMTPE2E(os.Getenv)      // e2e grava o e-mail na pasta do teste
+	abrirEmail := app.AbrirNoProgramaE2E(os.Getenv) // e2e não abre o programa de e-mail
 	abrirURL := func(string) error { return nil }   // e2e não abre o navegador
 	if !e2e {
 		cofre, fonteJira = app.NewCofreKeyring(), jira.Novo()
 		cofreChave, fonteFeriados = app.NewCofreChaveKeyring(), feriadosapi.Novo()
-		cofreSMTP, testarSMTP = app.NewCofreSMTPKeyring(), email.Testar
+		cofreSMTP, testarSMTP, enviarSMTP = app.NewCofreSMTPKeyring(), email.Testar, email.Enviar
+		abrirEmail = func(caminho string) error { return application.Get().Browser.OpenFile(caminho) }
 		abrirURL = func(url string) error { return application.Get().Browser.OpenURL(url) }
 		bandeja = app.NewBandejaWails(iconeApp,
 			func() map[string]func() { return app.AcaoDoMenu(desktop) },
@@ -104,7 +107,7 @@ func main() {
 					PromptForSingleSelection()
 			}),
 			time.Now)),
-		application.NewService(app.NewExportacaoService(banco,
+		application.NewService(app.ComEnvio(app.NewExportacaoService(banco,
 			app.EscolhaDeArquivo(os.Getenv, func(nome, dir string) (string, error) {
 				return application.Get().Dialog.SaveFile().
 					SetFilename(nome).
@@ -115,7 +118,8 @@ func main() {
 					PromptForSingleSelection()
 			}),
 			func(caminho string) error { return application.Get().Env.OpenFileManager(caminho, true) },
-			os.Hostname, time.Now)),
+			os.Hostname, time.Now),
+			app.EnvioDoEmail{Cofre: cofreSMTP, Enviar: enviarSMTP, Abrir: abrirEmail})),
 	}
 	if servicoDeToast != nil {
 		servicos = append(servicos, application.NewService(servicoDeToast))

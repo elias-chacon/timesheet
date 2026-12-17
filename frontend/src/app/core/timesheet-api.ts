@@ -45,6 +45,8 @@ import {
   LembreteService,
   Linha,
   OpcaoExportacao as OpcaoExportacaoGo,
+  OpcaoEnvio as OpcaoEnvioGo,
+  DestinatarioEnvio,
   PadraoService,
   Painel as PainelGo,
   PlanilhaService,
@@ -86,7 +88,9 @@ export type {
   SugestaoTicket,
   ConfigSistema,
   DiaDeHoje,
+  ResultadoEnvio,
   ResultadoExportacao,
+  DestinatarioEnvio,
   DiaPainel,
   IndicadoresPainel,
   Linha,
@@ -186,8 +190,24 @@ export function avisoDeFeriados(r: ResultadoFeriados, inicio = ''): string {
   return inicio ? `${inicio}: ${texto}` : texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
-/** Modal "Exportar xlsx" (RF27): escolha gravada e abas do ano, a aberta primeiro (RN36). */
-export type OpcaoExportacao = Omit<OpcaoExportacaoGo, 'abas'> & { abas: string[] };
+/**
+ * Modal "Exportar xlsx" (RF27): escolha gravada, abas do ano, a aberta primeiro
+ * (RN36), e a seção Enviar por e-mail do período encerrado (RF36).
+ */
+export type OpcaoExportacao = Omit<OpcaoExportacaoGo, 'abas' | 'envio'> & {
+  abas: string[];
+  envio: OpcaoEnvio;
+};
+
+/** Seção Enviar por e-mail (RF36): destinatários do cliente, o principal primeiro. */
+export type OpcaoEnvio = Omit<OpcaoEnvioGo, 'destinatarios'> & {
+  destinatarios: DestinatarioEnvio[];
+};
+
+/** Sem seção de envio: período em aberto (RN48). */
+export function envioFechado(): OpcaoEnvio {
+  return { encerrado: false, modo: '', destinatarios: [], motivo: '' };
+}
 
 /** Padrão da planilha com listas sempre presentes. */
 export type ConfigPadrao = Omit<ConfigPadraoGo, 'rotulos' | 'projetosSistemas'> & {
@@ -278,7 +298,14 @@ export interface ModeloEmail extends Omit<ModeloEmailGo, 'clientes'> {
 }
 
 /** Campos do Assunto e do Corpo do modelo de e-mail (RN45), na ordem de domain.CamposDoEmail. */
-export const CAMPOS_DO_EMAIL = ['nome-colaborador', 'nome-arquivo', 'inicio', 'fim'] as const;
+export const CAMPOS_DO_EMAIL = [
+  'nome-colaborador',
+  'nome-arquivo',
+  'inicio',
+  'fim',
+  'cliente',
+  'nome-destinatario',
+] as const;
 
 function modeloDoGo(m: ModeloEmailGo): ModeloEmail {
   return { ...m, clientes: m.clientes ?? [] };
@@ -458,15 +485,29 @@ export class TimesheetApi {
   /** Escolha gravada do cliente e abas do ano da planilha, para o modal (RF27, RN36). */
   async opcaoExportacao(planilhaId: number): Promise<OpcaoExportacao> {
     const o = await ExportacaoService.OpcaoExportacao(planilhaId);
-    return { ...o, abas: o.abas ?? [] };
+    return {
+      ...o,
+      abas: o.abas ?? [],
+      envio: { ...o.envio, destinatarios: o.envio?.destinatarios ?? [] },
+    };
   }
 
   /**
    * Grava a escolha do modal e exporta o período (RF09, RN08) ou, com ano, as
-   * abas do ano (RN36); pergunta onde gravar e cancelar não é erro.
+   * abas do ano (RN36); pergunta onde gravar e cancelar não é erro. Com
+   * destinatário (≠ 0), envia ou abre o e-mail com o xlsx (RF36, RF37).
    */
-  exportarPlanilha(planilhaId: number, ano: boolean): Promise<ResultadoExportacao> {
-    return ExportacaoService.ExportarPlanilha(planilhaId, ano);
+  exportarPlanilha(
+    planilhaId: number,
+    ano: boolean,
+    destinatarioId = 0,
+  ): Promise<ResultadoExportacao> {
+    return ExportacaoService.ExportarPlanilha(planilhaId, ano, destinatarioId);
+  }
+
+  /** "Marcar como enviada" depois de abrir o e-mail no programa (P45, RN49). */
+  marcarEnviada(planilhaId: number, para: string): Promise<void> {
+    return ExportacaoService.MarcarEnviada(planilhaId, para);
   }
 
   /** Abre o gerenciador de arquivos com o xlsx exportado selecionado. */

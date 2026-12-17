@@ -65,7 +65,7 @@ func TestExportarPlanilha(t *testing.T) {
 	pasta := t.TempDir()
 	escolha.resposta = filepath.Join(pasta, "minha") // sem extensão: acrescenta .xlsx
 
-	r, err := s.ExportarPlanilha(ctx, id, false)
+	r, err := s.ExportarPlanilha(ctx, id, false, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestExportarPlanilha(t *testing.T) {
 
 	// Segunda exportação sugere a pasta usada (último diretório lembrado).
 	escolha.resposta = ""
-	if r, err := s.ExportarPlanilha(ctx, id, false); err != nil || !r.Cancelado {
+	if r, err := s.ExportarPlanilha(ctx, id, false, 0); err != nil || !r.Cancelado {
 		t.Fatalf("cancelado = %+v, %v", r, err)
 	}
 	if escolha.dir != pasta {
@@ -118,17 +118,17 @@ func TestExportarPlanilhaRecusas(t *testing.T) {
 	ctx := context.Background()
 
 	escolha.erro = errors.New("diálogo falhou")
-	if _, err := s.ExportarPlanilha(ctx, id, false); err == nil || err.Error() != "diálogo falhou" {
+	if _, err := s.ExportarPlanilha(ctx, id, false, 0); err == nil || err.Error() != "diálogo falhou" {
 		t.Fatalf("erro do diálogo = %v", err)
 	}
 	escolha.erro, escolha.resposta = nil, filepath.Join(t.TempDir(), "pasta-que-nao-existe", "a.xlsx")
-	if _, err := s.ExportarPlanilha(ctx, id, false); err == nil {
+	if _, err := s.ExportarPlanilha(ctx, id, false, 0); err == nil {
 		t.Fatal("pasta inexistente deveria falhar")
 	}
-	if _, err := s.ExportarPlanilha(ctx, 9999, false); err == nil {
+	if _, err := s.ExportarPlanilha(ctx, 9999, false, 0); err == nil {
 		t.Fatal("planilha inexistente deveria falhar")
 	}
-	if _, err := NewExportacaoService(NewBanco(nil), escolha.escolher, nil, os.Hostname, agoraTeste).ExportarPlanilha(ctx, id, false); !errors.Is(err, errBancoFechado) {
+	if _, err := NewExportacaoService(NewBanco(nil), escolha.escolher, nil, os.Hostname, agoraTeste).ExportarPlanilha(ctx, id, false, 0); !errors.Is(err, errBancoFechado) {
 		t.Fatalf("banco fechado = %v", err)
 	}
 	_ = planilhas
@@ -194,7 +194,7 @@ func TestExportarAno(t *testing.T) {
 
 	pasta := t.TempDir()
 	escolha.resposta = filepath.Join(pasta, "ano.xlsx")
-	r, err := s.ExportarPlanilha(ctx, novembro.ID, true)
+	r, err := s.ExportarPlanilha(ctx, novembro.ID, true, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +233,7 @@ func TestExportarAno(t *testing.T) {
 
 	// Desmarcar grava e volta a uma aba.
 	escolha.resposta = filepath.Join(pasta, "uma.xlsx")
-	if r, err = s.ExportarPlanilha(ctx, novembro.ID, false); err != nil {
+	if r, err = s.ExportarPlanilha(ctx, novembro.ID, false, 0); err != nil {
 		t.Fatal(err)
 	}
 	f, err = excelize.OpenFile(r.Caminho)

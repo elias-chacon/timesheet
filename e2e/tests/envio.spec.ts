@@ -1,7 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
 import { Locator, Page } from '@playwright/test';
 
-import { expect, test } from './app';
-import { preencherColaborador } from './painel';
+import { AppEmExecucao, expect, test } from './app';
+import { criarPrimeiraPlanilha, preencherColaborador } from './painel';
 
 /** Senha que o dublê do SMTP aceita no e2e (app.SenhaSMTPE2E): sem rede nem e-mail real. */
 const SENHA_E2E = 'senha-smtp-e2e';
@@ -114,7 +118,7 @@ test('Modelos de e-mail: Padrão do banco novo; novo modelo com campo, imagem e 
   await expect(previa.locator('img')).toHaveCount(1);
 
   // Campo desconhecido: a prévia diz o motivo.
-  await form.getByLabel('Assunto').fill('{cliente}');
+  await form.getByLabel('Assunto').fill('{colaborador}');
   await expect(previa).toContainText('campo desconhecido');
   await form.getByLabel('Assunto').fill('TS {fim:mm/aaaa}');
 
@@ -143,4 +147,101 @@ test('Modelos de e-mail: Padrão do banco novo; novo modelo com campo, imagem e 
   await expect(confirmacao).toContainText('Cliente 1 fica sem modelo');
   await confirmacao.getByRole('button', { name: 'Excluir' }).click();
   await expect(secao.getByTestId('sem-modelo')).toContainText('Sem modelo: Cliente 1');
+});
+
+/**
+ * Cria a planilha do período atual pela tela e a leva um ano para trás no
+ * banco do teste (período encerrado, RN48), com colaborador com e-mail e a Ana
+ * principal do cliente 1; reabre o app. Devolve o título do período.
+ */
+async function periodoEncerrado(app: AppEmExecucao): Promise<{ page: Page; titulo: string }> {
+  await criarPrimeiraPlanilha(app.page);
+  const banco = new DatabaseSync(join(app.dados, 'Timesheet', 'timesheet.db'));
+  let titulo = '';
+  try {
+    banco.exec(`UPDATE lancamento SET data = date(data, '-1 year');
+      UPDATE planilha SET inicio = date(inicio, '-1 year'), fim = date(fim, '-1 year');
+      UPDATE colaborador SET nome = 'Fulano de Tal', email = 'fulano@exemplo.test';
+      UPDATE padrao SET projeto = 'XYZ', perfil = 'Dev';
+      INSERT INTO destinatario (id, nome, email) VALUES (1, 'Ana Souza', 'ana@exemplo.test');
+      INSERT INTO destinatario_cliente (destinatario_id, cliente_id, principal) VALUES (1, 1, 1);`);
+    const p = banco.prepare('SELECT inicio, fim FROM planilha').get() as {
+      inicio: string;
+      fim: string;
+    };
+    const br = (d: string) => d.split('-').reverse().join('-');
+    titulo = `${br(p.inicio)} a ${br(p.fim)}`;
+    banco.prepare('UPDATE planilha SET titulo = ?').run(titulo);
+  } finally {
+    banco.close();
+  }
+  const page = await app.reabrir();
+  await expect(page.getByTestId('titulo-planilha')).toHaveText(titulo);
+  return { page, titulo };
+}
+
+/** Abre o modal Exportar xlsx com o checkbox de e-mail marcado. */
+async function exportarComEmail(page: Page, rotulo: string): Promise<Locator> {
+  await page.getByRole('button', { name: 'Exportar xlsx' }).click();
+  const modal = page.locator('app-export-dialog');
+  const secao = modal.getByTestId('secao-envio');
+  await expect(secao.getByTestId('destinatario-envio')).toContainText(
+    '★ Ana Souza <ana@exemplo.test>',
+  );
+  await secao.getByRole('checkbox', { name: rotulo }).check();
+  return modal;
+}
+
+function enviadaPara(app: AppEmExecucao): string {
+  const banco = new DatabaseSync(join(app.dados, 'Timesheet', 'timesheet.db'), { readOnly: true });
+  try {
+    return (banco.prepare('SELECT enviada_para FROM planilha').get() as { enviada_para: string })
+      .enviada_para;
+  } finally {
+    banco.close();
+  }
+}
+
+test('Exportar período encerrado: abre o e-mail no programa (.eml) e Marcar como enviada (RF36, RF37, RN50, P45)', async ({
+  app,
+}) => {
+  const { page, titulo } = await periodoEncerrado(app);
+  const modal = await exportarComEmail(page, 'Abrir e-mail para');
+  await modal.getByRole('button', { name: 'Exportar e abrir e-mail' }).click();
+  await expect(modal).toHaveCount(0);
+  await expect(page.getByText('E-mail aberto no seu programa de e-mail')).toBeVisible();
+
+  // O dublê guarda o .eml que o programa de e-mail abriria (sem abrir nada).
+  const eml = readFileSync(join(app.exportacoes, 'aberto.eml'), 'utf8');
+  expect(eml).toContain('X-Unsent: 1');
+  expect(eml).toMatch(/^To: "Ana Souza" <ana@exemplo\.test>/m);
+  expect(eml).toMatch(/^From: "Fulano de Tal" <fulano@exemplo\.test>/m);
+  const [inicio, fim] = titulo.split(' a ').map((d) => d.split('-').reverse().join('-'));
+  expect(eml).toContain(`Subject: Timesheet ${inicio} a ${fim}`);
+  expect(eml).toMatch(/filename="timesheet-.*\.xlsx"/);
+  expect(enviadaPara(app)).toBe('');
+
+  await page.getByRole('button', { name: 'Marcar como enviada' }).click();
+  await expect(page.getByText('Marcada como enviada para ana@exemplo.test')).toBeVisible();
+  expect(enviadaPara(app)).toBe('ana@exemplo.test');
+});
+
+test('Exportar período encerrado por SMTP: envia com o modelo e marca; marca (RF36, RF37, RN49)', async ({
+  app,
+}) => {
+  const { page } = await periodoEncerrado(app);
+  const dialogo = await abrirColaborador(page);
+  await dialogo.getByRole('radio', { name: /Servidor SMTP/ }).check();
+  await dialogo.getByTestId('smtp-servidor').fill('smtp.exemplo.test');
+  await dialogo.getByTestId('smtp-senha').fill(SENHA_E2E);
+  await dialogo.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(dialogo).toHaveCount(0);
+
+  const modal = await exportarComEmail(page, 'Enviar para');
+  await modal.getByRole('button', { name: 'Exportar e enviar' }).click();
+  await expect(page.getByText('Exportado e enviado para ana@exemplo.test')).toBeVisible();
+  const eml = readFileSync(join(app.exportacoes, 'smtp-enviado.eml'), 'utf8');
+  expect(eml).not.toContain('X-Unsent');
+  expect(eml).toContain('Content-Type: text/html');
+  expect(enviadaPara(app)).toBe('ana@exemplo.test');
 });

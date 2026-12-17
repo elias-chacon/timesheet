@@ -12,6 +12,28 @@ import (
 	"github.com/elias-chacon/timesheet/internal/domain"
 )
 
+// DestinatariosDoCliente lista quem recebe o timesheet do cliente
+// selecionado, o principal primeiro e depois por nome (RF36); cada um traz só
+// o vínculo com esse cliente.
+func (s *Store) DestinatariosDoCliente(ctx context.Context) ([]domain.Destinatario, error) {
+	linhas, err := s.db.QueryContext(ctx, `SELECT d.id, d.nome, d.email, dc.principal
+		FROM destinatario d JOIN destinatario_cliente dc ON dc.destinatario_id = d.id
+		WHERE dc.cliente_id = ? ORDER BY dc.principal DESC, d.nome COLLATE NOCASE, d.id`, s.cliente)
+	if err != nil {
+		return nil, err
+	}
+	defer linhas.Close()
+	lista := []domain.Destinatario{}
+	for linhas.Next() {
+		d := domain.Destinatario{Clientes: []domain.VinculoDestinatario{{ClienteID: s.cliente}}}
+		if err := linhas.Scan(&d.ID, &d.Nome, &d.Email, &d.Clientes[0].Principal); err != nil {
+			return nil, err
+		}
+		lista = append(lista, d)
+	}
+	return lista, linhas.Err()
+}
+
 // Destinatarios lista todos os destinatários do app por nome, cada um com os
 // clientes amarrados (por nome do cliente). Não depende do cliente
 // selecionado (DT-24).

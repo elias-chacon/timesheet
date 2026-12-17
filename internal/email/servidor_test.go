@@ -24,6 +24,7 @@ type smtpFalso struct {
 	cfg       *tls.Config
 	implicito bool
 	semTLS    bool // não anuncia STARTTLS
+	recusar   bool // recusa todo destinatário (550)
 	usuario   string
 	senha     string
 	mu        sync.Mutex
@@ -151,6 +152,8 @@ func (f *smtpFalso) atender(c net.Conn) {
 			}
 		case strings.HasPrefix(cmd, "MAIL FROM"):
 			diz("250 ok")
+		case strings.HasPrefix(cmd, "RCPT TO") && f.recusar:
+			diz("550 5.1.1 caixa inexistente")
 		case strings.HasPrefix(cmd, "RCPT TO"):
 			f.mu.Lock()
 			f.para = append(f.para, linha[len("RCPT TO:"):])

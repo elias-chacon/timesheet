@@ -70,7 +70,7 @@ func TestPrepararModeloEmailRecusa(t *testing.T) {
 		{"nome longo", func(m *ModeloEmail) { m.Nome = strings.Repeat("n", 61) }, ErrTextoLongo, "nome"},
 		{"assunto vazio", func(m *ModeloEmail) { m.Assunto = "" }, ErrCampoObrigatorio, "assunto"},
 		{"assunto longo", func(m *ModeloEmail) { m.Assunto = strings.Repeat("a", 201) }, ErrTextoLongo, "assunto"},
-		{"campo desconhecido no assunto", func(m *ModeloEmail) { m.Assunto = "{cliente}" }, ErrModeloEmail, "assunto: "},
+		{"campo desconhecido no assunto", func(m *ModeloEmail) { m.Assunto = "{colaborador}" }, ErrModeloEmail, "assunto: "},
 		{"corpo vazio", func(m *ModeloEmail) { m.Corpo = "<p><br></p><script>x</script>" }, ErrCampoObrigatorio, "corpo"},
 		{"campo desconhecido no corpo", func(m *ModeloEmail) { m.Corpo = "<p>{nada}</p>" }, ErrModeloEmail, "campo desconhecido"},
 		{"chave sem fechar", func(m *ModeloEmail) { m.Corpo = "<p>{inicio</p>" }, ErrModeloEmail, "sem"},
@@ -115,7 +115,14 @@ func TestPreencherEmail(t *testing.T) {
 	if _, err := PreencherEmail("{x}", d, true); !errors.Is(err, ErrModeloEmail) {
 		t.Errorf("campo ruim = %v", err)
 	}
-	if len(CamposDoEmail) != 4 {
+	if len(CamposDoEmail) != 6 {
 		t.Fatal("campos")
+	}
+	d.Cliente, d.Destinatario = "ABC", "Ana"
+	if got, err := PreencherEmail("Olá, {nome-destinatario} ({cliente})", d, true); err != nil || got != "Olá, Ana (ABC)" {
+		t.Errorf("P41 = %q, %v", got, err)
+	}
+	if err := ConferirCamposEmail("{cliente:x}"); err == nil || !strings.Contains(err.Error(), "não aceita formato") {
+		t.Errorf("cliente com formato = %v", err)
 	}
 }

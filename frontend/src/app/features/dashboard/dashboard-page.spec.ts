@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
 
-import { TimesheetApi } from '../../core/timesheet-api';
+import { TimesheetApi, envioFechado } from '../../core/timesheet-api';
 import { analiseImportacao, apiFalsa, clientes, linha, painel } from '../../testing/painel-fixture';
 import { ClientesDialogComponent } from '../clientes/clientes-dialog';
 import { ImportDialogComponent } from '../importacao/import-dialog';
@@ -181,7 +181,7 @@ describe('DashboardPage', () => {
     botao.click();
     await fixture.whenStable();
     await confirmarExportacao();
-    await vi.waitFor(() => expect(api.exportarPlanilha).toHaveBeenCalledWith(1, false));
+    await vi.waitFor(() => expect(api.exportarPlanilha).toHaveBeenCalledWith(1, false, 0));
     await esperar(0);
     expect(api.opcaoExportacao).toHaveBeenCalledWith(1);
     expect(document.body.textContent).toContain(
@@ -228,6 +228,7 @@ describe('DashboardPage', () => {
     api.opcaoExportacao.mockResolvedValueOnce({
       exportarAno: true,
       abas: ['16-10-2026 a 15-11-2026', '16-09-2026 a 15-10-2026'],
+      envio: envioFechado(),
     });
     const { fixture } = await montar(api);
     const pagina = fixture.componentInstance as unknown as { exportar(): Promise<void> };
@@ -241,7 +242,7 @@ describe('DashboardPage', () => {
     expect(modal()?.textContent).toContain('2 abas');
     await confirmarExportacao();
     await exportando;
-    expect(api.exportarPlanilha).toHaveBeenLastCalledWith(1, true);
+    expect(api.exportarPlanilha).toHaveBeenLastCalledWith(1, true, 0);
     await vi.waitFor(() => expect(modal()).toBeNull());
 
     // Desmarcada (padrão do fixture): marcar envia true.
@@ -251,7 +252,7 @@ describe('DashboardPage', () => {
     );
     await confirmarExportacao(true);
     await exportando;
-    expect(api.exportarPlanilha).toHaveBeenLastCalledWith(1, true);
+    expect(api.exportarPlanilha).toHaveBeenLastCalledWith(1, true, 0);
     await vi.waitFor(() => expect(modal()).toBeNull());
 
     // Cancelar não exporta.
@@ -263,6 +264,152 @@ describe('DashboardPage', () => {
       .click();
     await exportando;
     expect(api.exportarPlanilha).not.toHaveBeenCalled();
+  });
+
+  it('período encerrado: seção Enviar por e-mail com o principal escolhido; envia e avisa (RF36, RF37)', async () => {
+    const api = apiFalsa();
+    const envio = {
+      encerrado: true,
+      modo: 'smtp',
+      motivo: '',
+      destinatarios: [
+        { id: 7, nome: 'Ana', email: 'ana@exemplo.test', principal: true },
+        { id: 8, nome: 'Bia', email: 'bia@exemplo.test', principal: false },
+      ],
+    };
+    api.opcaoExportacao.mockResolvedValue({
+      exportarAno: false,
+      abas: ['16-10-2026 a 15-11-2026'],
+      envio,
+    });
+    api.exportarPlanilha.mockResolvedValueOnce({
+      cancelado: false,
+      caminho: 'C:/Docs/ts.xlsx',
+      arquivo: 'ts.xlsx',
+      envio: { para: 'ana@exemplo.test', enviado: true, aberto: false, erro: '' },
+    });
+    const { fixture } = await montar(api);
+    const pagina = fixture.componentInstance as unknown as { exportar(): Promise<void> };
+    const modal = () => document.querySelector<HTMLElement>('app-export-dialog')!;
+    const botao = (rotulo: string) =>
+      Array.from(modal().querySelectorAll('button')).find((b) => b.textContent?.trim() === rotulo);
+
+    let exportando = pagina.exportar();
+    await vi.waitFor(() =>
+      expect(modal()?.querySelector('[data-testid="secao-envio"]')).not.toBeNull(),
+    );
+    expect(modal().textContent).toContain('Enviar para');
+    expect(modal().querySelector('[data-testid="destinatario-envio"]')?.textContent).toContain(
+      '★ Ana <ana@exemplo.test>',
+    );
+    modal().querySelector<HTMLInputElement>('[data-testid="enviar-email"] input')!.click();
+    await vi.waitFor(() => expect(botao('Exportar e enviar')).toBeDefined());
+    botao('Exportar e enviar')!.click();
+    await exportando;
+    expect(api.exportarPlanilha).toHaveBeenLastCalledWith(1, false, 7);
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('Exportado e enviado para ana@exemplo.test'),
+    );
+
+    // Falha do e-mail: o xlsx ficou, o aviso diz o motivo.
+    api.exportarPlanilha.mockResolvedValueOnce({
+      cancelado: false,
+      caminho: 'C:/Docs/ts.xlsx',
+      arquivo: 'ts.xlsx',
+      envio: {
+        para: 'ana@exemplo.test',
+        enviado: false,
+        aberto: false,
+        erro: 'Servidor SMTP sem resposta',
+      },
+    });
+    exportando = pagina.exportar();
+    await vi.waitFor(() =>
+      expect(modal()?.querySelector('[data-testid="secao-envio"]')).not.toBeNull(),
+    );
+    modal().querySelector<HTMLInputElement>('[data-testid="enviar-email"] input')!.click();
+    await vi.waitFor(() => expect(botao('Exportar e enviar')).toBeDefined());
+    botao('Exportar e enviar')!.click();
+    await exportando;
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain(
+        'Exportado; o e-mail não foi enviado: Servidor SMTP sem resposta',
+      ),
+    );
+
+    // Sem marcar o checkbox, só exporta.
+    exportando = pagina.exportar();
+    await confirmarExportacao();
+    await exportando;
+    expect(api.exportarPlanilha).toHaveBeenLastCalledWith(1, false, 0);
+  });
+
+  it('cliente de e-mail: abre o e-mail e Marcar como enviada grava (RN50, P45); motivo desabilita', async () => {
+    const api = apiFalsa();
+    api.opcaoExportacao.mockResolvedValueOnce({
+      exportarAno: false,
+      abas: ['16-10-2026 a 15-11-2026'],
+      envio: {
+        encerrado: true,
+        modo: 'cliente',
+        motivo: '',
+        destinatarios: [{ id: 7, nome: 'Ana', email: 'ana@exemplo.test', principal: false }],
+      },
+    });
+    api.exportarPlanilha.mockResolvedValueOnce({
+      cancelado: false,
+      caminho: 'C:/Docs/ts.xlsx',
+      arquivo: 'ts.xlsx',
+      envio: { para: 'ana@exemplo.test', enviado: false, aberto: true, erro: '' },
+    });
+    const { fixture } = await montar(api);
+    const pagina = fixture.componentInstance as unknown as { exportar(): Promise<void> };
+    const modal = () => document.querySelector<HTMLElement>('app-export-dialog')!;
+    let exportando = pagina.exportar();
+    await vi.waitFor(() => expect(modal()?.textContent).toContain('Abrir e-mail para'));
+    modal().querySelector<HTMLInputElement>('[data-testid="enviar-email"] input')!.click();
+    await vi.waitFor(() => expect(modal().textContent).toContain('Exportar e abrir e-mail'));
+    Array.from(modal().querySelectorAll('button'))
+      .find((b) => b.textContent?.trim() === 'Exportar e abrir e-mail')!
+      .click();
+    await exportando;
+    expect(api.exportarPlanilha).toHaveBeenLastCalledWith(1, false, 7);
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('E-mail aberto no seu programa de e-mail'),
+    );
+    Array.from(document.querySelectorAll('button'))
+      .find((b) => b.textContent?.includes('Marcar como enviada'))!
+      .click();
+    await vi.waitFor(() => expect(api.marcarEnviada).toHaveBeenCalledWith(1, 'ana@exemplo.test'));
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('Marcada como enviada para ana@exemplo.test'),
+    );
+
+    // Faltando algo: checkbox desabilitado com o motivo.
+    api.opcaoExportacao.mockResolvedValueOnce({
+      exportarAno: false,
+      abas: ['16-10-2026 a 15-11-2026'],
+      envio: {
+        encerrado: true,
+        modo: 'cliente',
+        motivo: 'Este cliente não tem destinatário',
+        destinatarios: [],
+      },
+    });
+    exportando = pagina.exportar();
+    await vi.waitFor(() =>
+      expect(modal()?.querySelector('[data-testid="motivo-envio"]')?.textContent).toContain(
+        'Este cliente não tem destinatário',
+      ),
+    );
+    expect(
+      modal().querySelector<HTMLInputElement>('[data-testid="enviar-email"] input')!.disabled,
+    ).toBe(true);
+    api.marcarEnviada.mockRejectedValueOnce(new Error('falhou'));
+    Array.from(modal().querySelectorAll('button'))
+      .find((b) => b.textContent?.trim() === 'Cancelar')!
+      .click();
+    await exportando;
   });
 
   it('Aplicar feriados e férias só aparece em período atual ou futuro e mostra o resumo (RF26, RN42)', async () => {

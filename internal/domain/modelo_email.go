@@ -26,8 +26,9 @@ const (
 // ErrModeloEmail recusa o modelo de e-mail, com o motivo (RN45, RN47).
 var ErrModeloEmail = errors.New("modelo de e-mail inválido")
 
-// CamposDoEmail são os campos do Assunto e do Corpo, na ordem dos botões (RN45).
-var CamposDoEmail = []string{"nome-colaborador", "nome-arquivo", "inicio", "fim"}
+// CamposDoEmail são os campos do Assunto e do Corpo, na ordem dos botões
+// (RN45; {cliente} e {nome-destinatario} pela P41).
+var CamposDoEmail = []string{"nome-colaborador", "nome-arquivo", "inicio", "fim", "cliente", "nome-destinatario"}
 
 // ImagemEmail é uma imagem do corpo, citada no HTML por "cid:<Cid>" (RN47).
 type ImagemEmail struct {
@@ -49,9 +50,11 @@ type ModeloEmail struct {
 
 // DadosDoEmail são os valores dos campos (RN45).
 type DadosDoEmail struct {
-	Colaborador string
-	Arquivo     string // nome do xlsx com .xlsx (RN30)
-	Inicio, Fim time.Time
+	Colaborador  string
+	Arquivo      string // nome do xlsx com .xlsx (RN30)
+	Cliente      string
+	Destinatario string // nome de quem recebe (P41)
+	Inicio, Fim  time.Time
 }
 
 // politicaHTML é o HTML que o editor produz (RF35): texto, listas, links,
@@ -219,6 +222,10 @@ func PreencherEmail(texto string, d DadosDoEmail, noHTML bool) (string, error) {
 			v = d.Colaborador
 		case "nome-arquivo":
 			v = d.Arquivo
+		case "cliente":
+			v = d.Cliente
+		case "nome-destinatario":
+			v = d.Destinatario
 		case "inicio":
 			v, _ = aplicarFormatoDataCom(d.Inicio, p.formato, "")
 		case "fim":
@@ -260,7 +267,7 @@ func partesDoEmail(texto string) ([]parteDoModelo, error) {
 			if _, err := aplicarFormatoDataCom(time.Time{}, formato, ""); err != nil {
 				return nil, fmt.Errorf("%w: {%s}: %v", ErrModeloEmail, conteudo, err)
 			}
-		case "nome-colaborador", "nome-arquivo":
+		case "nome-colaborador", "nome-arquivo", "cliente", "nome-destinatario":
 			if temFormato {
 				return nil, fmt.Errorf("%w: {%s} não aceita formato", ErrModeloEmail, conteudo)
 			}

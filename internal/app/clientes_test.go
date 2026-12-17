@@ -194,7 +194,7 @@ func TestExportarComVariosClientes(t *testing.T) {
 	if _, err := clientes.Criar(ctx, "XYZ", false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ExportarPlanilha(ctx, id, false); err != nil {
+	if _, err := s.ExportarPlanilha(ctx, id, false, 0); err != nil {
 		t.Fatal(err)
 	}
 	if escolha.nome != "timesheet-empresa-abc-2026-10-16-ate-11-15-fulano-de-tal-PC-01.xlsx" {
@@ -238,7 +238,7 @@ func TestExportarComModeloDoCliente(t *testing.T) {
 	if lido, _ := padrao.Padrao(ctx); lido.ModeloArquivo != c.ModeloArquivo {
 		t.Fatalf("modelo lido = %q", lido.ModeloArquivo)
 	}
-	if _, err := s.ExportarPlanilha(ctx, id, false); err != nil {
+	if _, err := s.ExportarPlanilha(ctx, id, false, 0); err != nil {
 		t.Fatal(err)
 	}
 	// Um cliente só: o modelo usa o nome mesmo assim (a RN08 o omitiria).

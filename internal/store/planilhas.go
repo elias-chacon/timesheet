@@ -10,7 +10,7 @@ import (
 )
 
 const colunasPlanilha = `id, inicio, fim, titulo, cab_titulo, cab_colaborador, cab_projeto, cab_perfil,
-	coluna_inicial, logo_id, logo_fundo, origem, criada_em`
+	coluna_inicial, logo_id, logo_fundo, origem, criada_em, enviada_em, enviada_para`
 
 const colunasLancamento = `id, planilha_id, data, ordem, ajuste, projeto_sistema, ticket, elemento_pep, atividade, tarefa,
 	preenchido_feriado_id, preenchido_ferias_id`
@@ -199,8 +199,10 @@ func lerPlanilha(r linhaSQL) (domain.Planilha, error) {
 	var p domain.Planilha
 	var inicio, fim, origem, criada string
 	var logo sql.NullInt64
+	var enviada sql.NullString
 	if err := r.Scan(&p.ID, &inicio, &fim, &p.Titulo, &p.Cabecalho.Titulo, &p.Cabecalho.Colaborador,
-		&p.Cabecalho.Projeto, &p.Cabecalho.Perfil, &p.ColunaInicial, &logo, &p.LogoFundo, &origem, &criada); err != nil {
+		&p.Cabecalho.Projeto, &p.Cabecalho.Perfil, &p.ColunaInicial, &logo, &p.LogoFundo, &origem, &criada,
+		&enviada, &p.EnviadaPara); err != nil {
 		return domain.Planilha{}, err
 	}
 	var err error
@@ -213,9 +215,25 @@ func lerPlanilha(r linhaSQL) (domain.Planilha, error) {
 	if p.CriadaEm, err = time.Parse(time.RFC3339, criada); err != nil {
 		return domain.Planilha{}, err
 	}
+	if enviada.Valid {
+		if p.EnviadaEm, err = time.Parse(time.RFC3339, enviada.String); err != nil {
+			return domain.Planilha{}, err
+		}
+	}
 	p.LogoID = logo.Int64
 	p.Origem = domain.Origem(origem)
 	return p, nil
+}
+
+// MarcarEnviada grava o último envio da planilha do cliente (RN49): pelo
+// SMTP ou pelo "Marcar como enviada" do cliente de e-mail (P45).
+func (s *Store) MarcarEnviada(ctx context.Context, id int64, para string, em time.Time) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE planilha SET enviada_em = ?, enviada_para = ?
+		WHERE id = ? AND cliente_id = ?`, em.UTC().Format(time.RFC3339), para, id, s.cliente)
+	if err != nil {
+		return traduzir(err)
+	}
+	return exigirAlteracao(res)
 }
 
 func idOuNulo(id int64) any {

@@ -60,6 +60,8 @@ type Planilha struct {
 	LogoFundo     string // cópia de Padrao.LogoFundo (RN05)
 	Origem        Origem
 	CriadaEm      time.Time
+	EnviadaEm     time.Time // zero = nunca enviada (RN49)
+	EnviadaPara   string    // e-mail do último envio
 }
 
 // Lancamento é uma linha da planilha; um dia pode ter várias (Ordem).

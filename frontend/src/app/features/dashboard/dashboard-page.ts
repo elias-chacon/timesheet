@@ -38,7 +38,7 @@ import { ClientesDialogComponent } from '../clientes/clientes-dialog';
 import { ImportDialogComponent, resumoDaImportacao } from '../importacao/import-dialog';
 import { DadosConfiguracoes, SettingsDialogComponent } from '../settings/settings-dialog';
 import { EntryDialogComponent, ResultadoEdicao } from './entry-dialog';
-import { DadosExportacao, ExportDialogComponent } from './export-dialog';
+import { DadosExportacao, EscolhaExportacao, ExportDialogComponent } from './export-dialog';
 import { PeriodHeaderComponent } from './period-header';
 import { PeriodSelectComponent } from './period-select';
 import { CampoInline, PeriodStore } from './period-store';
@@ -235,14 +235,28 @@ export class DashboardPage {
     if (id === null || this.exportando()) {
       return;
     }
-    const ref = this.dialog.open<ExportDialogComponent, DadosExportacao, boolean>(
+    const ref = this.dialog.open<ExportDialogComponent, DadosExportacao, EscolhaExportacao>(
       ExportDialogComponent,
-      { data: { planilhaId: id }, width: '440px', maxWidth: '95vw' },
+      { data: { planilhaId: id }, width: '480px', maxWidth: '95vw' },
     );
-    const ano = await firstValueFrom(ref.afterClosed());
+    const escolha = await firstValueFrom(ref.afterClosed());
     // Cancelar, Esc e clique fora fecham sem escolha: não exporta.
-    if (typeof ano === 'boolean') {
-      await this.gravarXlsx(() => this.api.exportarPlanilha(id, ano));
+    if (escolha) {
+      await this.gravarXlsx(
+        () => this.api.exportarPlanilha(id, escolha.ano, escolha.destinatarioId),
+        id,
+      );
+    }
+  }
+
+  /** "Marcar como enviada" (P45): grava quando e para quem (RN49). */
+  private async marcarEnviada(planilhaId: number, para: string): Promise<void> {
+    try {
+      await this.api.marcarEnviada(planilhaId, para);
+      await this.store.recarregarPainel();
+      this.avisos.open(`Marcada como enviada para ${para}`, 'Fechar', { duration: 6000 });
+    } catch (erro) {
+      this.avisos.open(mensagemDeErro(erro), 'Fechar', { duration: 8000 });
     }
   }
 
@@ -263,19 +277,44 @@ export class DashboardPage {
     }
   }
 
-  /** Exporta (botão ou bandeja) e avisa onde gravou; cancelar não mostra nada. */
-  private async gravarXlsx(exportar: () => Promise<ResultadoExportacao>): Promise<void> {
+  /**
+   * Exporta (botão ou bandeja) e avisa onde gravou; cancelar não mostra nada.
+   * Com e-mail (RF37): enviado, aberto no programa (com Marcar como enviada,
+   * P45) ou o motivo da falha, com o xlsx já gravado.
+   */
+  private async gravarXlsx(
+    exportar: () => Promise<ResultadoExportacao>,
+    planilhaId = 0,
+  ): Promise<void> {
     if (this.exportando()) {
       return;
     }
     this.exportando.set(true);
     try {
       const resultado = await exportar();
-      if (!resultado.cancelado) {
+      const envio = resultado.envio;
+      if (resultado.cancelado) {
+        return;
+      }
+      if (!envio?.para) {
         this.avisos
           .open(`Planilha exportada: ${resultado.arquivo}`, 'Mostrar na pasta', { duration: 10000 })
           .onAction()
           .subscribe(() => this.executar(() => this.api.mostrarNaPasta(resultado.caminho)));
+      } else if (envio.erro) {
+        this.avisos.open(`Exportado; o e-mail não foi enviado: ${envio.erro}`, 'Fechar', {
+          duration: 15000,
+        });
+      } else if (envio.enviado) {
+        this.avisos.open(`Exportado e enviado para ${envio.para}`, 'Fechar', { duration: 10000 });
+        await this.store.recarregarPainel();
+      } else {
+        this.avisos
+          .open('E-mail aberto no seu programa de e-mail', 'Marcar como enviada', {
+            duration: 30000,
+          })
+          .onAction()
+          .subscribe(() => void this.marcarEnviada(planilhaId, envio.para));
       }
     } catch (erro) {
       this.avisos.open(mensagemDeErro(erro), 'Fechar', { duration: 8000 });
