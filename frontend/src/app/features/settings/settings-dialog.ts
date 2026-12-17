@@ -313,7 +313,7 @@ export class SettingsDialogComponent {
     const notificacoes = this.notificacoes();
     if (notificacoes && !notificacoes.valido()) {
       this.aba.set(ABAS.indexOf('notificacoes'));
-      this.toast.aviso('Corrija o horário do lembrete.');
+      this.toast.aviso('Corrija na aba Notificações: horário do lembrete ou tempo do aviso.');
       return;
     }
     this.ocupado.set(true);

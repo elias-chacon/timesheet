@@ -41,6 +41,26 @@ describe('Toast', () => {
     await vi.waitFor(() => expect(document.querySelector('.ts-toast.info')).not.toBeNull());
   });
 
+  it('tempo configurável (RNF17): definirTempo vale para os próximos; inválido volta ao padrão; testar usa o escolhido', async () => {
+    const abrir = vi.spyOn(TestBed.inject(MatSnackBar), 'openFromComponent');
+    servico.definirTempo(5);
+    servico.sucesso('a');
+    expect(abrir.mock.calls.at(-1)![1]!.duration).toBe(5000);
+    servico.comAcao('b', 'Mostrar na pasta');
+    expect(abrir.mock.calls.at(-1)![1]!.duration).toBe(10000);
+    servico.definirTempo(20);
+    servico.comAcao('c', 'Mostrar na pasta');
+    expect(abrir.mock.calls.at(-1)![1]!.duration).toBe(20000);
+    for (const ruim of [0, 31, 2.5]) {
+      servico.definirTempo(ruim);
+      servico.info('d');
+      expect(abrir.mock.calls.at(-1)![1]!.duration).toBe(DURACAO_TOAST);
+    }
+    servico.testar(8);
+    expect(abrir.mock.calls.at(-1)![1]!.duration).toBe(8000);
+    await vi.waitFor(() => expect(textoDoToast()).toContain('8 s na tela'));
+  });
+
   it('com ação, o botão avisa quem abriu; o × fecha sem ação', async () => {
     const clicou = vi.fn();
     servico.comAcao('Planilha exportada: a.xlsx', 'Mostrar na pasta').subscribe(clicou);

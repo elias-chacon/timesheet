@@ -9,13 +9,15 @@ import { MatRadioModule } from '@angular/material/radio';
 
 import { SISTEMA } from '../../core/sistema';
 import { ConfigNotificacoes, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
+import { TOAST_MAX_SEG, TOAST_MIN_SEG, Toast } from '../../core/toast';
 
 type Modo = 'desligado' | 'logon' | 'horario';
 
 /**
- * Configurações > Notificações (RF13): modo do lembrete diário, horário e
- * "Testar notificação". Validação final no Go; o diálogo chama salvar() junto
- * com o Padrão da planilha.
+ * Configurações > Notificações, em duas seções: **do sistema** (RF13: lembrete
+ * diário no toast do sistema, horário e "Testar notificação") e **internas**
+ * (RNF17: tempo do toast do app e "Testar aviso"). Validação final no Go; o
+ * diálogo chama salvar() junto com o Padrão da planilha.
  */
 @Component({
   selector: 'app-notificacoes-form',
@@ -32,14 +34,16 @@ type Modo = 'desligado' | 'logon' | 'horario';
     @if (carregando()) {
       <p class="carregando">Carregando…</p>
     } @else {
-      <p class="dica">
-        Toast "No que estamos trabalhando hoje?" uma vez por dia útil, mesmo com o dia já lançado;
-        não aparece em sábado, domingo nem em dia com ausência lançada. Clicar abre a tela de edição
-        de hoje; "Adiar 30 min" lembra de novo depois.
-      </p>
+      <section class="grupo" aria-labelledby="sec-sistema" data-testid="secao-notificacoes-sistema">
+        <h3 id="sec-sistema">Notificações do sistema</h3>
+        <p class="dica">
+          Aparecem na área de notificações do {{ sistema }}, mesmo com o app minimizado. Toast "No
+          que estamos trabalhando hoje?" uma vez por dia útil, mesmo com o dia já lançado; não
+          aparece em sábado, domingo nem em dia com ausência lançada. Clicar abre a tela de edição
+          de hoje; "Adiar 30 min" lembra de novo depois.
+        </p>
 
-      <section aria-labelledby="sec-lembrete">
-        <h3 id="sec-lembrete">Lembrete diário</h3>
+        <h4 id="sec-lembrete">Lembrete diário</h4>
         <mat-radio-group class="modos" [formControl]="modo" aria-labelledby="sec-lembrete">
           <mat-radio-button value="desligado">Desligado</mat-radio-button>
           <mat-radio-button value="logon">Ao entrar no {{ sistema }}</mat-radio-button>
@@ -82,16 +86,56 @@ type Modo = 'desligado' | 'logon' | 'horario';
             abertura do dia.
           </p>
         }
+        <div class="testar">
+          <button mat-stroked-button type="button" [disabled]="testando()" (click)="testar()">
+            Testar notificação
+          </button>
+          @if (resultadoTeste(); as texto) {
+            <span class="hint" role="status">{{ texto }}</span>
+          }
+        </div>
       </section>
 
-      <div class="testar">
-        <button mat-stroked-button type="button" [disabled]="testando()" (click)="testar()">
-          Testar notificação
-        </button>
-        @if (resultadoTeste(); as texto) {
-          <span class="hint" role="status">{{ texto }}</span>
-        }
-      </div>
+      <section
+        class="grupo"
+        aria-labelledby="sec-internas"
+        data-testid="secao-notificacoes-internas"
+      >
+        <h3 id="sec-internas">Notificações internas</h3>
+        <p class="dica">
+          Avisos do app no canto superior direito da janela ao salvar, incluir, excluir ou remover
+          (sucesso, informação, alerta e erro). Avisos com botão (ex.: "Mostrar na pasta") ficam
+          pelo menos 10 s, para dar tempo de clicar.
+        </p>
+        <div class="linha-toast">
+          <mat-form-field class="segundos">
+            <mat-label>Tempo do aviso (segundos)</mat-label>
+            <input
+              matInput
+              type="number"
+              inputmode="numeric"
+              [min]="toastMin"
+              [max]="toastMax"
+              step="1"
+              [formControl]="toastSegundos"
+              data-testid="toast-segundos"
+            />
+            <mat-hint>De {{ toastMin }} a {{ toastMax }} s; padrão 2 s</mat-hint>
+            @if (toastSegundos.invalid) {
+              <mat-error>Use de {{ toastMin }} a {{ toastMax }} segundos</mat-error>
+            }
+          </mat-form-field>
+          <button
+            mat-stroked-button
+            type="button"
+            data-testid="testar-toast"
+            [disabled]="toastSegundos.invalid"
+            (click)="testarToast()"
+          >
+            Testar aviso
+          </button>
+        </div>
+      </section>
     }
   `,
   styles: `
@@ -103,11 +147,33 @@ type Modo = 'desligado' | 'logon' | 'horario';
       color: var(--ts-text-muted);
       font-size: 13px;
     }
+    .grupo + .grupo {
+      margin-top: 24px;
+      padding-top: 8px;
+      border-top: 1px solid var(--ts-border);
+    }
     h3 {
+      margin: 16px 0 8px;
+      color: var(--ts-navy-900);
+      font-size: 15px;
+      font-weight: 600;
+    }
+    h4 {
       margin: 16px 0 8px;
       color: var(--ts-navy-900);
       font-size: 14px;
       font-weight: 600;
+    }
+    .linha-toast {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+    }
+    .linha-toast button {
+      margin-top: 8px;
+    }
+    .segundos {
+      width: 220px;
     }
     .modos {
       display: flex;
@@ -139,6 +205,18 @@ type Modo = 'desligado' | 'logon' | 'horario';
 })
 export class NotificacoesFormComponent {
   private readonly api = inject(TimesheetApi);
+  private readonly toast = inject(Toast);
+  protected readonly toastMin = TOAST_MIN_SEG;
+  protected readonly toastMax = TOAST_MAX_SEG;
+  protected readonly toastSegundos = new FormControl(2, {
+    nonNullable: true,
+    validators: [
+      Validators.required,
+      Validators.min(TOAST_MIN_SEG),
+      Validators.max(TOAST_MAX_SEG),
+      Validators.pattern(/^\d+$/),
+    ],
+  });
   /** Nome do sistema nos textos: o Timesheet roda no Windows, no macOS e no Linux. */
   protected readonly sistema = inject(SISTEMA);
 
@@ -173,8 +251,12 @@ export class NotificacoesFormComponent {
       .finally(() => this.carregando.set(false));
   }
 
-  /** Válido para salvar: o horário só conta no modo Horário. */
+  /** Válido para salvar: tempo do aviso sempre; o horário só no modo Horário. */
   valido(): boolean {
+    this.toastSegundos.markAsTouched();
+    if (this.toastSegundos.invalid) {
+      return false;
+    }
     if (this.modo.value !== 'horario') {
       return true;
     }
@@ -197,8 +279,14 @@ export class NotificacoesFormComponent {
             : '',
       iniciarComSistema: this.iniciarMarcado(),
       adiarMin: this.adiarMin(),
+      toastSegundos: Number(this.toastSegundos.value),
     });
     this.preencher(salvo);
+  }
+
+  /** Aviso de exemplo com o tempo digitado, antes de salvar (RNF17). */
+  protected testarToast(): void {
+    this.toast.testar(Number(this.toastSegundos.value));
   }
 
   protected async testar(): Promise<void> {
@@ -221,6 +309,8 @@ export class NotificacoesFormComponent {
     this.horario.setValue(c.horario);
     this.iniciarGravado.set(c.iniciarComSistema);
     this.adiarMin.set(c.adiarMin || 30);
+    this.toastSegundos.setValue(c.toastSegundos || 2);
+    this.toast.definirTempo(c.toastSegundos);
   }
 }
 

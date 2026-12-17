@@ -1,24 +1,45 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { MatSnackBar, MatSnackBarConfig } from '@angular/material/snack-bar';
 import { Observable } from 'rxjs';
 
 import { TsToastComponent, TsToastDados, TsToastTipo } from '../shared/ui/ts-toast';
 import { mensagemDeErro } from './timesheet-api';
 
-/** Quanto o toast fica na tela (pedido do usuário, DT-29). */
+/** Quanto o toast fica na tela sem configuração (pedido do usuário, DT-29). */
 export const DURACAO_TOAST = 2000;
+/** Limites do tempo configurável em Notificações internas (domain.ToastMinSeg/MaxSeg). */
+export const TOAST_MIN_SEG = 1;
+export const TOAST_MAX_SEG = 30;
 /** Com botão de ação, tempo para clicar. */
 export const DURACAO_TOAST_COM_ACAO = 10000;
 
 /**
  * Avisos do app (DT-29): todo resultado de salvar e remover (sucesso,
  * informação, alerta e erro) vai num toast flutuante no canto superior
- * direito, por 2 s. Um por vez: o novo substitui o anterior. Erro é
- * anunciado ao leitor de tela na hora (assertive).
+ * direito, por 2 s ou o tempo de Notificações internas (RNF17). Um por vez:
+ * o novo substitui o anterior. Erro é anunciado ao leitor de tela na hora
+ * (assertive).
  */
 @Injectable({ providedIn: 'root' })
 export class Toast {
   private readonly snack = inject(MatSnackBar);
+  /** Tempo do toast sem ação, em ms; vem da configuração ao abrir o app e ao salvar. */
+  private readonly duracao = signal(DURACAO_TOAST);
+
+  /** Aplica o tempo salvo em Notificações internas (fora dos limites, fica o padrão). */
+  definirTempo(segundos: number): void {
+    const valido =
+      Number.isInteger(segundos) && segundos >= TOAST_MIN_SEG && segundos <= TOAST_MAX_SEG;
+    this.duracao.set(valido ? segundos * 1000 : DURACAO_TOAST);
+  }
+
+  /** Mostra um aviso de exemplo com o tempo escolhido, antes de salvar. */
+  testar(segundos: number): void {
+    this.abrir(
+      { tipo: 'info', mensagem: `Assim aparecem os avisos do app: ${segundos} s na tela.` },
+      segundos * 1000,
+    );
+  }
 
   sucesso(mensagem: string): void {
     this.abrir({ tipo: 'sucesso', mensagem });
@@ -44,10 +65,10 @@ export class Toast {
     tipo: TsToastTipo = 'sucesso',
     duracao = DURACAO_TOAST_COM_ACAO,
   ): Observable<void> {
-    return this.abrir({ tipo, mensagem, acao }, duracao).onAction();
+    return this.abrir({ tipo, mensagem, acao }, Math.max(duracao, this.duracao())).onAction();
   }
 
-  private abrir(dados: TsToastDados, duracao = DURACAO_TOAST) {
+  private abrir(dados: TsToastDados, duracao = this.duracao()) {
     const config: MatSnackBarConfig<TsToastDados> = {
       data: dados,
       duration: duracao,

@@ -8,6 +8,9 @@ import { join, resolve } from 'node:path';
 /** Executável testado: bin/timesheet.exe do repositório, ou TIMESHEET_EXE. */
 const EXE = process.env['TIMESHEET_EXE'] ?? resolve(__dirname, '..', '..', 'bin', 'timesheet.exe');
 
+/** Tempo para o app abrir: o primeiro WebView2 de um runner novo do CI é lento. */
+const ESPERA_ABRIR_MS = process.env.CI ? 90_000 : 30_000;
+
 /** App real em execução: página do WebView2 e como reabrir com o mesmo banco. */
 export interface AppEmExecucao {
   page: Page;
@@ -74,7 +77,7 @@ class Execucao {
     let saiu = false;
     processo.on('exit', () => (saiu = true));
 
-    const limite = Date.now() + 30_000;
+    const limite = Date.now() + ESPERA_ABRIR_MS;
     while (!this.browser) {
       if (saiu) {
         throw new Error(
@@ -82,7 +85,7 @@ class Execucao {
         );
       }
       if (Date.now() > limite) {
-        throw new Error(`Porta de depuração ${porta} não abriu em 30 s`);
+        throw new Error(`Porta de depuração ${porta} não abriu em ${ESPERA_ABRIR_MS / 1000} s`);
       }
       try {
         this.browser = await chromium.connectOverCDP(`http://127.0.0.1:${porta}`, {
@@ -107,7 +110,7 @@ class Execucao {
       }
       await esperar(200);
     }
-    throw new Error('A página do app não carregou em 30 s');
+    throw new Error(`A página do app não carregou em ${ESPERA_ABRIR_MS / 1000} s`);
   }
 
   async fechar(): Promise<void> {

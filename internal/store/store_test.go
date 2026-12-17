@@ -333,10 +333,10 @@ func TestPreferencias(t *testing.T) {
 		t.Fatal(err)
 	}
 	if p.LembreteModo != domain.LembreteDesligado || p.LembreteAdiarMin != 30 || p.IniciarComSistema || !p.MostrarBandeja ||
-		!p.MinimizarParaBandeja || p.ClienteAtivo != 1 {
+		!p.MinimizarParaBandeja || p.ClienteAtivo != 1 || p.ToastSegundos != 2 {
 		t.Fatalf("padrões = %+v", p)
 	}
-	p.LembreteModo, p.LembreteHorario, p.ClienteAtivo, p.MostrarBandeja = domain.LembreteHorario, "09:30", 2, false
+	p.LembreteModo, p.LembreteHorario, p.ClienteAtivo, p.MostrarBandeja, p.ToastSegundos = domain.LembreteHorario, "09:30", 2, false, 5
 	if err := s.SalvarPreferencias(ctx, p); err != nil {
 		t.Fatal(err)
 	}
@@ -346,6 +346,10 @@ func TestPreferencias(t *testing.T) {
 	p.LembreteModo = "sempre"
 	if err := s.SalvarPreferencias(ctx, p); !errors.Is(err, ErrInvalido) {
 		t.Fatalf("modo inválido: %v", err)
+	}
+	p.LembreteModo, p.ToastSegundos = domain.LembreteDesligado, 31
+	if err := s.SalvarPreferencias(ctx, p); !errors.Is(err, ErrInvalido) {
+		t.Fatalf("toast 31 s: %v", err)
 	}
 }
 

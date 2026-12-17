@@ -132,4 +132,5 @@ type Preferencias struct {
 	MostrarBandeja       bool
 	MinimizarParaBandeja bool
 	ClienteAtivo         int64
+	ToastSegundos        int // toast do app (RNF17); 0 = ToastPadraoSeg
 }

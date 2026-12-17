@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { NomeDoSistema, SISTEMA } from '../../core/sistema';
 import { TimesheetApi } from '../../core/timesheet-api';
+import { Toast } from '../../core/toast';
 import { apiFalsa } from '../../testing/painel-fixture';
 import { NotificacoesFormComponent } from './notificacoes-form';
 
@@ -61,6 +62,7 @@ describe('NotificacoesFormComponent', () => {
       horario: '9:30',
       iniciarComSistema: false,
       adiarMin: 30,
+      toastSegundos: 2,
     });
   });
 
@@ -83,6 +85,48 @@ describe('NotificacoesFormComponent', () => {
     expect(api.salvarNotificacoes).toHaveBeenLastCalledWith(
       expect.objectContaining({ modo: 'desligado', horario: '' }),
     );
+  });
+
+  it('duas seções; Notificações internas: tempo do aviso salvo, testado e validado (RNF17)', async () => {
+    const api = apiFalsa();
+    api.notificacoes.mockResolvedValue({
+      modo: 'desligado',
+      horario: '',
+      iniciarComSistema: false,
+      adiarMin: 30,
+      toastSegundos: 4,
+    });
+    const { el, comp, atualizar } = await montar(api);
+    const toast = TestBed.inject(Toast);
+    const testar = vi.spyOn(toast, 'testar').mockImplementation(() => undefined);
+    const definir = vi.spyOn(toast, 'definirTempo');
+    expect(el.querySelector('#sec-sistema')?.textContent).toBe('Notificações do sistema');
+    expect(el.querySelector('#sec-internas')?.textContent).toBe('Notificações internas');
+    expect(el.querySelector('[data-testid="secao-notificacoes-sistema"]')?.textContent).toContain(
+      'Testar notificação',
+    );
+    const campo = el.querySelector<HTMLInputElement>('[data-testid="toast-segundos"]')!;
+    expect(campo.value).toBe('4');
+
+    campo.value = '7';
+    campo.dispatchEvent(new Event('input'));
+    atualizar().querySelector<HTMLButtonElement>('[data-testid="testar-toast"]')!.click();
+    expect(testar).toHaveBeenCalledWith(7);
+    await comp.salvar();
+    expect(api.salvarNotificacoes).toHaveBeenCalledWith(
+      expect.objectContaining({ toastSegundos: 7 }),
+    );
+    expect(definir).toHaveBeenLastCalledWith(7);
+
+    for (const ruim of ['0', '31', '2.5', '']) {
+      campo.value = ruim;
+      campo.dispatchEvent(new Event('input'));
+      expect(comp.valido()).toBe(false);
+      expect(
+        atualizar().querySelector<HTMLButtonElement>('[data-testid="testar-toast"]')!.disabled,
+      ).toBe(true);
+    }
+    expect(el.textContent).toContain('Use de 1 a 30 segundos');
   });
 
   it('Testar notificação mostra o resultado ou o erro do Go', async () => {

@@ -4,6 +4,7 @@ Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de ne
 
 ## Não publicado
 
+- Configurações → Notificações em duas seções: "Notificações do sistema" (lembrete diário) e "Notificações internas", com o tempo do aviso do app (1 a 30 segundos, padrão 2) e o botão "Testar aviso".
 - Correção: imagem SVG (ou colada de uma assinatura em HTML) no corpo do modelo de e-mail vira PNG e não some mais ao salvar; imagem de endereço externo sai do corpo com aviso.
 - Avisos de salvar, incluir, excluir e remover aparecem num toast no canto superior direito por 2 s (verde sucesso, azul informação, âmbar alerta, vermelho erro). Salvar o modelo de e-mail fecha o modal e confirma no toast.
 - Correção: a chave da feriadosapi que passa no "Testar conexão" já fica salva e libera o "Buscar na API" (antes só valia depois do Salvar de Configurações).

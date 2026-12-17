@@ -287,9 +287,9 @@ func (s *Store) Preferencias(ctx context.Context) (domain.Preferencias, error) {
 	var p domain.Preferencias
 	var modo string
 	err := s.db.QueryRowContext(ctx, `SELECT lembrete_modo, lembrete_horario, lembrete_adiar_min, ultimo_lembrete_em,
-		iniciar_com_sistema, mostrar_bandeja, minimizar_para_bandeja, cliente_ativo
+		iniciar_com_sistema, mostrar_bandeja, minimizar_para_bandeja, cliente_ativo, toast_segundos
 		FROM preferencia WHERE id = 1`).Scan(&modo, &p.LembreteHorario, &p.LembreteAdiarMin, &p.UltimoLembreteEm,
-		&p.IniciarComSistema, &p.MostrarBandeja, &p.MinimizarParaBandeja, &p.ClienteAtivo)
+		&p.IniciarComSistema, &p.MostrarBandeja, &p.MinimizarParaBandeja, &p.ClienteAtivo, &p.ToastSegundos)
 	p.LembreteModo = domain.ModoLembrete(modo)
 	return p, err
 }
@@ -298,9 +298,9 @@ func (s *Store) Preferencias(ctx context.Context) (domain.Preferencias, error) {
 func (s *Store) SalvarPreferencias(ctx context.Context, p domain.Preferencias) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE preferencia SET lembrete_modo = ?, lembrete_horario = ?,
 		lembrete_adiar_min = ?, ultimo_lembrete_em = ?, iniciar_com_sistema = ?, mostrar_bandeja = ?,
-		minimizar_para_bandeja = ?, cliente_ativo = ? WHERE id = 1`,
+		minimizar_para_bandeja = ?, cliente_ativo = ?, toast_segundos = ? WHERE id = 1`,
 		string(p.LembreteModo), p.LembreteHorario, p.LembreteAdiarMin, p.UltimoLembreteEm, bool01(p.IniciarComSistema),
-		bool01(p.MostrarBandeja), bool01(p.MinimizarParaBandeja), p.ClienteAtivo)
+		bool01(p.MostrarBandeja), bool01(p.MinimizarParaBandeja), p.ClienteAtivo, max(p.ToastSegundos, 1))
 	return traduzir(err)
 }
 

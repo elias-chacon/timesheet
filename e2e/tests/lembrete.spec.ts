@@ -56,6 +56,52 @@ test('Notificações: horário validado e gravado; logon trava Iniciar com o Win
   await expect(dialogo.getByTestId('lembrete-horario')).toHaveValue('23:59');
 });
 
+test('Notificações internas: tempo do toast testado, salvo e aplicado; inválido barra o Salvar (RNF17)', async ({
+  app,
+}) => {
+  const { page } = app;
+  let dialogo = await abrirNotificacoes(page);
+  const sistema = dialogo.getByTestId('secao-notificacoes-sistema');
+  const internas = dialogo.getByTestId('secao-notificacoes-internas');
+  await expect(sistema.getByRole('heading', { name: 'Notificações do sistema' })).toBeVisible();
+  await expect(sistema.getByRole('button', { name: 'Testar notificação' })).toBeVisible();
+  await expect(internas.getByRole('heading', { name: 'Notificações internas' })).toBeVisible();
+  const segundos = internas.getByTestId('toast-segundos');
+  await expect(segundos).toHaveValue('2');
+  if (process.env.CAPTURA) {
+    await internas.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: process.env.CAPTURA });
+  }
+
+  // Testar aviso usa o tempo digitado, antes de salvar.
+  await segundos.fill('6');
+  await internas.getByTestId('testar-toast').click();
+  await expect(page.getByTestId('toast').last()).toContainText('6 s na tela');
+
+  await segundos.fill('31');
+  await expect(internas.getByTestId('testar-toast')).toBeDisabled();
+  await preencherPadrao(dialogo);
+  await dialogo.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(page.getByTestId('toast').last()).toContainText('tempo do aviso');
+  await expect(dialogo).toBeVisible();
+
+  await segundos.fill('6');
+  await dialogo.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(dialogo).toHaveCount(0);
+  // O aviso do Salvar já usa os 6 s: ainda na tela depois de 4 s.
+  const aviso = page.getByTestId('toast').last();
+  await expect(aviso).toBeVisible();
+  await page.waitForTimeout(4000);
+  await expect(aviso).toBeVisible();
+
+  // Reaberto o app, o tempo salvo continua.
+  const reaberta = await app.reabrir();
+  await reaberta.getByRole('button', { name: 'Configurações' }).first().click();
+  dialogo = reaberta.locator('app-settings-dialog');
+  await dialogo.getByRole('tab', { name: 'Notificações' }).click();
+  await expect(dialogo.getByTestId('toast-segundos')).toHaveValue('6');
+});
+
 test('clique no lembrete abre a tela de hoje, criando a planilha do período (RF14, RN14)', async ({
   app,
 }) => {

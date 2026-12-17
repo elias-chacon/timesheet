@@ -95,7 +95,7 @@ func TestLembreteHorario(t *testing.T) {
 			t.Fatalf("%s: %d toasts, esperado %d", passo.hora, n.total(), passo.total)
 		}
 	}
-	if c, _ := s.Notificacoes(ctx); c.Modo != "horario" || c.Horario != "09:30" || c.AdiarMin != 30 || c.IniciarComSistema {
+	if c, _ := s.Notificacoes(ctx); c.Modo != "horario" || c.Horario != "09:30" || c.AdiarMin != 30 || c.IniciarComSistema || c.ToastSegundos != 2 {
 		t.Fatalf("config = %+v", c)
 	}
 }
@@ -343,5 +343,23 @@ func TestInicioWailsEArgumentos(t *testing.T) {
 	}
 	if !ModoE2E(func(string) string { return "9222" }) || ModoE2E(func(string) string { return "" }) {
 		t.Fatal("modo e2e")
+	}
+}
+
+func TestTempoDoToast(t *testing.T) {
+	s, _, _, _, _ := novoLembreteTeste(t)
+	ctx := context.Background()
+	c, err := s.SalvarNotificacoes(ctx, ConfigNotificacoes{Modo: "desligado", ToastSegundos: 5})
+	if err != nil || c.ToastSegundos != 5 {
+		t.Fatalf("salvo = %+v, %v", c, err)
+	}
+	if lido, _ := s.Notificacoes(ctx); lido.ToastSegundos != 5 {
+		t.Fatalf("lido = %+v", lido)
+	}
+	if _, err := s.SalvarNotificacoes(ctx, ConfigNotificacoes{Modo: "desligado", ToastSegundos: 31}); !errors.Is(err, domain.ErrTempoToast) {
+		t.Fatalf("31 s = %v", err)
+	}
+	if lido, _ := s.Notificacoes(ctx); lido.ToastSegundos != 5 {
+		t.Fatalf("recusado mudou o tempo: %+v", lido)
 	}
 }

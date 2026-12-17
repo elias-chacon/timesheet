@@ -41,6 +41,18 @@ func TestPrepararLembrete(t *testing.T) {
 	if _, err = PrepararLembrete(Preferencias{LembreteModo: "sempre"}); !errors.Is(err, ErrModoLembrete) {
 		t.Fatalf("modo = %v", err)
 	}
+	// Toast do app (RNF17): 0 vira o padrão; de 1 a 30 s.
+	if p, err = PrepararLembrete(Preferencias{LembreteModo: LembreteDesligado}); err != nil || p.ToastSegundos != ToastPadraoSeg {
+		t.Fatalf("toast padrão = %+v, %v", p, err)
+	}
+	if p, err = PrepararLembrete(Preferencias{LembreteModo: LembreteDesligado, ToastSegundos: 30}); err != nil || p.ToastSegundos != 30 {
+		t.Fatalf("toast 30 = %+v, %v", p, err)
+	}
+	for _, seg := range []int{-1, 31} {
+		if _, err = PrepararLembrete(Preferencias{LembreteModo: LembreteDesligado, ToastSegundos: seg}); !errors.Is(err, ErrTempoToast) {
+			t.Fatalf("toast %d = %v", seg, err)
+		}
+	}
 }
 
 func TestDeveLembrar(t *testing.T) {

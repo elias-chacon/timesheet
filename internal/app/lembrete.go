@@ -45,6 +45,7 @@ type ConfigNotificacoes struct {
 	Horario           string `json:"horario"` // HH:MM
 	IniciarComSistema bool   `json:"iniciarComSistema"`
 	AdiarMin          int    `json:"adiarMin"`
+	ToastSegundos     int    `json:"toastSegundos"` // Notificações internas (RNF17); 0 = padrão
 }
 
 // LembreteService dispara o lembrete diário (RF13–RF15, RN10–RN12): confere o
@@ -184,7 +185,7 @@ func (s *LembreteService) Notificacoes(ctx context.Context) (ConfigNotificacoes,
 		return ConfigNotificacoes{}, err
 	}
 	c := ConfigNotificacoes{Modo: string(p.LembreteModo), Horario: p.LembreteHorario,
-		IniciarComSistema: p.IniciarComSistema, AdiarMin: p.LembreteAdiarMin}
+		IniciarComSistema: p.IniciarComSistema, AdiarMin: p.LembreteAdiarMin, ToastSegundos: p.ToastSegundos}
 	if ativo, err := s.inicio.Ativo(); err == nil {
 		c.IniciarComSistema = ativo
 	}
@@ -197,7 +198,7 @@ func (s *LembreteService) Notificacoes(ctx context.Context) (ConfigNotificacoes,
 func (s *LembreteService) SalvarNotificacoes(ctx context.Context, c ConfigNotificacoes) (ConfigNotificacoes, error) {
 	p, err := s.banco.atualizarPreferencias(ctx, func(p domain.Preferencias) (domain.Preferencias, error) {
 		antes := p.IniciarComSistema
-		p.LembreteModo, p.LembreteHorario = domain.ModoLembrete(c.Modo), c.Horario
+		p.LembreteModo, p.LembreteHorario, p.ToastSegundos = domain.ModoLembrete(c.Modo), c.Horario, c.ToastSegundos
 		p, err := domain.PrepararLembrete(p)
 		if err != nil {
 			return p, err
@@ -213,7 +214,7 @@ func (s *LembreteService) SalvarNotificacoes(ctx context.Context, c ConfigNotifi
 		return ConfigNotificacoes{}, err
 	}
 	return ConfigNotificacoes{Modo: string(p.LembreteModo), Horario: p.LembreteHorario,
-		IniciarComSistema: p.IniciarComSistema, AdiarMin: p.LembreteAdiarMin}, nil
+		IniciarComSistema: p.IniciarComSistema, AdiarMin: p.LembreteAdiarMin, ToastSegundos: p.ToastSegundos}, nil
 }
 
 // TestarNotificacao mostra o toast agora, sem contar como o lembrete do dia (RF13).

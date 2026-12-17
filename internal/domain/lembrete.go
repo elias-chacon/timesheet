@@ -12,10 +12,18 @@ import (
 var (
 	ErrModoLembrete    = errors.New("modo de lembrete inválido")
 	ErrHorarioInvalido = errors.New("horário inválido: use HH:MM entre 00:00 e 23:59")
+	ErrTempoToast      = fmt.Errorf("tempo do aviso inválido: use de %d a %d segundos", ToastMinSeg, ToastMaxSeg)
 )
 
 // AdiarPadraoMin é o adiamento do toast quando a preferência não tem valor (RF15).
 const AdiarPadraoMin = 30
+
+// Tempo do toast do app (Notificações internas, RNF17), em segundos.
+const (
+	ToastPadraoSeg = 2
+	ToastMinSeg    = 1
+	ToastMaxSeg    = 30
+)
 
 // ParseHorario lê "HH:MM" (ou "H:MM") e devolve os minutos desde 00:00.
 func ParseHorario(texto string) (int, error) {
@@ -53,6 +61,12 @@ func PrepararLembrete(p Preferencias) (Preferencias, error) {
 	}
 	if p.LembreteAdiarMin <= 0 {
 		p.LembreteAdiarMin = AdiarPadraoMin
+	}
+	if p.ToastSegundos == 0 {
+		p.ToastSegundos = ToastPadraoSeg
+	}
+	if p.ToastSegundos < ToastMinSeg || p.ToastSegundos > ToastMaxSeg {
+		return p, ErrTempoToast
 	}
 	return p, nil
 }

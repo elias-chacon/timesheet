@@ -541,6 +541,7 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
       horario: '',
       iniciarComSistema: false,
       adiarMin: 30,
+      toastSegundos: 2,
     }),
     salvarNotificacoes: vi.fn().mockImplementation(async (c: ConfigNotificacoes) => ({
       ...c,
