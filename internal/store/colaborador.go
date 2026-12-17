@@ -42,3 +42,21 @@ func (s *Store) SalvarColaborador(ctx context.Context, c domain.Colaborador, abe
 	})
 	return atualizadas, err
 }
+
+// Envio lê o "Como enviar" do colaborador (RF34).
+func (s *Store) Envio(ctx context.Context) (domain.ConfigEnvio, error) {
+	var c domain.ConfigEnvio
+	err := s.db.QueryRowContext(ctx, `SELECT envio_modo, smtp_servidor, smtp_porta, smtp_seguranca, smtp_usuario
+		FROM colaborador WHERE id = 1`).Scan(&c.Modo, &c.Servidor, &c.Porta, &c.Seguranca, &c.Usuario)
+	return c, err
+}
+
+// SalvarEnvio grava o "Como enviar" já validado (domain.PrepararEnvio).
+func (s *Store) SalvarEnvio(ctx context.Context, c domain.ConfigEnvio) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE colaborador SET envio_modo = ?, smtp_servidor = ?, smtp_porta = ?,
+		smtp_seguranca = ?, smtp_usuario = ? WHERE id = 1`, c.Modo, c.Servidor, c.Porta, c.Seguranca, c.Usuario)
+	if err != nil {
+		return traduzir(err)
+	}
+	return exigirAlteracao(res)
+}

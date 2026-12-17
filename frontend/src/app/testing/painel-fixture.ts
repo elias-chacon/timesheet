@@ -15,6 +15,8 @@ import {
   SituacaoJira,
   Sugestoes,
   TimesheetApi,
+  Envio,
+  envioVazio,
 } from '../core/timesheet-api';
 
 /** Linha de teste com os campos que a tela usa. */
@@ -343,6 +345,13 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
       .fn()
       .mockResolvedValue({ nome: 'Fulano de Tal', email: 'fulano@exemplo.test' } as Colaborador),
     salvarColaborador: vi.fn().mockImplementation(async (c: Colaborador) => c),
+    envio: vi.fn().mockResolvedValue(envioVazio()),
+    salvarEnvio: vi.fn().mockImplementation(async (e: Envio, senha: string) => ({
+      ...e,
+      senhaSalva: e.senhaSalva || senha !== '',
+    })),
+    removerSenhaSmtp: vi.fn().mockResolvedValue(envioVazio()),
+    testarSmtp: vi.fn().mockResolvedValue('Conectado'),
     salvarPadrao: vi.fn().mockImplementation(async (c: ConfigPadrao) => c),
     salvarProjetosSistemas: vi.fn().mockImplementation(async (nomes: string[]) => nomes),
     destinatarios: vi.fn().mockResolvedValue([] as Destinatario[]),

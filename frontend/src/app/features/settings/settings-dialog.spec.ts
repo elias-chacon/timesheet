@@ -140,6 +140,29 @@ describe('SettingsDialogComponent', () => {
     expect(ref.close).not.toHaveBeenCalled();
   });
 
+  it('Como enviar por SMTP sem servidor: volta à aba Colaborador com o motivo (RF34)', async () => {
+    const api = apiFalsa();
+    api.envio.mockResolvedValue({
+      modo: 'smtp',
+      servidor: '',
+      porta: 587,
+      seguranca: 'starttls',
+      usuario: '',
+      senhaSalva: false,
+    });
+    const { fixture, el, salvar } = await montar(api);
+    salvar().click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        el.querySelector('mat-dialog-content [role="alert"], .erro[role="alert"]'),
+      ).not.toBeNull();
+      expect(el.textContent).toContain('Informe o servidor SMTP.');
+    });
+    expect(api.salvarColaborador).not.toHaveBeenCalled();
+    expect(api.salvarPadrao).not.toHaveBeenCalled();
+  });
+
   it('dia de início do período vai para o Go e mostra o período que gera (RN28)', async () => {
     const { fixture, el, comp, api, salvar } = await montar();
     expect(el.textContent).toContain('De 16 a 15 do mês seguinte');

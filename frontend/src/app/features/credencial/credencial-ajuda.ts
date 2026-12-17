@@ -10,12 +10,12 @@ export interface AjudaCredencial {
   titulo: string;
   /** Passos em ordem; aceitam <b>. O link da página vai embaixo do primeiro. */
   passos: string[];
-  /** Página onde se cria a credencial, mostrada em texto para copiar. */
+  /** Página onde se cria a credencial, mostrada em texto para copiar; vazia = sem página (SMTP). */
   pagina: string;
   /** Rótulo do botão que abre a página no navegador padrão. */
   botao: string;
   avisos: string[];
-  /** Abre a página fora do app (pelo Go, RN24). */
+  /** Abre a página fora do app (pelo Go, RN24); sem página, não é chamado. */
   abrir: (api: TimesheetApi) => Promise<void>;
 }
 
@@ -36,7 +36,7 @@ export interface AjudaCredencial {
         @for (passo of a.passos; track $index) {
           <li>
             <span [innerHTML]="passo"></span>
-            @if ($first) {
+            @if ($first && a.pagina) {
               <span class="link mono" data-testid="link-tokens">{{ a.pagina }}</span>
             }
           </li>
@@ -53,15 +53,17 @@ export interface AjudaCredencial {
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button type="button" mat-dialog-close>Fechar</button>
-      <button
-        mat-flat-button
-        type="button"
-        data-testid="abrir-pagina-tokens"
-        (click)="abrir()"
-        cdkFocusInitial
-      >
-        {{ a.botao }}
-      </button>
+      @if (a.pagina) {
+        <button
+          mat-flat-button
+          type="button"
+          data-testid="abrir-pagina-tokens"
+          (click)="abrir()"
+          cdkFocusInitial
+        >
+          {{ a.botao }}
+        </button>
+      }
     </mat-dialog-actions>
   `,
   styles: `

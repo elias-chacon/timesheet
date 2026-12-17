@@ -302,9 +302,10 @@ export class SettingsDialogComponent {
       return;
     }
     const colaborador = this.colaborador();
-    if (colaborador && !colaborador.valido()) {
+    const motivo = colaborador?.problema() ?? '';
+    if (motivo) {
       this.aba.set(ABAS.indexOf('colaborador'));
-      this.erro.set('Preencha o nome do colaborador.');
+      this.erro.set(motivo);
       return;
     }
     const notificacoes = this.notificacoes();

@@ -13,6 +13,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
 	"github.com/elias-chacon/timesheet/internal/app"
+	"github.com/elias-chacon/timesheet/internal/email"
 	"github.com/elias-chacon/timesheet/internal/feriadosapi"
 	"github.com/elias-chacon/timesheet/internal/jira"
 	"github.com/elias-chacon/timesheet/internal/localizacao"
@@ -50,10 +51,13 @@ func main() {
 	var fonteJira app.FonteJira = app.FonteJiraE2E{Agora: time.Now}
 	var cofreChave app.CofreChave = &app.CofreChaveE2E{}
 	var fonteFeriados app.FonteFeriados = app.FonteFeriadosE2E{Agora: time.Now}
-	abrirURL := func(string) error { return nil } // e2e não abre o navegador
+	var cofreSMTP app.CofreChave = &app.CofreChaveE2E{}
+	testarSMTP := app.TestarSMTP(app.TestarSMTPE2E) // e2e não usa rede nem cofre real
+	abrirURL := func(string) error { return nil }   // e2e não abre o navegador
 	if !e2e {
 		cofre, fonteJira = app.NewCofreKeyring(), jira.Novo()
 		cofreChave, fonteFeriados = app.NewCofreChaveKeyring(), feriadosapi.Novo()
+		cofreSMTP, testarSMTP = app.NewCofreSMTPKeyring(), email.Testar
 		abrirURL = func(url string) error { return application.Get().Browser.OpenURL(url) }
 		bandeja = app.NewBandejaWails(iconeApp,
 			func() map[string]func() { return app.AcaoDoMenu(desktop) },
@@ -83,6 +87,7 @@ func main() {
 		application.NewService(servicoPlanilhas),
 		application.NewService(app.NewPadraoService(banco, time.Now)),
 		application.NewService(app.NewColaboradorService(banco, time.Now)),
+		application.NewService(app.NewEnvioService(banco, cofreSMTP, testarSMTP)),
 		application.NewService(app.NewFeriadoService(banco, time.Now)),
 		application.NewService(servicoLocalizacao),
 		application.NewService(app.NewChaveFeriadosService(banco, carga, time.Now, abrirURL)),

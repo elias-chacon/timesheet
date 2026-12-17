@@ -1,10 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 
 import { TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
+import { EnvioFormComponent } from './envio-form';
 
 /**
  * Configurações > Colaborador (RF33): nome e e-mail da pessoa, valem para
@@ -15,7 +23,7 @@ import { TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
 @Component({
   selector: 'app-colaborador-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule],
+  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, EnvioFormComponent],
   template: `
     @if (carregando()) {
       <p class="carregando">Carregando…</p>
@@ -46,6 +54,7 @@ import { TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
           </mat-form-field>
         </form>
       </section>
+      <app-envio-form [emailColaborador]="email()" />
     }
   `,
   styles: `
@@ -72,6 +81,7 @@ import { TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
 })
 export class ColaboradorFormComponent {
   private readonly api = inject(TimesheetApi);
+  private readonly envio = viewChild(EnvioFormComponent);
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     nome: ['', [Validators.required, Validators.maxLength(100)]],
@@ -86,6 +96,7 @@ export class ColaboradorFormComponent {
 
   /** Nome digitado, para a prévia do cabeçalho no Padrão da planilha. */
   readonly nome = computed(() => this.valores().nome ?? '');
+  protected readonly email = computed(() => this.valores().email ?? '');
 
   constructor() {
     this.form.controls.email.valueChanges.subscribe(() => this.erroEmail.set(''));
@@ -96,19 +107,24 @@ export class ColaboradorFormComponent {
       .finally(() => this.carregando.set(false));
   }
 
-  valido(): boolean {
+  /** O que impede salvar a aba ('' = nada): nome vazio ou o Como enviar. */
+  problema(): string {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      return false;
+      return 'Preencha o nome do colaborador.';
     }
-    return true;
+    return this.envio()?.problema() ?? '';
   }
 
-  /** Grava nome e e-mail; recusa de e-mail aparece no campo e o erro sobe para o diálogo. */
+  /**
+   * Grava nome e e-mail, depois o Como enviar (RF34); recusa de e-mail aparece
+   * no campo e o erro sobe para o diálogo.
+   */
   async salvar(): Promise<void> {
     try {
       const salvo = await this.api.salvarColaborador(this.form.getRawValue());
       this.form.setValue({ nome: salvo.nome, email: salvo.email });
+      await this.envio()?.salvar();
     } catch (e) {
       const mensagem = mensagemDeErro(e);
       if (mensagem.includes('e-mail')) {

@@ -500,3 +500,23 @@ func TestColaborador(t *testing.T) {
 		t.Errorf("sem mudança = %d", n)
 	}
 }
+
+// Como enviar: banco novo no cliente de e-mail do computador; SMTP gravado;
+// valor fora do CHECK recusado pelo banco (RF34, RNF15).
+func TestEnvio(t *testing.T) {
+	s, _ := abrir(t)
+	c, err := s.Envio(ctx)
+	if err != nil || c != (domain.ConfigEnvio{Modo: "cliente", Porta: 587, Seguranca: "starttls"}) {
+		t.Fatalf("banco novo = %+v, %v", c, err)
+	}
+	smtp := domain.ConfigEnvio{Modo: "smtp", Servidor: "smtp.exemplo.test", Porta: 465, Seguranca: "tls", Usuario: "u"}
+	if err := s.SalvarEnvio(ctx, smtp); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := s.Envio(ctx); c != smtp {
+		t.Fatalf("lido = %+v", c)
+	}
+	if err := s.SalvarEnvio(ctx, domain.ConfigEnvio{Modo: "smtp", Porta: 587, Seguranca: "nenhuma"}); !errors.Is(err, ErrInvalido) {
+		t.Fatalf("segurança fora do CHECK = %v", err)
+	}
+}

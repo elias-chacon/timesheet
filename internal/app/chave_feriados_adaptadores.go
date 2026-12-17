@@ -15,16 +15,33 @@ import (
 // ContaCofreFeriados é a conta da chave da feriadosapi no cofre: do app, não do cliente (RN37).
 const ContaCofreFeriados = "feriadosapi"
 
-// CofreChaveKeyring guarda a chave no cofre de senhas do sistema (RN37, RNF12).
+// ContaCofreSMTP é a conta da senha do SMTP no cofre: do app (RNF15).
+const ContaCofreSMTP = "smtp"
+
+// CofreChaveKeyring guarda um segredo do app no cofre de senhas do sistema
+// (chave da feriadosapi, RN37; senha do SMTP, RNF15; RNF12).
 type CofreChaveKeyring struct {
 	cofre cofreDoSistema
+	conta string // vazio = feriadosapi
 }
 
-// NewCofreChaveKeyring usa o go-keyring.
+// NewCofreChaveKeyring usa o go-keyring para a chave da feriadosapi.
 func NewCofreChaveKeyring() *CofreChaveKeyring { return &CofreChaveKeyring{cofre: goKeyring{}} }
 
+// NewCofreSMTPKeyring usa o go-keyring para a senha do SMTP.
+func NewCofreSMTPKeyring() *CofreChaveKeyring {
+	return &CofreChaveKeyring{cofre: goKeyring{}, conta: ContaCofreSMTP}
+}
+
+func (c *CofreChaveKeyring) contaNoCofre() string {
+	if c.conta == "" {
+		return ContaCofreFeriados
+	}
+	return c.conta
+}
+
 func (c *CofreChaveKeyring) Ler() (string, error) {
-	chave, err := c.cofre.Get(ServicoCofre, ContaCofreFeriados)
+	chave, err := c.cofre.Get(ServicoCofre, c.contaNoCofre())
 	if errors.Is(err, keyring.ErrNotFound) {
 		return "", nil
 	}
@@ -32,11 +49,11 @@ func (c *CofreChaveKeyring) Ler() (string, error) {
 }
 
 func (c *CofreChaveKeyring) Gravar(chave string) error {
-	return c.cofre.Set(ServicoCofre, ContaCofreFeriados, chave)
+	return c.cofre.Set(ServicoCofre, c.contaNoCofre(), chave)
 }
 
 func (c *CofreChaveKeyring) Apagar() error {
-	if err := c.cofre.Delete(ServicoCofre, ContaCofreFeriados); err != nil && !errors.Is(err, keyring.ErrNotFound) {
+	if err := c.cofre.Delete(ServicoCofre, c.contaNoCofre()); err != nil && !errors.Is(err, keyring.ErrNotFound) {
 		return err
 	}
 	return nil

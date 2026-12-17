@@ -368,8 +368,14 @@ func TestCofreChaveKeyringEE2E(t *testing.T) {
 	if err := c.Apagar(); err != nil || c.Apagar() != nil {
 		t.Fatal("apagar")
 	}
-	if NewCofreChaveKeyring() == nil {
+	if NewCofreChaveKeyring() == nil || NewCofreSMTPKeyring().contaNoCofre() != ContaCofreSMTP {
 		t.Fatal("produção")
+	}
+	// Senha do SMTP em conta própria, sem tocar na chave da feriadosapi (RNF15).
+	smtp := &CofreChaveKeyring{cofre: ch, conta: ContaCofreSMTP}
+	_ = c.Gravar("chave")
+	if err := smtp.Gravar("senha"); err != nil || ch.dados["Timesheet/smtp"] != "senha" || ch.dados["Timesheet/feriadosapi"] != "chave" {
+		t.Fatalf("smtp = %v %v", err, ch.dados)
 	}
 	// Dublê do e2e: só a chave dele; Curitiba com o municipal no próximo dia útil.
 	f := FonteFeriadosE2E{Agora: func() time.Time { return time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC) }} // sexta

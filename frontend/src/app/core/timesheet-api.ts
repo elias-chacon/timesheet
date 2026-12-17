@@ -29,6 +29,8 @@ import {
   Colaborador,
   ColaboradorService,
   DesktopService,
+  Envio,
+  EnvioService,
   DiaDeHoje,
   Destinatario as DestinatarioGo,
   DestinatarioService,
@@ -58,6 +60,7 @@ import {
 
 export type {
   Colaborador,
+  Envio,
   ChaveFeriados,
   SituacaoChave,
   DeteccaoTela,
@@ -265,6 +268,18 @@ function comoPedido(valor: unknown): Pedido | null {
 }
 
 /** Único ponto do frontend que chama os bindings do Wails (Diretriz 1.3). */
+/** Envio do banco novo: cliente de e-mail do computador (RN50). */
+export function envioVazio(): Envio {
+  return {
+    modo: 'cliente',
+    servidor: '',
+    porta: 587,
+    seguranca: 'starttls',
+    usuario: '',
+    senhaSalva: false,
+  };
+}
+
 @Injectable({ providedIn: 'root' })
 export class TimesheetApi {
   /** Versão 1.MINOR.BUILD embutida no executável (RNF08). */
@@ -359,6 +374,26 @@ export class TimesheetApi {
   /** Grava nome e e-mail; o nome vai às planilhas em aberto de todos os clientes. */
   salvarColaborador(colaborador: Colaborador): Promise<Colaborador> {
     return ColaboradorService.SalvarColaborador(colaborador);
+  }
+
+  /** Como enviar (RF34): modo, servidor SMTP e se há senha no cofre. */
+  envio(): Promise<Envio> {
+    return EnvioService.Envio().then((e) => e ?? envioVazio());
+  }
+
+  /** Grava o modo e o servidor; senha nova vai ao cofre (vazia = manter a salva). */
+  salvarEnvio(envio: Envio, senha: string): Promise<Envio> {
+    return EnvioService.SalvarEnvio(envio, senha).then((e) => e ?? envioVazio());
+  }
+
+  /** Apaga a senha do SMTP do cofre. */
+  removerSenhaSmtp(): Promise<Envio> {
+    return EnvioService.RemoverSenha().then((e) => e ?? envioVazio());
+  }
+
+  /** Login no SMTP sem enviar nem gravar; senha vazia = a salva. "Conectado" ou erro com o motivo. */
+  testarSmtp(envio: Envio, senha: string): Promise<string> {
+    return EnvioService.TestarConexao(envio, senha);
   }
 
   /** Todos os destinatários do app por nome, com os clientes amarrados (RF07, DT-24). */
