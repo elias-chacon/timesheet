@@ -46,7 +46,7 @@ describe('ProjetosDialogComponent', () => {
   it('mostra a recusa do Go sem fechar', async () => {
     const api = apiFalsa();
     api.salvarProjetosSistemas.mockRejectedValue(new Error('Projeto/Sistema repetido'));
-    const { fixture, el, ref, botao } = await montar(api);
+    const { fixture, ref, botao } = await montar(api);
     botao('Salvar lista').click();
     await vi.waitFor(() => {
       fixture.detectChanges();

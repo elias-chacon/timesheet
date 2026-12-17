@@ -117,18 +117,18 @@ const FERIAS_VAZIAS: FeriasTela = { id: 0, inicio: '', fim: '', observacao: '', 
       <section aria-labelledby="sec-nacionais">
         <div class="titulo-secao">
           <h3 id="sec-nacionais">Nacionais</h3>
-          <mat-form-field class="ano" subscriptSizing="dynamic">
-            <mat-label>Ano</mat-label>
-            <mat-select
-              data-testid="ano-feriados"
-              [value]="a.ano"
-              (selectionChange)="carregar($event.value)"
-            >
-              @for (ano of anos(); track ano) {
-                <mat-option [value]="ano">{{ ano }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
+          <mat-select
+            class="ano"
+            data-testid="ano-feriados"
+            aria-label="Ano dos feriados"
+            panelWidth="auto"
+            [value]="a.ano"
+            (selectionChange)="carregar($event.value)"
+          >
+            @for (ano of anos(); track ano) {
+              <mat-option [value]="ano">{{ ano }}</mat-option>
+            }
+          </mat-select>
         </div>
 
         <form class="linha-form" (ngSubmit)="salvarFeriado()" data-testid="form-feriado">
@@ -337,12 +337,11 @@ const FERIAS_VAZIAS: FeriasTela = { id: 0, inicio: '', fim: '', observacao: '', 
       font-size: 14px;
       font-weight: 600;
     }
-    /* Ano à direita do título, centrado nele, com o mesmo respiro do h3 sozinho
-       acima e abaixo (o campo não encosta na linha de inclusão). */
+    /* Ano compacto logo depois do título, na mesma linha e no mesmo centro
+       (como o combo de períodos do painel), sem a caixa alta do mat-form-field. */
     .titulo-secao {
       display: flex;
       align-items: center;
-      justify-content: space-between;
       gap: 12px;
       margin: 16px 0 12px;
     }
@@ -350,7 +349,14 @@ const FERIAS_VAZIAS: FeriasTela = { id: 0, inicio: '', fim: '', observacao: '', 
       margin: 0;
     }
     .ano {
-      width: 110px;
+      box-sizing: border-box;
+      width: 96px;
+      padding: 4px 10px;
+      border: 1px solid var(--ts-border);
+      border-radius: var(--ts-radius-sm);
+      background: var(--ts-surface);
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
     }
     .linha-form {
       display: flex;

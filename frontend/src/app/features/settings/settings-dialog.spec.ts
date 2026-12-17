@@ -149,7 +149,7 @@ describe('SettingsDialogComponent', () => {
       usuario: '',
       senhaSalva: false,
     });
-    const { fixture, el, salvar } = await montar(api);
+    const { fixture, salvar } = await montar(api);
     salvar().click();
     await vi.waitFor(() => {
       fixture.detectChanges();
@@ -247,7 +247,7 @@ describe('SettingsDialogComponent', () => {
   it('mostra a recusa do Go e não fecha', async () => {
     const api = apiFalsa();
     api.salvarPadrao.mockRejectedValue(new Error('Projeto/Sistema repetido: "ABC" e "abc"'));
-    const { fixture, el, ref, salvar } = await montar(api);
+    const { fixture, ref, salvar } = await montar(api);
     salvar().click();
     await vi.waitFor(() => {
       fixture.detectChanges();
@@ -257,7 +257,7 @@ describe('SettingsDialogComponent', () => {
   });
 
   it('formulário inválido não chama o Go', async () => {
-    const { fixture, el, comp, api, salvar } = await montar();
+    const { fixture, comp, api, salvar } = await montar();
     comp.form.controls['perfil'].setValue('');
     comp.form.controls['jornada'].setValue('8h');
     salvar().click();
