@@ -209,24 +209,76 @@ func (s *ExportacaoService) PreviaDoNome(ctx context.Context, modelo string) (st
 	if err != nil {
 		return "", err
 	}
-	padrao, err := st.Padrao(ctx)
+	p, _, err := s.planilhaDaPrevia(ctx, st)
 	if err != nil {
 		return "", err
+	}
+	return s.nomeDoArquivo(ctx, st.Cliente(), modelo, p)
+}
+
+// planilhaDaPrevia é a planilha mais recente do cliente ou, sem planilha, a
+// do período de hoje com o cabeçalho do padrão (prévias de RN30 e RN45).
+func (s *ExportacaoService) planilhaDaPrevia(ctx context.Context, st *store.Store) (domain.Planilha, domain.Padrao, error) {
+	padrao, err := st.Padrao(ctx)
+	if err != nil {
+		return domain.Planilha{}, domain.Padrao{}, err
 	}
 	planilhas, err := st.Planilhas(ctx)
 	if err != nil {
-		return "", err
+		return domain.Planilha{}, domain.Padrao{}, err
 	}
-	var p domain.Planilha
 	if len(planilhas) > 0 {
-		if p, err = st.Planilha(ctx, planilhas[0].ID); err != nil {
-			return "", err
-		}
-	} else {
-		periodo := domain.PeriodoNoDia(s.agora(), padrao.DiaInicio)
-		p = domain.Planilha{Inicio: periodo.Inicio, Fim: periodo.Fim, Cabecalho: padrao.Cabecalho}
+		p, err := st.Planilha(ctx, planilhas[0].ID)
+		return p, padrao, err
 	}
-	return s.nomeDoArquivo(ctx, st.Cliente(), modelo, p)
+	periodo := domain.PeriodoNoDia(s.agora(), padrao.DiaInicio)
+	return domain.Planilha{Inicio: periodo.Inicio, Fim: periodo.Fim, Cabecalho: padrao.Cabecalho}, padrao, nil
+}
+
+// PreviaEmail é o e-mail que o modelo dá (RF35, RN45), com o colaborador, o
+// cliente selecionado e a planilha da prévia do nome. Campo inválido devolve
+// o motivo; o corpo vem limpo, com as imagens como vieram (data:).
+type PreviaEmail struct {
+	Assunto string `json:"assunto"`
+	Corpo   string `json:"corpo"`
+}
+
+// PreviaEmail preenche assunto e corpo do modelo em edição (RF35).
+func (s *ExportacaoService) PreviaEmail(ctx context.Context, assunto, corpo string) (PreviaEmail, error) {
+	st, err := s.banco.store()
+	if err != nil {
+		return PreviaEmail{}, err
+	}
+	p, padrao, err := s.planilhaDaPrevia(ctx, st)
+	if err != nil {
+		return PreviaEmail{}, err
+	}
+	d, err := s.dadosDoEmail(ctx, st, padrao, p)
+	if err != nil {
+		return PreviaEmail{}, err
+	}
+	a, err := domain.PreencherEmail(strings.Join(strings.Fields(assunto), " "), d, false)
+	if err != nil {
+		return PreviaEmail{}, fmt.Errorf("assunto: %w", err)
+	}
+	c, err := domain.PreencherEmail(domain.LimparHTMLEmail(corpo), d, true)
+	if err != nil {
+		return PreviaEmail{}, fmt.Errorf("corpo: %w", err)
+	}
+	return PreviaEmail{Assunto: a, Corpo: c}, nil
+}
+
+// dadosDoEmail junta os valores dos campos do e-mail da planilha p (RN45).
+func (s *ExportacaoService) dadosDoEmail(ctx context.Context, st *store.Store, padrao domain.Padrao, p domain.Planilha) (domain.DadosDoEmail, error) {
+	colaborador, err := st.Colaborador(ctx)
+	if err != nil {
+		return domain.DadosDoEmail{}, err
+	}
+	arquivo, err := s.nomeDoArquivo(ctx, st.Cliente(), padrao.ModeloArquivo, p)
+	if err != nil {
+		return domain.DadosDoEmail{}, err
+	}
+	return domain.DadosDoEmail{Colaborador: colaborador.Nome, Arquivo: arquivo, Inicio: p.Inicio, Fim: p.Fim}, nil
 }
 
 // ExportarUltimoFechado é o "Exportar xlsx" da bandeja (RF16, P18): exporta

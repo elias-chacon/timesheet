@@ -88,6 +88,7 @@ func main() {
 		application.NewService(app.NewPadraoService(banco, time.Now)),
 		application.NewService(app.NewColaboradorService(banco, time.Now)),
 		application.NewService(app.NewEnvioService(banco, cofreSMTP, testarSMTP)),
+		application.NewService(app.NewModeloEmailService(banco)),
 		application.NewService(app.NewFeriadoService(banco, time.Now)),
 		application.NewService(servicoLocalizacao),
 		application.NewService(app.NewChaveFeriadosService(banco, carga, time.Now, abrirURL)),

@@ -193,6 +193,12 @@ func formatarData(t time.Time, formato string) string {
 }
 
 func aplicarFormatoData(t time.Time, formato string) (string, error) {
+	return aplicarFormatoDataCom(t, formato, proibidosNoArquivo)
+}
+
+// aplicarFormatoDataCom aplica o formato recusando, nos separadores, os
+// caracteres de proibidos: os do nome de arquivo (RN30) ou nenhum (e-mail, RN45).
+func aplicarFormatoDataCom(t time.Time, formato, proibidos string) (string, error) {
 	if formato == "" {
 		formato = "aaaa-mm-dd"
 	}
@@ -218,7 +224,7 @@ func aplicarFormatoData(t time.Time, formato string) (string, error) {
 		if unicode.IsLetter(r) || unicode.IsDigit(r) {
 			return "", errors.New("formato de data aceita aaaa, aa, mm, dd e separadores")
 		}
-		if r < ' ' || strings.ContainsRune(proibidosNoArquivo, r) {
+		if r < ' ' || strings.ContainsRune(proibidos, r) {
 			return "", fmt.Errorf("o caractere %q não vale em nome de arquivo", r)
 		}
 		b.WriteRune(r)

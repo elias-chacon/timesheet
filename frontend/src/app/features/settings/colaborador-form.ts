@@ -13,6 +13,7 @@ import { MatInputModule } from '@angular/material/input';
 
 import { TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
 import { EnvioFormComponent } from './envio-form';
+import { ModelosEmailFormComponent } from './modelos-email-form';
 
 /**
  * Configurações > Colaborador (RF33): nome e e-mail da pessoa, valem para
@@ -23,7 +24,13 @@ import { EnvioFormComponent } from './envio-form';
 @Component({
   selector: 'app-colaborador-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, EnvioFormComponent],
+  imports: [
+    ReactiveFormsModule,
+    MatFormFieldModule,
+    MatInputModule,
+    EnvioFormComponent,
+    ModelosEmailFormComponent,
+  ],
   template: `
     @if (carregando()) {
       <p class="carregando">Carregando…</p>
@@ -55,6 +62,7 @@ import { EnvioFormComponent } from './envio-form';
         </form>
       </section>
       <app-envio-form [emailColaborador]="email()" />
+      <app-modelos-email-form />
     }
   `,
   styles: `

@@ -4,6 +4,7 @@ Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de ne
 
 ## Não publicado
 
+- Modelos de e-mail, na aba Colaborador: lista com os clientes em chips e "Novo modelo", com nome, Assunto e Corpo num editor HTML (negrito, itálico, sublinhado, listas, cores, alinhamento, link e imagem por arquivo, Ctrl+V ou arrastar; PNG/JPG até 2 MB, outros formatos viram PNG), botões que inserem `{nome-colaborador}`, `{nome-arquivo}`, `{inicio}` e `{fim}` (com o formato de data do Modelo do nome, ex.: `{inicio:dd/mm/aaaa}`) no assunto ou no corpo, e prévia com os dados do cliente selecionado. Um modelo por cliente: amarrar um cliente de outro modelo o muda de modelo (o chip avisa de onde sai); excluir avisa quem fica sem modelo. Banco novo e atualização criam o modelo "Padrão" amarrado a todos os clientes; cliente novo entra no modelo do cliente copiado ou do selecionado. O HTML é limpo ao salvar (sem script, eventos, links ou imagens externas) e as imagens ficam guardadas à parte, para irem embutidas no e-mail.
 - Como enviar, na aba Colaborador: "Cliente de e-mail do computador" (padrão, sem configurar nada) ou "Servidor SMTP" com servidor, porta, segurança (STARTTLS ou SSL/TLS, sem opção em texto puro), usuário (vazio = e-mail do colaborador) e senha guardada só no cofre de senhas do sistema, com Testar conexão (faz login sem enviar), Remover senha e ajuda sobre senha de app. O envio em si chega nos próximos cartões.
 - Aba Colaborador em Configurações (a primeira): nome e e-mail de quem aponta as horas, valem para todos os clientes. O nome sai do Padrão da planilha (a prévia do cabeçalho continua mostrando-o) e, ao salvar, vai ao cabeçalho das planilhas em aberto de todos os clientes; as encerradas ficam como estão. O e-mail é opcional por enquanto: será o remetente do envio do timesheet. Na atualização do banco, o nome vem do padrão do cliente selecionado (ou do primeiro preenchido).
 - Destinatários viraram aba de Configurações (sai o botão Destinatários do dashboard). Cada pessoa é cadastrada uma vez e amarrada a um ou mais clientes: o combo "Amarrar a um cliente" inclui, e cada cliente aparece como chip, com ★ para principal naquele cliente e ✕ para desamarrar. Quem fica sem cliente continua no cadastro. O aviso de principal passa a ser por cliente ("Sem destinatário principal: XYZ"). Na atualização do banco, o mesmo e-mail em clientes diferentes vira uma pessoa só, com o nome do cadastro mais antigo.
@@ -41,6 +42,9 @@ Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de ne
 - RN42: Feriados só para o presente e o futuro: período passado não é preenchido, limpo nem buscado na API
 - RN07: Destinatários N:N com clientes; principal por cliente
 - RN43: Colaborador único do app na aba Colaborador (nome e e-mail); o nome vai às planilhas em aberto de todos os clientes; migração leva o nome do padrão do cliente selecionado (RN44)
+- RN45: Campos do modelo de e-mail no assunto e no corpo, com os formatos de data do RN30; campo desconhecido recusado; valores escapados no corpo
+- RN46: Um modelo de e-mail por cliente, o mesmo modelo para vários; Padrão criado na migração e cliente novo no modelo do copiado ou do selecionado
+- RN47: Imagens do corpo PNG ou JPEG até 2 MB (outras convertidas), corpo até 10 MB, guardadas à parte para irem embutidas (cid:)
 
 ## 1.23.24
 

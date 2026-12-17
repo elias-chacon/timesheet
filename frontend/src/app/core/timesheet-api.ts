@@ -31,6 +31,9 @@ import {
   DesktopService,
   Envio,
   EnvioService,
+  ModeloEmail as ModeloEmailGo,
+  ModeloEmailService,
+  PreviaEmail,
   DiaDeHoje,
   Destinatario as DestinatarioGo,
   DestinatarioService,
@@ -61,6 +64,7 @@ import {
 export type {
   Colaborador,
   Envio,
+  PreviaEmail,
   ChaveFeriados,
   SituacaoChave,
   DeteccaoTela,
@@ -268,6 +272,18 @@ function comoPedido(valor: unknown): Pedido | null {
 }
 
 /** Único ponto do frontend que chama os bindings do Wails (Diretriz 1.3). */
+/** Modelo de e-mail (RF35): corpo com as imagens em data:. */
+export interface ModeloEmail extends Omit<ModeloEmailGo, 'clientes'> {
+  clientes: number[];
+}
+
+/** Campos do Assunto e do Corpo do modelo de e-mail (RN45), na ordem de domain.CamposDoEmail. */
+export const CAMPOS_DO_EMAIL = ['nome-colaborador', 'nome-arquivo', 'inicio', 'fim'] as const;
+
+function modeloDoGo(m: ModeloEmailGo): ModeloEmail {
+  return { ...m, clientes: m.clientes ?? [] };
+}
+
 /** Envio do banco novo: cliente de e-mail do computador (RN50). */
 export function envioVazio(): Envio {
   return {
@@ -394,6 +410,26 @@ export class TimesheetApi {
   /** Login no SMTP sem enviar nem gravar; senha vazia = a salva. "Conectado" ou erro com o motivo. */
   testarSmtp(envio: Envio, senha: string): Promise<string> {
     return EnvioService.TestarConexao(envio, senha);
+  }
+
+  /** Modelos de e-mail por nome, com os clientes amarrados (RF35). */
+  modelosEmail(): Promise<ModeloEmail[]> {
+    return ModeloEmailService.Modelos().then((l) => (l ?? []).map(modeloDoGo));
+  }
+
+  /** Grava o modelo (id 0 = novo); cliente de outro modelo muda para este (RN46). */
+  salvarModeloEmail(modelo: ModeloEmail): Promise<ModeloEmail> {
+    return ModeloEmailService.SalvarModelo(modelo).then(modeloDoGo);
+  }
+
+  /** Apaga o modelo; os clientes dele ficam sem modelo (RN46). */
+  excluirModeloEmail(id: number): Promise<void> {
+    return ModeloEmailService.ExcluirModelo(id);
+  }
+
+  /** Assunto e corpo preenchidos com o cliente selecionado e a planilha da prévia (RN45). */
+  previaEmail(assunto: string, corpo: string): Promise<PreviaEmail> {
+    return ExportacaoService.PreviaEmail(assunto, corpo);
   }
 
   /** Todos os destinatários do app por nome, com os clientes amarrados (RF07, DT-24). */

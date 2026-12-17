@@ -43,7 +43,7 @@ func (s *Store) Clientes(ctx context.Context) ([]domain.Cliente, error) {
 
 // CriarCliente grava o cliente com o padrão copiado de copiarDe (0 = padrão em
 // branco) e o Jira desligado; Projetos/Sistemas e destinatários começam vazios
-// (RN27). Nome repetido devolve ErrDuplicado.
+// (RN27); o modelo de e-mail é o do cliente copiado ou do selecionado (RN46). Nome repetido devolve ErrDuplicado.
 func (s *Store) CriarCliente(ctx context.Context, nome string, copiarDe int64) (int64, error) {
 	var id int64
 	err := s.emTransacao(ctx, func(tx *sql.Tx) error {
@@ -71,6 +71,15 @@ func (s *Store) CriarCliente(ctx context.Context, nome string, copiarDe int64) (
 				return err
 			}
 		} else if _, err := tx.ExecContext(ctx, `INSERT INTO padrao (cliente_id, titulo) VALUES (?, 'Timesheet')`, id); err != nil {
+			return traduzir(err)
+		}
+		// Modelo de e-mail do cliente copiado, ou do selecionado (RN46).
+		origem := copiarDe
+		if origem == 0 {
+			origem = s.cliente
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO cliente_modelo (cliente_id, modelo_id)
+			SELECT ?, modelo_id FROM cliente_modelo WHERE cliente_id = ?`, id, origem); err != nil {
 			return traduzir(err)
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO jira_config (cliente_id) VALUES (?)`, id)

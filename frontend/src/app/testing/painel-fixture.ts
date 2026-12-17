@@ -17,6 +17,7 @@ import {
   TimesheetApi,
   Envio,
   envioVazio,
+  ModeloEmail,
 } from '../core/timesheet-api';
 
 /** Linha de teste com os campos que a tela usa. */
@@ -321,6 +322,17 @@ export function analiseImportacao(parcial: Partial<AnaliseImportacao> = {}): Ana
   };
 }
 
+/** Modelo Padrão do banco novo (migração 0012), amarrado ao cliente 1. */
+export function modeloPadrao(): ModeloEmail {
+  return {
+    id: 1,
+    nome: 'Padrão',
+    assunto: 'Timesheet {inicio} a {fim}',
+    corpo: '<p>Segue {nome-arquivo}</p>',
+    clientes: [1],
+  };
+}
+
 /** TimesheetApi falso, com respostas configuráveis por teste. */
 export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
   return {
@@ -352,6 +364,14 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
     })),
     removerSenhaSmtp: vi.fn().mockResolvedValue(envioVazio()),
     testarSmtp: vi.fn().mockResolvedValue('Conectado'),
+    modelosEmail: vi.fn().mockResolvedValue([modeloPadrao()]),
+    salvarModeloEmail: vi
+      .fn()
+      .mockImplementation(async (m: ModeloEmail) => ({ ...m, id: m.id || 9 })),
+    excluirModeloEmail: vi.fn().mockResolvedValue(undefined),
+    previaEmail: vi
+      .fn()
+      .mockImplementation(async (assunto: string, corpo: string) => ({ assunto, corpo })),
     salvarPadrao: vi.fn().mockImplementation(async (c: ConfigPadrao) => c),
     salvarProjetosSistemas: vi.fn().mockImplementation(async (nomes: string[]) => nomes),
     destinatarios: vi.fn().mockResolvedValue([] as Destinatario[]),

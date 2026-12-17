@@ -1,5 +1,7 @@
 @use '@angular/material' as mat;
 @use 'styles/tokens';
+// Tema do editor HTML dos modelos de e-mail (ts-html-editor, RF35).
+@use 'quill/dist/quill.snow';
 
 // Tema M3 do Angular Material gerado a partir dos tokens (DT-08).
 html {
