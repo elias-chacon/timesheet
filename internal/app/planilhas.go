@@ -20,6 +20,10 @@ type ResumoPlanilha struct {
 	Titulo string `json:"titulo"`
 	Inicio string `json:"inicio"` // AAAA-MM-DD
 	Fim    string `json:"fim"`
+	// Último envio (RF38, RN49): e-mail e quando, "dd/mm/aaaa hh:mm" no fuso
+	// do computador; vazios = nunca enviada.
+	EnviadaPara string `json:"enviadaPara"`
+	EnviadaEm   string `json:"enviadaEm"`
 }
 
 // Linha é um lançamento como a tela mostra: com dia da semana, fim de semana,
@@ -478,7 +482,11 @@ func paraIndicadores(i domain.Indicadores) IndicadoresPainel {
 }
 
 func resumo(p domain.Planilha) ResumoPlanilha {
-	return ResumoPlanilha{ID: p.ID, Titulo: p.Titulo, Inicio: p.Inicio.Format(domain.FormatoData), Fim: p.Fim.Format(domain.FormatoData)}
+	r := ResumoPlanilha{ID: p.ID, Titulo: p.Titulo, Inicio: p.Inicio.Format(domain.FormatoData), Fim: p.Fim.Format(domain.FormatoData)}
+	if !p.EnviadaEm.IsZero() {
+		r.EnviadaPara, r.EnviadaEm = p.EnviadaPara, p.EnviadaEm.Local().Format("02/01/2006 15:04")
+	}
+	return r
 }
 
 func paraLinha(l domain.Lancamento) Linha {

@@ -3,7 +3,14 @@ import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
 
 import { TimesheetApi, envioFechado } from '../../core/timesheet-api';
-import { analiseImportacao, apiFalsa, clientes, linha, painel } from '../../testing/painel-fixture';
+import {
+  analiseImportacao,
+  apiFalsa,
+  clientes,
+  linha,
+  painel,
+  planilhaOutubro,
+} from '../../testing/painel-fixture';
 import { ClientesDialogComponent } from '../clientes/clientes-dialog';
 import { ImportDialogComponent } from '../importacao/import-dialog';
 import { DashboardPage, avisoDoPadrao } from './dashboard-page';
@@ -410,6 +417,48 @@ describe('DashboardPage', () => {
       .find((b) => b.textContent?.trim() === 'Cancelar')!
       .click();
     await exportando;
+  });
+
+  it('planilha enviada mostra ✅ no título e no combobox; Só marcar como enviada grava e recarrega (RF38, P45)', async () => {
+    const api = apiFalsa();
+    const enviada = {
+      ...planilhaOutubro,
+      enviadaPara: 'ana@exemplo.test',
+      enviadaEm: '16/12/2026 09:10',
+    };
+    api.opcaoExportacao.mockResolvedValueOnce({
+      exportarAno: false,
+      abas: ['16-10-2026 a 15-11-2026'],
+      envio: {
+        encerrado: true,
+        modo: 'cliente',
+        motivo: 'Este cliente não tem modelo de e-mail',
+        destinatarios: [{ id: 7, nome: 'Ana', email: 'ana@exemplo.test', principal: true }],
+      },
+    });
+    const { fixture, el } = await montar(api);
+    expect(el.querySelector('[data-testid="enviada"]')).toBeNull();
+    const pagina = fixture.componentInstance as unknown as { exportar(): Promise<void> };
+    const modal = () => document.querySelector<HTMLElement>('app-export-dialog')!;
+
+    // Sem modelo não envia, mas dá para marcar o que foi enviado por fora.
+    const exportando = pagina.exportar();
+    await vi.waitFor(() =>
+      expect(modal()?.querySelector('[data-testid="so-marcar"]')).not.toBeNull(),
+    );
+    api.planilhas.mockResolvedValue([enviada]);
+    api.painel.mockResolvedValue(painel({ planilha: enviada }));
+    modal().querySelector<HTMLButtonElement>('[data-testid="so-marcar"]')!.click();
+    await exportando;
+    expect(api.marcarEnviada).toHaveBeenCalledWith(1, 'ana@exemplo.test');
+    expect(api.exportarPlanilha).not.toHaveBeenCalled();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="enviada"]')?.getAttribute('title')).toBe(
+        'enviado para ana@exemplo.test em 16/12/2026 09:10',
+      );
+    });
+    expect(el.querySelector('app-period-select [data-testid="enviada"]')).not.toBeNull();
   });
 
   it('Aplicar feriados e férias só aparece em período atual ou futuro e mostra o resumo (RF26, RN42)', async () => {

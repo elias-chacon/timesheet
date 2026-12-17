@@ -224,6 +224,17 @@ test('Exportar período encerrado: abre o e-mail no programa (.eml) e Marcar com
   await page.getByRole('button', { name: 'Marcar como enviada' }).click();
   await expect(page.getByText('Marcada como enviada para ana@exemplo.test')).toBeVisible();
   expect(enviadaPara(app)).toBe('ana@exemplo.test');
+
+  // ✅ depois do título e no combobox, com para quem e quando (RF38).
+  const selo = page.locator('.titulo h2').getByRole('img', {
+    name: /^enviado para ana@exemplo\.test em \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/,
+  });
+  await expect(selo).toHaveText('✅');
+  await expect(page.locator('app-period-select').getByTestId('enviada')).toBeVisible();
+
+  // Reaberto o app, a marca continua (RN49).
+  const reaberta = await app.reabrir();
+  await expect(reaberta.locator('.titulo h2').getByTestId('enviada')).toBeVisible();
 });
 
 test('Exportar período encerrado por SMTP: envia com o modelo e marca; marca (RF36, RF37, RN49)', async ({

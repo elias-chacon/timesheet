@@ -31,6 +31,7 @@ import {
   TsDataTableComponent,
 } from '../../shared/ui/ts-data-table';
 import { TsEmptyStateComponent } from '../../shared/ui/ts-empty-state';
+import { TsEnviadaComponent } from '../../shared/ui/ts-enviada';
 import { TsStatusChipComponent } from '../../shared/ui/ts-status-chip';
 import { ClientSelectComponent } from '../clientes/client-select';
 import { ClienteStore } from '../clientes/cliente-store';
@@ -61,6 +62,7 @@ function hojeIso(): string {
     TsDataTableComponent,
     TsEmptyStateComponent,
     TsStatusChipComponent,
+    TsEnviadaComponent,
     PeriodHeaderComponent,
     PeriodSelectComponent,
     ClientSelectComponent,
@@ -241,7 +243,9 @@ export class DashboardPage {
     );
     const escolha = await firstValueFrom(ref.afterClosed());
     // Cancelar, Esc e clique fora fecham sem escolha: não exporta.
-    if (escolha) {
+    if (escolha?.marcarPara) {
+      await this.marcarEnviada(id, escolha.marcarPara);
+    } else if (escolha) {
       await this.gravarXlsx(
         () => this.api.exportarPlanilha(id, escolha.ano, escolha.destinatarioId),
         id,
@@ -253,7 +257,7 @@ export class DashboardPage {
   private async marcarEnviada(planilhaId: number, para: string): Promise<void> {
     try {
       await this.api.marcarEnviada(planilhaId, para);
-      await this.store.recarregarPainel();
+      await this.store.recarregarEnvio();
       this.avisos.open(`Marcada como enviada para ${para}`, 'Fechar', { duration: 6000 });
     } catch (erro) {
       this.avisos.open(mensagemDeErro(erro), 'Fechar', { duration: 8000 });
@@ -307,7 +311,7 @@ export class DashboardPage {
         });
       } else if (envio.enviado) {
         this.avisos.open(`Exportado e enviado para ${envio.para}`, 'Fechar', { duration: 10000 });
-        await this.store.recarregarPainel();
+        await this.store.recarregarEnvio();
       } else {
         this.avisos
           .open('E-mail aberto no seu programa de e-mail', 'Marcar como enviada', {

@@ -357,3 +357,16 @@ func TestPreviaEmailComClienteEDestinatario(t *testing.T) {
 		t.Fatalf("prévia = %+v, %v", p, err)
 	}
 }
+
+func TestResumoComEnvio(t *testing.T) {
+	p := domain.Planilha{ID: 1, Titulo: "16-11-2026 a 15-12-2026",
+		Inicio: time.Date(2026, 11, 16, 0, 0, 0, 0, time.UTC), Fim: time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)}
+	if r := resumo(p); r.EnviadaPara != "" || r.EnviadaEm != "" {
+		t.Fatalf("nunca enviada = %+v", r)
+	}
+	em := time.Date(2026, 12, 16, 9, 10, 0, 0, time.Local)
+	p.EnviadaEm, p.EnviadaPara = em.UTC(), "ana@exemplo.test"
+	if r := resumo(p); r.EnviadaPara != "ana@exemplo.test" || r.EnviadaEm != "16/12/2026 09:10" {
+		t.Fatalf("enviada = %+v", r)
+	}
+}

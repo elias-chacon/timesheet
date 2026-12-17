@@ -4,6 +4,7 @@ Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de ne
 
 ## Não publicado
 
+- Planilha enviada: ✅ depois do título da planilha e no combo de períodos, com a dica "enviado para <e-mail> em <data e hora>". Na seção "Enviar por e-mail" do modal Exportar, o botão "Só marcar como enviada" marca a planilha para o destinatário escolhido sem exportar (para quando o e-mail saiu por fora).
 - Enviar ao exportar: no modal Exportar xlsx de um período encerrado, a seção "Enviar por e-mail" com o checkbox "Enviar para" (SMTP) ou "Abrir e-mail para" (programa de e-mail do computador) e o destinatário do cliente, o principal já escolhido. O e-mail vai do colaborador, com o xlsx anexo e o assunto e o corpo do modelo do cliente, imagens embutidas. Pelo programa de e-mail, o app abre um `.eml` pronto (apagado ao fechar o app) e o aviso traz "Marcar como enviada"; por SMTP, a planilha fica marcada como enviada. Falha no envio mantém o xlsx exportado e diz o motivo. Faltando algo (e-mail do colaborador, SMTP, destinatário ou modelo), o checkbox fica desabilitado com o motivo. Novos campos no modelo de e-mail: `{cliente}` e `{nome-destinatario}`.
 - Modelos de e-mail, na aba Colaborador: lista com os clientes em chips e "Novo modelo", com nome, Assunto e Corpo num editor HTML (negrito, itálico, sublinhado, listas, cores, alinhamento, link e imagem por arquivo, Ctrl+V ou arrastar; PNG/JPG até 2 MB, outros formatos viram PNG), botões que inserem `{nome-colaborador}`, `{nome-arquivo}`, `{inicio}` e `{fim}` (com o formato de data do Modelo do nome, ex.: `{inicio:dd/mm/aaaa}`) no assunto ou no corpo, e prévia com os dados do cliente selecionado. Um modelo por cliente: amarrar um cliente de outro modelo o muda de modelo (o chip avisa de onde sai); excluir avisa quem fica sem modelo. Banco novo e atualização criam o modelo "Padrão" amarrado a todos os clientes; cliente novo entra no modelo do cliente copiado ou do selecionado. O HTML é limpo ao salvar (sem script, eventos, links ou imagens externas) e as imagens ficam guardadas à parte, para irem embutidas no e-mail.
 - Como enviar, na aba Colaborador: "Cliente de e-mail do computador" (padrão, sem configurar nada) ou "Servidor SMTP" com servidor, porta, segurança (STARTTLS ou SSL/TLS, sem opção em texto puro), usuário (vazio = e-mail do colaborador) e senha guardada só no cofre de senhas do sistema, com Testar conexão (faz login sem enviar), Remover senha e ajuda sobre senha de app. O envio em si chega nos próximos cartões.
@@ -48,6 +49,7 @@ Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de ne
 - RN47: Imagens do corpo PNG ou JPEG até 2 MB (outras convertidas), corpo até 10 MB, guardadas à parte para irem embutidas (cid:)
 - RN48: Envio só de período encerrado, pelo modal do Exportar com o checkbox; a bandeja só exporta; um destinatário por envio
 - RN50: Programa de e-mail do computador: .eml não enviado (X-Unsent) com HTML, imagens e o xlsx, aberto pelo programa padrão; marca só pelo Marcar como enviada
+- RN49: Planilha enviada guarda quando e para quem; ✅ no título e no combobox; reenviar atualiza; editar mantém
 
 ## 1.23.24
 

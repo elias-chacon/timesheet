@@ -13,10 +13,14 @@ export interface DadosExportacao {
   planilhaId: number;
 }
 
-/** Escolha do modal: abas do ano e, se marcado, para quem vai o e-mail (0 = não envia). */
+/**
+ * Escolha do modal: abas do ano e, se marcado, para quem vai o e-mail (0 = não
+ * envia); marcarPara = "Só marcar como enviada", sem exportar (P45).
+ */
 export interface EscolhaExportacao {
   ano: boolean;
   destinatarioId: number;
+  marcarPara?: string;
 }
 
 /**
@@ -78,13 +82,13 @@ export interface EscolhaExportacao {
             </mat-checkbox>
             @if (o.envio.motivo) {
               <p class="dica" data-testid="motivo-envio">{{ o.envio.motivo }}.</p>
-            } @else {
+            }
+            @if (o.envio.destinatarios.length > 0) {
               <mat-form-field appearance="outline" class="destinatario">
                 <mat-label>Destinatário</mat-label>
                 <mat-select
                   data-testid="destinatario-envio"
                   name="destinatario"
-                  [disabled]="!enviar()"
                   [(ngModel)]="destinatarioId"
                 >
                   @for (d of o.envio.destinatarios; track d.id) {
@@ -94,13 +98,24 @@ export interface EscolhaExportacao {
                   }
                 </mat-select>
               </mat-form-field>
-              <p class="dica">
-                @if (smtp()) {
-                  Vai do seu e-mail, com o xlsx anexo e o modelo de e-mail do cliente.
-                } @else {
-                  O e-mail abre pronto no seu programa de e-mail, com o xlsx anexo; envie por lá.
-                }
-              </p>
+              @if (!o.envio.motivo) {
+                <p class="dica">
+                  @if (smtp()) {
+                    Vai do seu e-mail, com o xlsx anexo e o modelo de e-mail do cliente.
+                  } @else {
+                    O e-mail abre pronto no seu programa de e-mail, com o xlsx anexo; envie por lá.
+                  }
+                </p>
+              }
+              <button
+                mat-button
+                type="button"
+                data-testid="so-marcar"
+                [disabled]="enviar()"
+                (click)="soMarcar()"
+              >
+                Só marcar como enviada
+              </button>
             }
           </section>
         }
@@ -183,6 +198,14 @@ export class ExportDialogComponent {
 
   protected cancelar(): void {
     this.ref.close();
+  }
+
+  /** Já enviou por fora: marca para o destinatário escolhido, sem exportar (P45). */
+  protected soMarcar(): void {
+    const d = this.opcao()?.envio.destinatarios.find((x) => x.id === this.destinatarioId());
+    if (d) {
+      this.ref.close({ ano: this.ano(), destinatarioId: 0, marcarPara: d.email });
+    }
   }
 
   protected exportar(): void {

@@ -40,7 +40,11 @@
     (rowActivate)="abrir($event)"
   >
     <div tsTableTitle class="titulo">
-      <h2 data-testid="titulo-planilha">{{ store.painel()?.planilha?.titulo }}</h2>
+      <h2>
+        <span data-testid="titulo-planilha">{{ store.painel()?.planilha?.titulo }}</span><ts-enviada
+          [planilha]="store.painel()?.planilha"
+        />
+      </h2>
       @if (store.painel()) {
         @if (pendencias() === 0) {
           <ts-status-chip tipo="success">Completo</ts-status-chip>

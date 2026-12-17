@@ -53,6 +53,12 @@ export class PeriodStore {
     }
   }
 
+  /** Depois de enviar ou marcar como enviada: ✅ no título e no combobox (RF38). */
+  async recarregarEnvio(): Promise<void> {
+    this.planilhas.set(await this.api.planilhas());
+    await this.recarregarPainel();
+  }
+
   /** Troca o período pelo combobox (RF05). */
   async selecionar(id: number): Promise<void> {
     if (id === this.selecionadaId()) {
