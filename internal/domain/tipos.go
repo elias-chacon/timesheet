@@ -80,11 +80,19 @@ type Lancamento struct {
 	PreenchidoFeriasID  int64
 }
 
-// Destinatario recebe a planilha (envio futuro, RF07–RF08).
+// Destinatario recebe a planilha (envio futuro, RF07–RF08). É uma pessoa só no
+// app, amarrada a zero ou mais clientes (DT-24).
 type Destinatario struct {
-	ID        int64
-	Nome      string
-	Email     string
+	ID       int64
+	Nome     string
+	Email    string
+	Clientes []VinculoDestinatario
+}
+
+// VinculoDestinatario amarra o destinatário a um cliente; Principal é por
+// cliente (RN07).
+type VinculoDestinatario struct {
+	ClienteID int64
 	Principal bool
 }
 

@@ -21,7 +21,7 @@ var ErrEmailInvalido = errors.New("e-mail inválido")
 // PrepararDestinatario normaliza e valida o destinatário antes de gravar
 // (RF08): nome obrigatório até 100 caracteres; e-mail obrigatório, sem nome de
 // exibição, com domínio que tenha ponto, até 254 caracteres. Sem regex
-// (Diretriz 1.6): o formato vem de net/mail.
+// (Diretriz 1.6): o formato vem de net/mail. Clientes sem repetição (DT-24).
 func PrepararDestinatario(d Destinatario) (Destinatario, error) {
 	d.Nome = strings.TrimSpace(d.Nome)
 	if d.Nome == "" {
@@ -37,7 +37,27 @@ func PrepararDestinatario(d Destinatario) (Destinatario, error) {
 	if !emailValido(d.Email) {
 		return Destinatario{}, ErrEmailInvalido
 	}
+	d.Clientes = vinculosUnicos(d.Clientes)
 	return d, nil
+}
+
+// vinculosUnicos tira cliente zerado e repetido (fica o primeiro, principal se
+// algum dos repetidos for) e devolve lista vazia, não nil.
+func vinculosUnicos(vinculos []VinculoDestinatario) []VinculoDestinatario {
+	saida := make([]VinculoDestinatario, 0, len(vinculos))
+	posicao := map[int64]int{}
+	for _, v := range vinculos {
+		if v.ClienteID <= 0 {
+			continue
+		}
+		if i, ok := posicao[v.ClienteID]; ok {
+			saida[i].Principal = saida[i].Principal || v.Principal
+			continue
+		}
+		posicao[v.ClienteID] = len(saida)
+		saida = append(saida, v)
+	}
+	return saida
 }
 
 func emailValido(email string) bool {

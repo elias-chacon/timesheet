@@ -12,46 +12,90 @@ import (
 	"github.com/elias-chacon/timesheet/internal/domain"
 )
 
-// Destinatarios lista os destinatários, principais primeiro e por nome (RF07).
+// Destinatarios lista todos os destinatários do app por nome, cada um com os
+// clientes amarrados (por nome do cliente). Não depende do cliente
+// selecionado (DT-24).
 func (s *Store) Destinatarios(ctx context.Context) ([]domain.Destinatario, error) {
-	linhas, err := s.db.QueryContext(ctx, `SELECT id, nome, email, principal FROM destinatario
-		WHERE cliente_id = ? ORDER BY principal DESC, nome COLLATE NOCASE`, s.cliente)
+	linhas, err := s.db.QueryContext(ctx, `SELECT id, nome, email FROM destinatario ORDER BY nome COLLATE NOCASE, id`)
 	if err != nil {
 		return nil, err
 	}
 	defer linhas.Close()
 	var lista []domain.Destinatario
+	posicao := map[int64]int{}
 	for linhas.Next() {
-		var d domain.Destinatario
-		if err := linhas.Scan(&d.ID, &d.Nome, &d.Email, &d.Principal); err != nil {
+		d := domain.Destinatario{Clientes: []domain.VinculoDestinatario{}}
+		if err := linhas.Scan(&d.ID, &d.Nome, &d.Email); err != nil {
 			return nil, err
 		}
+		posicao[d.ID] = len(lista)
 		lista = append(lista, d)
 	}
-	return lista, linhas.Err()
-}
-
-// SalvarDestinatario insere (ID 0) ou atualiza; e-mail repetido devolve ErrDuplicado (RF08).
-func (s *Store) SalvarDestinatario(ctx context.Context, d domain.Destinatario) (int64, error) {
-	if d.ID == 0 {
-		res, err := s.db.ExecContext(ctx, `INSERT INTO destinatario (cliente_id, nome, email, principal) VALUES (?, ?, ?, ?)`,
-			s.cliente, d.Nome, d.Email, bool01(d.Principal))
-		if err != nil {
-			return 0, traduzir(err)
-		}
-		return res.LastInsertId()
+	if err := linhas.Err(); err != nil {
+		return nil, err
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE destinatario SET nome = ?, email = ?, principal = ?
-		WHERE id = ? AND cliente_id = ?`, d.Nome, d.Email, bool01(d.Principal), d.ID, s.cliente)
+	vinculos, err := s.db.QueryContext(ctx, `SELECT dc.destinatario_id, dc.cliente_id, dc.principal
+		FROM destinatario_cliente dc JOIN cliente c ON c.id = dc.cliente_id ORDER BY c.nome COLLATE NOCASE, c.id`)
 	if err != nil {
-		return 0, traduzir(err)
+		return nil, err
 	}
-	return d.ID, exigirAlteracao(res)
+	defer vinculos.Close()
+	for vinculos.Next() {
+		var id int64
+		var v domain.VinculoDestinatario
+		if err := vinculos.Scan(&id, &v.ClienteID, &v.Principal); err != nil {
+			return nil, err
+		}
+		if i, ok := posicao[id]; ok {
+			lista[i].Clientes = append(lista[i].Clientes, v)
+		}
+	}
+	return lista, vinculos.Err()
 }
 
-// ExcluirDestinatario remove o destinatário.
+// SalvarDestinatario insere (ID 0) ou atualiza a pessoa e troca os clientes
+// amarrados pelos de d, numa transação. E-mail repetido devolve ErrDuplicado
+// (RF08); cliente inexistente, ErrInvalido.
+func (s *Store) SalvarDestinatario(ctx context.Context, d domain.Destinatario) (int64, error) {
+	id := d.ID
+	err := s.emTransacao(ctx, func(tx *sql.Tx) error {
+		if id == 0 {
+			res, err := tx.ExecContext(ctx, `INSERT INTO destinatario (nome, email) VALUES (?, ?)`, d.Nome, d.Email)
+			if err != nil {
+				return traduzir(err)
+			}
+			if id, err = res.LastInsertId(); err != nil {
+				return err
+			}
+		} else {
+			res, err := tx.ExecContext(ctx, `UPDATE destinatario SET nome = ?, email = ? WHERE id = ?`, d.Nome, d.Email, id)
+			if err != nil {
+				return traduzir(err)
+			}
+			if err := exigirAlteracao(res); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `DELETE FROM destinatario_cliente WHERE destinatario_id = ?`, id); err != nil {
+				return err
+			}
+		}
+		for _, v := range d.Clientes {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO destinatario_cliente (destinatario_id, cliente_id, principal)
+				VALUES (?, ?, ?)`, id, v.ClienteID, bool01(v.Principal)); err != nil {
+				return traduzir(err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return id, nil
+}
+
+// ExcluirDestinatario apaga a pessoa e os vínculos com todos os clientes.
 func (s *Store) ExcluirDestinatario(ctx context.Context, id int64) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM destinatario WHERE id = ? AND cliente_id = ?`, id, s.cliente)
+	res, err := s.db.ExecContext(ctx, `DELETE FROM destinatario WHERE id = ?`, id)
 	if err != nil {
 		return err
 	}

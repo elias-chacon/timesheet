@@ -7,12 +7,22 @@ import (
 )
 
 func TestPrepararDestinatario(t *testing.T) {
-	d, err := PrepararDestinatario(Destinatario{Nome: "  Gestor  ", Email: " gestor@empresa.com.br ", Principal: true})
+	d, err := PrepararDestinatario(Destinatario{Nome: "  Gestor  ", Email: " gestor@empresa.com.br ",
+		Clientes: []VinculoDestinatario{{ClienteID: 2}, {ClienteID: 0, Principal: true}, {ClienteID: 1}, {ClienteID: 2, Principal: true}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.Nome != "Gestor" || d.Email != "gestor@empresa.com.br" || !d.Principal {
+	if d.Nome != "Gestor" || d.Email != "gestor@empresa.com.br" {
 		t.Fatalf("normalizado = %+v", d)
+	}
+	// Sem cliente zerado nem repetido; o repetido marcado principal vale.
+	if len(d.Clientes) != 2 || d.Clientes[0] != (VinculoDestinatario{ClienteID: 2, Principal: true}) ||
+		d.Clientes[1] != (VinculoDestinatario{ClienteID: 1}) {
+		t.Fatalf("clientes = %+v", d.Clientes)
+	}
+	sem, err := PrepararDestinatario(Destinatario{Nome: "Sem cliente", Email: "s@empresa.com"})
+	if err != nil || sem.Clientes == nil || len(sem.Clientes) != 0 {
+		t.Fatalf("sem cliente = %+v, %v (lista vazia, não nil)", sem.Clientes, err)
 	}
 }
 

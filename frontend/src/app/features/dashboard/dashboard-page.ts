@@ -35,7 +35,6 @@ import { TsStatusChipComponent } from '../../shared/ui/ts-status-chip';
 import { ClientSelectComponent } from '../clientes/client-select';
 import { ClienteStore } from '../clientes/cliente-store';
 import { ClientesDialogComponent } from '../clientes/clientes-dialog';
-import { DestinatariosDialogComponent } from '../destinatarios/destinatarios-dialog';
 import { ImportDialogComponent, resumoDaImportacao } from '../importacao/import-dialog';
 import { DadosConfiguracoes, SettingsDialogComponent } from '../settings/settings-dialog';
 import { EntryDialogComponent, ResultadoEdicao } from './entry-dialog';
@@ -322,15 +321,6 @@ export class DashboardPage {
     } finally {
       this.importando.set(false);
     }
-  }
-
-  /** Editar > Destinatários (RF07), até existir o menu nativo. */
-  protected destinatarios(): void {
-    this.dialog.open(DestinatariosDialogComponent, {
-      width: '820px',
-      maxWidth: 'calc(100vw - 32px)',
-      maxHeight: 'calc(100vh - 32px)',
-    });
   }
 
   /** Editar > Configurações (o menu nativo ainda não existe): padrão da planilha (RF11). */

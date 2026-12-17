@@ -178,7 +178,7 @@ describe('SettingsDialogComponent', () => {
     const { el } = await montar(api);
     expect(el.querySelector('[data-testid="cliente-configuracoes"]')?.textContent).toContain('ABC');
     expect(el.textContent).toContain(
-      'Notificações, Sistema e Feriados valem para todos os clientes',
+      'Notificações, Sistema, Feriados e Destinatários valem para todos os clientes',
     );
   });
 
@@ -352,6 +352,29 @@ describe('SettingsDialogComponent', () => {
     api.padrao.mockRejectedValue(new Error('banco fechado'));
     const { el } = await montar(api);
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('banco fechado');
+  });
+
+  it('aba Destinatários lista o cadastro do app; Salvar não grava destinatário (RF07, DT-24)', async () => {
+    const api = apiFalsa();
+    api.destinatarios.mockResolvedValue([
+      {
+        id: 1,
+        nome: 'Ana',
+        email: 'ana@exemplo.test',
+        clientes: [{ clienteId: 1, principal: true }],
+      },
+    ]);
+    const { fixture, el, ref, salvar } = await montar(api, { aba: 'destinatarios' });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('app-destinatarios-form')?.textContent).toContain('ana@exemplo.test');
+    });
+    expect(el.querySelector('[data-testid="chip-cliente"]')?.textContent?.trim()).toBe(
+      '★ Cliente 1',
+    );
+    salvar().click();
+    await vi.waitFor(() => expect(ref.close).toHaveBeenCalled());
+    expect(api.salvarDestinatario).not.toHaveBeenCalled();
   });
 
   it('aberto na aba Notificações, salva o lembrete junto com o padrão (RF13)', async () => {

@@ -4,6 +4,7 @@ Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de ne
 
 ## Não publicado
 
+- Destinatários viraram aba de Configurações (sai o botão Destinatários do dashboard). Cada pessoa é cadastrada uma vez e amarrada a um ou mais clientes: o combo "Amarrar a um cliente" inclui, e cada cliente aparece como chip, com ★ para principal naquele cliente e ✕ para desamarrar. Quem fica sem cliente continua no cadastro. O aviso de principal passa a ser por cliente ("Sem destinatário principal: XYZ"). Na atualização do banco, o mesmo e-mail em clientes diferentes vira uma pessoa só, com o nome do cadastro mais antigo.
 - Clientes (RF21): um timesheet por cliente. Combobox do cliente na barra da tabela e no estado sem planilha, com "Gerenciar clientes…" para incluir (copiando o padrão da planilha do cliente atual ou em branco), selecionar, renomear e excluir com confirmação que diz quantas planilhas vão junto. Padrão da planilha, período, planilhas, Projetos/Sistemas, destinatários, Jira (com o token no cofre) e tickets recentes são de cada cliente; Notificações e Sistema valem para todos. O cliente escolhido é lembrado ao reabrir.
 - Configurações > Padrão da planilha: início do período (dia 1 a 28; 16 por padrão), com o período que ele gera. Trocar o dia faz uma planilha de transição mais curta, sem sobrepor as que existem.
 - Atualização do banco sem perder dados: antes de migrar, cópia em `timesheet-antes-<migração>.db` ao lado do banco (ex.: `timesheet-antes-0003_clientes.db`); a migração confere as chaves estrangeiras e é desfeita se sumir alguma planilha ou lançamento. Os dados de quem já usa o app ficam no "Cliente 1", que pode ser renomeado em Gerenciar clientes.
@@ -36,6 +37,7 @@ Versão `1.MINOR.BUILD` (arquivo `.version`): MINOR sobe uma vez por regra de ne
 - RN37: Chave da feriadosapi do app no cofre do sistema, com situação (Conectado, Chave inválida, Limite atingido, API sem resposta, Não configurado), Testar conexão e Remover
 - RN38: Migrações de dados separadas das de esquema, aplicadas depois delas sem cópia, só em tabelas de referência; desconhecida não impede abrir
 - RN42: Feriados só para o presente e o futuro: período passado não é preenchido, limpo nem buscado na API
+- RN07: Destinatários N:N com clientes; principal por cliente
 
 ## 1.23.24
 

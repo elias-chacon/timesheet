@@ -1,17 +1,32 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatChipsModule } from '@angular/material/chips';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 
-import { Destinatario, TimesheetApi, mensagemDeErro } from '../../core/timesheet-api';
+import {
+  Cliente,
+  Destinatario,
+  TimesheetApi,
+  VinculoDestinatario,
+  mensagemDeErro,
+} from '../../core/timesheet-api';
+
+/** O que a aba passa ao formulário: o destinatário (null = novo) e os clientes do app. */
+export interface DadosDestinatario {
+  destinatario: Destinatario | null;
+  clientes: Cliente[];
+}
 
 /**
- * Editar > Inserir Novo (RF08) e edição de um destinatário. Formato e
- * duplicidade do e-mail são conferidos no Go; a recusa aparece no campo.
- * Fecha com o destinatário gravado.
+ * Inserir (RF08) e editar destinatário: nome, e-mail e os clientes amarrados
+ * em chips (DT-24). O combo amarra mais um cliente; ★ no chip liga ou desliga
+ * principal naquele cliente; ✕ desamarra. Com um cliente só no app, o novo já
+ * vem amarrado a ele. Formato e duplicidade do e-mail são conferidos no Go; a
+ * recusa aparece no campo. Fecha com o destinatário gravado.
  */
 @Component({
   selector: 'app-destinatario-form-dialog',
@@ -20,9 +35,10 @@ import { Destinatario, TimesheetApi, mensagemDeErro } from '../../core/timesheet
     ReactiveFormsModule,
     MatDialogModule,
     MatButtonModule,
-    MatCheckboxModule,
+    MatChipsModule,
     MatFormFieldModule,
     MatInputModule,
+    MatSelectModule,
   ],
   template: `
     <h2 mat-dialog-title>{{ original ? 'Editar destinatário' : 'Novo destinatário' }}</h2>
@@ -44,8 +60,54 @@ import { Destinatario, TimesheetApi, mensagemDeErro } from '../../core/timesheet
           <input matInput type="email" formControlName="email" autocomplete="off" maxlength="254" />
           <mat-error>{{ erroEmail() || 'Obrigatório' }}</mat-error>
         </mat-form-field>
-        <mat-checkbox formControlName="principal">Principal</mat-checkbox>
-        <p class="dica">Principal recebe o timesheet quando o envio por e-mail existir.</p>
+
+        <span class="rotulo">Clientes</span>
+        @if (chips().length === 0) {
+          <p class="dica" data-testid="sem-clientes">
+            Nenhum cliente amarrado; a pessoa fica no cadastro.
+          </p>
+        } @else {
+          <mat-chip-set aria-label="Clientes amarrados">
+            @for (c of chips(); track c.clienteId) {
+              <mat-chip data-testid="chip-vinculo" [class.principal]="c.principal">
+                <button
+                  type="button"
+                  class="estrela"
+                  [attr.aria-pressed]="c.principal"
+                  [attr.aria-label]="'Principal em ' + c.nome"
+                  [attr.title]="c.principal ? 'Principal em ' + c.nome : 'Tornar principal'"
+                  (click)="alternarPrincipal(c.clienteId)"
+                >
+                  {{ c.principal ? '★' : '☆' }}
+                </button>
+                {{ c.nome }}
+                <button
+                  matChipRemove
+                  type="button"
+                  [attr.aria-label]="'Desamarrar ' + c.nome"
+                  (click)="desamarrar(c.clienteId)"
+                >
+                  ✕
+                </button>
+              </mat-chip>
+            }
+          </mat-chip-set>
+        }
+        @if (livres().length > 0) {
+          <mat-form-field appearance="outline" class="combo">
+            <mat-label>Amarrar a um cliente</mat-label>
+            <mat-select
+              data-testid="amarrar-cliente"
+              [value]="null"
+              (selectionChange)="amarrar($event.value); $event.source.writeValue(null)"
+            >
+              @for (c of livres(); track c.id) {
+                <mat-option [value]="c.id">{{ c.nome }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+        <p class="dica">★ = principal naquele cliente; recebe quando o envio por e-mail existir.</p>
         @if (erro()) {
           <p class="erro" role="alert">{{ erro() }}</p>
         }
@@ -61,7 +123,28 @@ import { Destinatario, TimesheetApi, mensagemDeErro } from '../../core/timesheet
       display: flex;
       flex-direction: column;
       gap: 4px;
-      min-width: 380px;
+      min-width: 420px;
+    }
+    .rotulo {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ts-text);
+    }
+    .combo {
+      margin-top: 8px;
+    }
+    .estrela {
+      margin-right: 4px;
+      border: 0;
+      background: none;
+      padding: 0;
+      cursor: pointer;
+      color: inherit;
+      font-size: 16px;
+      line-height: 1;
+    }
+    mat-chip.principal {
+      font-weight: 600;
     }
     .dica {
       margin: 0;
@@ -81,12 +164,31 @@ export class DestinatarioFormDialogComponent {
   private readonly api = inject(TimesheetApi);
   private readonly ref =
     inject<MatDialogRef<DestinatarioFormDialogComponent, Destinatario>>(MatDialogRef);
-  protected readonly original = inject<Destinatario | null>(MAT_DIALOG_DATA, { optional: true });
+  private readonly dados = inject<DadosDestinatario>(MAT_DIALOG_DATA);
+  protected readonly original = this.dados.destinatario;
+  private readonly todos = this.dados.clientes;
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     nome: [this.original?.nome ?? '', [Validators.required, Validators.maxLength(100)]],
     email: [this.original?.email ?? '', [Validators.required, Validators.maxLength(254)]],
-    principal: [this.original?.principal ?? false],
+  });
+  protected readonly vinculos = signal<VinculoDestinatario[]>(
+    this.original
+      ? this.original.clientes.map((v) => ({ ...v }))
+      : this.todos.length === 1
+        ? [{ clienteId: this.todos[0].id, principal: false }]
+        : [],
+  );
+  protected readonly chips = computed(() =>
+    this.vinculos().map((v) => ({
+      ...v,
+      nome: this.todos.find((c) => c.id === v.clienteId)?.nome ?? `Cliente ${v.clienteId}`,
+    })),
+  );
+  /** Clientes ainda não amarrados: as opções do combo. */
+  protected readonly livres = computed(() => {
+    const amarrados = new Set(this.vinculos().map((v) => v.clienteId));
+    return this.todos.filter((c) => !amarrados.has(c.id));
   });
   protected readonly ocupado = signal(false);
   protected readonly erro = signal('');
@@ -95,6 +197,23 @@ export class DestinatarioFormDialogComponent {
 
   constructor() {
     this.form.controls.email.valueChanges.subscribe(() => this.erroEmail.set(''));
+  }
+
+  protected amarrar(clienteId: number | null): void {
+    if (clienteId === null || this.vinculos().some((v) => v.clienteId === clienteId)) {
+      return;
+    }
+    this.vinculos.update((l) => [...l, { clienteId, principal: false }]);
+  }
+
+  protected desamarrar(clienteId: number): void {
+    this.vinculos.update((l) => l.filter((v) => v.clienteId !== clienteId));
+  }
+
+  protected alternarPrincipal(clienteId: number): void {
+    this.vinculos.update((l) =>
+      l.map((v) => (v.clienteId === clienteId ? { ...v, principal: !v.principal } : v)),
+    );
   }
 
   protected async salvar(): Promise<void> {
@@ -108,6 +227,7 @@ export class DestinatarioFormDialogComponent {
       const salvo = await this.api.salvarDestinatario({
         id: this.original?.id ?? 0,
         ...this.form.getRawValue(),
+        clientes: this.vinculos(),
       });
       this.ref.close(salvo);
     } catch (e) {

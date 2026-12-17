@@ -28,7 +28,7 @@ import {
   ConfigSistema,
   DesktopService,
   DiaDeHoje,
-  Destinatario,
+  Destinatario as DestinatarioGo,
   DestinatarioService,
   DiaPainel,
   ExportacaoService,
@@ -51,6 +51,7 @@ import {
   JiraService,
   ResultadoImportacao as ResultadoImportacaoGo,
   Sugestoes as SugestoesGo,
+  VinculoDestinatario,
 } from '../../../bindings/github.com/elias-chacon/timesheet/internal/app';
 
 export type {
@@ -82,7 +83,7 @@ export type {
   PreviaHoras,
   ResumoPlanilha,
   RotuloPadrao,
-  Destinatario,
+  VinculoDestinatario,
 } from '../../../bindings/github.com/elias-chacon/timesheet/internal/app';
 
 /** Aba Feriados (RF23, RF25) com listas sempre presentes. */
@@ -229,6 +230,13 @@ export type ResultadoImportacao = Omit<ResultadoImportacaoGo, 'projetosIncluidos
   projetosIncluidos: string[];
 };
 
+/** Destinatário com os clientes amarrados sempre presentes (RF07, DT-24). */
+export type Destinatario = Omit<DestinatarioGo, 'clientes'> & { clientes: VinculoDestinatario[] };
+
+function destinatarioDoGo(d: DestinatarioGo): Destinatario {
+  return { ...d, clientes: d.clientes ?? [] };
+}
+
 /** Clientes com a lista sempre presente (RF21). */
 export type Clientes = Omit<ClientesGo, 'clientes'> & {
   clientes: NonNullable<ClientesGo['clientes']>;
@@ -340,16 +348,20 @@ export class TimesheetApi {
     return padraoDoGo(await PadraoService.SalvarPadrao(config));
   }
 
-  /** Destinatários, principais primeiro (RF07). */
+  /** Todos os destinatários do app por nome, com os clientes amarrados (RF07, DT-24). */
   async destinatarios(): Promise<Destinatario[]> {
-    return (await DestinatarioService.Destinatarios()) ?? [];
+    return ((await DestinatarioService.Destinatarios()) ?? []).map(destinatarioDoGo);
   }
 
-  /** Insere (id 0) ou atualiza; e-mail inválido ou repetido é recusado pelo Go (RF08). */
-  salvarDestinatario(destinatario: Destinatario): Promise<Destinatario> {
-    return DestinatarioService.SalvarDestinatario(destinatario);
+  /**
+   * Insere (id 0) ou atualiza e troca os clientes amarrados; e-mail inválido ou
+   * repetido é recusado pelo Go (RF08).
+   */
+  async salvarDestinatario(destinatario: Destinatario): Promise<Destinatario> {
+    return destinatarioDoGo(await DestinatarioService.SalvarDestinatario(destinatario));
   }
 
+  /** Apaga a pessoa e os vínculos com todos os clientes. */
   excluirDestinatario(id: number): Promise<void> {
     return DestinatarioService.ExcluirDestinatario(id);
   }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -192,11 +193,17 @@ func TestSalvarEExcluirLancamento(t *testing.T) {
 
 func TestDestinatarios(t *testing.T) {
 	s, _ := abrir(t)
+	um := s.Cliente()
+	dois, err := s.CriarCliente(ctx, "Beta", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
 	idB, err := s.SalvarDestinatario(ctx, domain.Destinatario{Nome: "beto", Email: "b@x.com"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SalvarDestinatario(ctx, domain.Destinatario{Nome: "Ana", Email: "a@x.com", Principal: true}); err != nil {
+	if _, err := s.SalvarDestinatario(ctx, domain.Destinatario{Nome: "Ana", Email: "a@x.com",
+		Clientes: []domain.VinculoDestinatario{{ClienteID: dois}, {ClienteID: um, Principal: true}}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.SalvarDestinatario(ctx, domain.Destinatario{Nome: "Outro", Email: "A@X.COM"}); !errors.Is(err, ErrDuplicado) {
@@ -205,15 +212,37 @@ func TestDestinatarios(t *testing.T) {
 	if _, err := s.SalvarDestinatario(ctx, domain.Destinatario{Nome: " ", Email: "c@x.com"}); !errors.Is(err, ErrInvalido) {
 		t.Fatalf("nome vazio: %v", err)
 	}
-	if _, err := s.SalvarDestinatario(ctx, domain.Destinatario{ID: idB, Nome: "Beto", Email: "b@x.com", Principal: true}); err != nil {
+	// Cliente inexistente desfaz tudo: nem a pessoa fica.
+	if _, err := s.SalvarDestinatario(ctx, domain.Destinatario{Nome: "Caio", Email: "c@x.com",
+		Clientes: []domain.VinculoDestinatario{{ClienteID: 999}}}); !errors.Is(err, ErrInvalido) {
+		t.Fatalf("cliente inexistente: %v", err)
+	}
+	if _, err := s.SalvarDestinatario(ctx, domain.Destinatario{ID: idB, Nome: "Beto", Email: "b@x.com",
+		Clientes: []domain.VinculoDestinatario{{ClienteID: dois, Principal: true}}}); err != nil {
 		t.Fatal(err)
 	}
 	lista, err := s.Destinatarios(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(lista) != 2 || lista[0].Nome != "Ana" || lista[1].Nome != "Beto" || !lista[1].Principal {
+	// Por nome; clientes pelo nome do cliente ("Beta" antes de "Cliente 1").
+	if len(lista) != 2 || lista[0].Nome != "Ana" || lista[1].Nome != "Beto" ||
+		!reflect.DeepEqual(lista[0].Clientes, []domain.VinculoDestinatario{{ClienteID: dois}, {ClienteID: um, Principal: true}}) ||
+		!reflect.DeepEqual(lista[1].Clientes, []domain.VinculoDestinatario{{ClienteID: dois, Principal: true}}) {
 		t.Fatalf("lista = %+v", lista)
+	}
+	// Editar troca os vínculos; sem cliente a pessoa continua cadastrada.
+	if _, err := s.SalvarDestinatario(ctx, domain.Destinatario{ID: idB, Nome: "Beto", Email: "b@x.com"}); err != nil {
+		t.Fatal(err)
+	}
+	// Excluir o cliente tira só o vínculo.
+	if err := s.ExcluirCliente(ctx, dois); err != nil {
+		t.Fatal(err)
+	}
+	lista, _ = s.Destinatarios(ctx)
+	if len(lista) != 2 || lista[1].Clientes == nil || len(lista[1].Clientes) != 0 ||
+		!reflect.DeepEqual(lista[0].Clientes, []domain.VinculoDestinatario{{ClienteID: um, Principal: true}}) {
+		t.Fatalf("após excluir cliente = %+v", lista)
 	}
 	if _, err := s.SalvarDestinatario(ctx, domain.Destinatario{ID: 999, Nome: "X", Email: "x@x.com"}); !errors.Is(err, ErrNaoEncontrado) {
 		t.Fatalf("atualizar inexistente: %v", err)

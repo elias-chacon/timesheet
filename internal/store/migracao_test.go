@@ -115,7 +115,6 @@ func TestMigracaoClientesPreservaDados(t *testing.T) {
 			logo_id, origem, criada_em, logo_fundo FROM planilha ORDER BY id`,
 		"padrao": `SELECT logo_id, titulo, colaborador, projeto, perfil, coluna_inicial, rotulos, jornada_min,
 			dir_exportacao, logo_fundo FROM padrao`,
-		"destinatario":    `SELECT id, nome, email, principal FROM destinatario ORDER BY id`,
 		"projeto_sistema": `SELECT id, nome, ordem FROM projeto_sistema ORDER BY id`,
 		"cache":           `SELECT chave, resumo, situacao, categoria, tipo, atualizado_em, consultado_em FROM jira_tarefa_cache`,
 		"logo":            `SELECT * FROM logo`,
@@ -125,6 +124,8 @@ func TestMigracaoClientesPreservaDados(t *testing.T) {
 	for nome, q := range consultas {
 		antes[nome] = dump(t, antigo, q)
 	}
+	// Destinatário perdeu principal e cliente_id para o vínculo (0009, DT-24).
+	destinatariosAntes := dump(t, antigo, `SELECT id, nome, email, principal FROM destinatario ORDER BY id`)
 	if len(antes["lancamento"]) != 30+30+31+3 {
 		t.Fatalf("montagem: %d lançamentos", len(antes["lancamento"]))
 	}
@@ -141,7 +142,11 @@ func TestMigracaoClientesPreservaDados(t *testing.T) {
 			t.Errorf("%s mudou:\nantes  %v\ndepois %v", nome, antes[nome], depois)
 		}
 	}
-	if got := dump(t, s.db, `SELECT DISTINCT cliente_id FROM planilha UNION ALL SELECT DISTINCT cliente_id FROM destinatario
+	if depois := dump(t, s.db, `SELECT d.id, d.nome, d.email, dc.principal FROM destinatario d
+		JOIN destinatario_cliente dc ON dc.destinatario_id = d.id ORDER BY d.id`); !reflect.DeepEqual(destinatariosAntes, depois) {
+		t.Errorf("destinatario mudou:\nantes  %v\ndepois %v", destinatariosAntes, depois)
+	}
+	if got := dump(t, s.db, `SELECT DISTINCT cliente_id FROM planilha UNION ALL SELECT DISTINCT cliente_id FROM destinatario_cliente
 		UNION ALL SELECT DISTINCT cliente_id FROM projeto_sistema UNION ALL SELECT cliente_id FROM padrao
 		UNION ALL SELECT DISTINCT cliente_id FROM jira_tarefa_cache`); !reflect.DeepEqual(got, []string{"1", "1", "1", "1", "1"}) {
 		t.Errorf("tudo deveria ser do cliente 1: %v", got)
@@ -266,5 +271,41 @@ func TestBancoMaisNovoNaoAbre(t *testing.T) {
 	}
 	if depois, _ := os.ReadFile(caminho); string(antes) != string(depois) {
 		t.Fatal("banco mais novo foi alterado")
+	}
+}
+
+// A 0009 junta o mesmo e-mail de clientes diferentes numa pessoa só, com o
+// id e o nome do registro mais antigo; cada linha vira vínculo com o seu
+// principal; destinatário de cliente só continua amarrado a ele (DT-24).
+func TestMigracaoDestinatarioCliente(t *testing.T) {
+	caminho := filepath.Join(t.TempDir(), "timesheet.db")
+	antigo := bancoAte(t, caminho, "0008_feriado_referencia")
+	exec(t, antigo,
+		`INSERT INTO cliente (id, nome) VALUES (2, 'Beta')`,
+		`INSERT INTO destinatario (id, cliente_id, nome, email, principal) VALUES
+			(3, 1, 'Gestor', 'gestor@exemplo.test', 1),
+			(5, 2, 'Gestor B', 'GESTOR@exemplo.test', 0),
+			(7, 2, 'Ana', 'ana@exemplo.test', 1)`,
+	)
+	antigo.Close()
+
+	s, err := Abrir(ctx, caminho)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fechar()
+	if got := dump(t, s.db, `SELECT id, nome, email FROM destinatario ORDER BY id`); !reflect.DeepEqual(got,
+		[]string{"3Gestorgestor@exemplo.test", "7Anaana@exemplo.test"}) {
+		t.Errorf("destinatario = %v", got)
+	}
+	if got := dump(t, s.db, `SELECT destinatario_id, cliente_id, principal FROM destinatario_cliente
+		ORDER BY destinatario_id, cliente_id`); !reflect.DeepEqual(got, []string{"3 1 1", "3 2 0", "7 2 1"}) {
+		t.Errorf("destinatario_cliente = %v", got)
+	}
+	if got := dump(t, s.db, `SELECT name FROM sqlite_master WHERE name = 'destinatario_vinculo_tmp'`); len(got) != 0 {
+		t.Errorf("tabela temporária ficou: %v", got)
+	}
+	if got := dump(t, s.db, `PRAGMA foreign_key_check`); len(got) != 0 {
+		t.Errorf("foreign_key_check: %v", got)
 	}
 }

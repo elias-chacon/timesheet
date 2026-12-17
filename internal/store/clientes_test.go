@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"reflect"
 	"strconv"
 	"testing"
 
@@ -81,16 +82,20 @@ func TestClientesSeparados(t *testing.T) {
 	if n, _ := abc.ProjetosSistemas(ctx); len(n) != 1 {
 		t.Errorf("projetos do ABC = %v", n)
 	}
-	d := domain.Destinatario{Nome: "Gestor", Email: "gestor@exemplo.test", Principal: true}
+	// Destinatário é do app: a mesma pessoa amarrada aos dois clientes, principal
+	// só no ABC (DT-24); a lista não muda com o cliente selecionado.
+	d := domain.Destinatario{Nome: "Gestor", Email: "gestor@exemplo.test", Clientes: []domain.VinculoDestinatario{
+		{ClienteID: abc.Cliente(), Principal: true}, {ClienteID: xyz.Cliente()}}}
 	if _, err := abc.SalvarDestinatario(ctx, d); err != nil {
 		t.Fatal(err)
 	}
-	idx, err := xyz.SalvarDestinatario(ctx, d)
-	if err != nil {
-		t.Fatalf("mesmo e-mail em outro cliente: %v", err)
+	if _, err := xyz.SalvarDestinatario(ctx, domain.Destinatario{Nome: "Outro", Email: "GESTOR@exemplo.test"}); !errors.Is(err, ErrDuplicado) {
+		t.Errorf("mesmo e-mail por outro cliente: %v", err)
 	}
-	if err := abc.ExcluirDestinatario(ctx, idx); !errors.Is(err, ErrNaoEncontrado) {
-		t.Errorf("excluir destinatário de outro cliente: %v", err)
+	da, _ := abc.Destinatarios(ctx)
+	dx, _ := xyz.Destinatarios(ctx)
+	if !reflect.DeepEqual(da, dx) || len(da) != 1 || len(da[0].Clientes) != 2 {
+		t.Errorf("destinatários por cliente: ABC %+v, XYZ %+v", da, dx)
 	}
 	if err := abc.SalvarConfigJira(ctx, domain.ConfigJira{Ativo: true, URL: "https://abc.atlassian.net", Email: "a@b.com", JQL: "x"}); err != nil {
 		t.Fatal(err)

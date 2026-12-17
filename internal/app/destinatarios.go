@@ -11,12 +11,23 @@ import (
 // ErrEmailRepetido indica e-mail já cadastrado em outro destinatário (RF08).
 var ErrEmailRepetido = errors.New("e-mail já cadastrado")
 
-// Destinatario é uma linha de Editar > Destinatários (RF07, RF08).
+// ErrClienteInexistente indica vínculo com cliente que não existe mais (DT-24).
+var ErrClienteInexistente = errors.New("cliente não encontrado; recarregue a lista")
+
+// Destinatario é uma linha da aba Destinatários de Configurações (RF07, RF08):
+// a pessoa e os clientes amarrados a ela (DT-24).
 type Destinatario struct {
-	ID        int64  `json:"id"` // 0 = novo
-	Nome      string `json:"nome"`
-	Email     string `json:"email"`
-	Principal bool   `json:"principal"`
+	ID       int64                 `json:"id"` // 0 = novo
+	Nome     string                `json:"nome"`
+	Email    string                `json:"email"`
+	Clientes []VinculoDestinatario `json:"clientes"`
+}
+
+// VinculoDestinatario amarra o destinatário a um cliente; Principal é por
+// cliente (RN07).
+type VinculoDestinatario struct {
+	ClienteID int64 `json:"clienteId"`
+	Principal bool  `json:"principal"`
 }
 
 // DestinatarioService mantém o cadastro de destinatários (envio futuro, DT-06).
@@ -29,9 +40,10 @@ func NewDestinatarioService(banco *Banco) *DestinatarioService {
 	return &DestinatarioService{banco: banco}
 }
 
-// Destinatarios lista principais primeiro e depois por nome (RF07).
+// Destinatarios lista todos os destinatários do app por nome, cada um com os
+// clientes amarrados (RF07). Não depende do cliente selecionado.
 func (s *DestinatarioService) Destinatarios(ctx context.Context) ([]Destinatario, error) {
-	st, err := s.banco.store()
+	st, err := s.banco.global()
 	if err != nil {
 		return nil, err
 	}
@@ -41,19 +53,24 @@ func (s *DestinatarioService) Destinatarios(ctx context.Context) ([]Destinatario
 	}
 	saida := make([]Destinatario, 0, len(lista))
 	for _, d := range lista {
-		saida = append(saida, Destinatario{ID: d.ID, Nome: d.Nome, Email: d.Email, Principal: d.Principal})
+		saida = append(saida, destinatarioDe(d))
 	}
 	return saida, nil
 }
 
-// SalvarDestinatario valida, insere (ID 0) ou atualiza e devolve o gravado.
-// E-mail inválido ou repetido (sem diferenciar maiúsculas) é recusado (RF08).
+// SalvarDestinatario valida, insere (ID 0) ou atualiza e devolve o gravado,
+// trocando os clientes amarrados pelos de d. E-mail inválido ou repetido (sem
+// diferenciar maiúsculas) é recusado (RF08); cliente inexistente também.
 func (s *DestinatarioService) SalvarDestinatario(ctx context.Context, d Destinatario) (Destinatario, error) {
-	st, err := s.banco.store()
+	st, err := s.banco.global()
 	if err != nil {
 		return Destinatario{}, err
 	}
-	pronto, err := domain.PrepararDestinatario(domain.Destinatario{ID: d.ID, Nome: d.Nome, Email: d.Email, Principal: d.Principal})
+	vinculos := make([]domain.VinculoDestinatario, 0, len(d.Clientes))
+	for _, v := range d.Clientes {
+		vinculos = append(vinculos, domain.VinculoDestinatario{ClienteID: v.ClienteID, Principal: v.Principal})
+	}
+	pronto, err := domain.PrepararDestinatario(domain.Destinatario{ID: d.ID, Nome: d.Nome, Email: d.Email, Clientes: vinculos})
 	if err != nil {
 		return Destinatario{}, err
 	}
@@ -61,17 +78,29 @@ func (s *DestinatarioService) SalvarDestinatario(ctx context.Context, d Destinat
 	if errors.Is(err, store.ErrDuplicado) {
 		return Destinatario{}, ErrEmailRepetido
 	}
+	if errors.Is(err, store.ErrInvalido) {
+		return Destinatario{}, ErrClienteInexistente
+	}
 	if err != nil {
 		return Destinatario{}, err
 	}
-	return Destinatario{ID: id, Nome: pronto.Nome, Email: pronto.Email, Principal: pronto.Principal}, nil
+	pronto.ID = id
+	return destinatarioDe(pronto), nil
 }
 
-// ExcluirDestinatario remove o destinatário.
+// ExcluirDestinatario apaga a pessoa e os vínculos com todos os clientes.
 func (s *DestinatarioService) ExcluirDestinatario(ctx context.Context, id int64) error {
-	st, err := s.banco.store()
+	st, err := s.banco.global()
 	if err != nil {
 		return err
 	}
 	return st.ExcluirDestinatario(ctx, id)
+}
+
+func destinatarioDe(d domain.Destinatario) Destinatario {
+	vinculos := make([]VinculoDestinatario, 0, len(d.Clientes))
+	for _, v := range d.Clientes {
+		vinculos = append(vinculos, VinculoDestinatario{ClienteID: v.ClienteID, Principal: v.Principal})
+	}
+	return Destinatario{ID: d.ID, Nome: d.Nome, Email: d.Email, Clientes: vinculos}
 }

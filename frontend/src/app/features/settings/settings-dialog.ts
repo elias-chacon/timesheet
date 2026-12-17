@@ -27,6 +27,7 @@ import { ConfigPadrao, RotuloPadrao, TimesheetApi, mensagemDeErro } from '../../
 import { corDoCanto, imagemDaAreaDeTransferencia, logoComoDataUrl } from '../../shared/imagem';
 import { TsListEditorComponent } from '../../shared/ui/ts-list-editor';
 import { ClienteStore } from '../clientes/cliente-store';
+import { DestinatariosFormComponent } from '../destinatarios/destinatarios-form';
 import { PeriodStore } from '../dashboard/period-store';
 import { HeaderPreviewComponent } from './header-preview';
 import { FeriadosFormComponent } from './feriados-form';
@@ -36,7 +37,7 @@ import { SistemaFormComponent } from './sistema-form';
 
 /** Aba inicial do diálogo (a bandeja abre direto em Notificações, RF16). */
 export interface DadosConfiguracoes {
-  aba?: 'padrao' | 'notificacoes' | 'sistema' | 'jira' | 'feriados';
+  aba?: 'padrao' | 'notificacoes' | 'sistema' | 'jira' | 'feriados' | 'destinatarios';
 }
 
 /** Ordem das abas no diálogo. */
@@ -46,6 +47,7 @@ const ABAS: readonly NonNullable<DadosConfiguracoes['aba']>[] = [
   'sistema',
   'jira',
   'feriados',
+  'destinatarios',
 ];
 
 /** Amostras do fundo da logo: tokens do app e cores comuns de marca. */
@@ -93,7 +95,8 @@ export function corHex(texto: string): string | null {
 
 /**
  * Editar > Configurações (Design do Dashboard): abas Padrão da planilha
- * (RF11), Notificações (RF13), Sistema (RF17) e Jira (RF18). Validação final e normalização
+ * (RF11), Notificações (RF13), Sistema (RF17), Jira (RF18), Feriados (RF23) e
+ * Destinatários (RF07; grava na hora, DT-24). Validação final e normalização
  * no Go; o padrão vale para as próximas planilhas e as em aberto (RN05).
  */
 @Component({
@@ -113,6 +116,7 @@ export function corHex(texto: string): string | null {
     SistemaFormComponent,
     JiraFormComponent,
     FeriadosFormComponent,
+    DestinatariosFormComponent,
   ],
   templateUrl: './settings-dialog.html',
   styleUrl: './settings-dialog.scss',

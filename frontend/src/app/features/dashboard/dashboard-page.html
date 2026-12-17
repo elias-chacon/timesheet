@@ -7,7 +7,6 @@
     <button mat-stroked-button type="button" [disabled]="importando()" (click)="importar()">
       Importar xlsx
     </button>
-    <button mat-stroked-button type="button" (click)="destinatarios()">Destinatários</button>
     <button mat-stroked-button type="button" (click)="configuracoes()">Configurações</button>
     @if (clientes.varios()) {
       <app-client-select
@@ -88,7 +87,6 @@
       <button mat-stroked-button type="button" [disabled]="importando()" (click)="importar()">
         Importar xlsx
       </button>
-      <button mat-stroked-button type="button" (click)="destinatarios()">Destinatários</button>
       <button mat-stroked-button type="button" (click)="configuracoes()">Configurações</button>
     </div>
 

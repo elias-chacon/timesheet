@@ -10,8 +10,8 @@
 <mat-dialog-content class="corpo">
   @if (clientes.varios()) {
     <p class="dica escopo">
-      Padrão da planilha e Jira são de {{ clientes.nomeSelecionado() }}; Notificações, Sistema e
-      Feriados valem para todos os clientes.
+      Padrão da planilha e Jira são de {{ clientes.nomeSelecionado() }}; Notificações, Sistema,
+      Feriados e Destinatários valem para todos os clientes.
     </p>
   }
   <mat-tab-group
@@ -250,6 +250,9 @@
     </mat-tab>
     <mat-tab label="Feriados">
       <app-feriados-form />
+    </mat-tab>
+    <mat-tab label="Destinatários">
+      <app-destinatarios-form />
     </mat-tab>
   </mat-tab-group>
 
