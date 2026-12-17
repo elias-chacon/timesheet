@@ -19,10 +19,10 @@ type RotuloPadrao struct {
 	Valor  string `json:"valor"`
 }
 
-// ConfigPadrao é a tela Padrão da planilha (RF11).
+// ConfigPadrao é a tela Padrão da planilha (RF11). O colaborador é da aba
+// Colaborador (RF33, RN43).
 type ConfigPadrao struct {
 	Titulo           string         `json:"titulo"`
-	Colaborador      string         `json:"colaborador"`
 	Projeto          string         `json:"projeto"`
 	Perfil           string         `json:"perfil"`
 	ColunaInicial    string         `json:"colunaInicial"`
@@ -68,7 +68,7 @@ func padraoDe(ctx context.Context, st *store.Store) (ConfigPadrao, error) {
 		return ConfigPadrao{}, err
 	}
 	c := ConfigPadrao{
-		Titulo: p.Titulo, Colaborador: p.Colaborador, Projeto: p.Projeto, Perfil: p.Perfil,
+		Titulo: p.Titulo, Projeto: p.Projeto, Perfil: p.Perfil,
 		ColunaInicial:    p.ColunaInicial,
 		LogoFundo:        p.LogoFundo,
 		DiaInicio:        p.DiaInicio,
@@ -103,7 +103,7 @@ func (s *PadraoService) SalvarPadrao(ctx context.Context, c ConfigPadrao) (Confi
 		return ConfigPadrao{}, err
 	}
 	p := domain.Padrao{
-		Cabecalho:     domain.Cabecalho{Titulo: c.Titulo, Colaborador: c.Colaborador, Projeto: c.Projeto, Perfil: c.Perfil},
+		Cabecalho:     domain.Cabecalho{Titulo: c.Titulo, Projeto: c.Projeto, Perfil: c.Perfil},
 		ColunaInicial: c.ColunaInicial,
 		JornadaMin:    min,
 		DirExportacao: atual.DirExportacao,

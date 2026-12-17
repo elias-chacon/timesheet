@@ -75,7 +75,6 @@ describe('SettingsDialogComponent', () => {
 
   it('salva cabeçalho, rótulos, logo e lista; atualiza o dashboard e fecha (RF11)', async () => {
     const { fixture, comp, api, ref, salvar } = await montar();
-    comp.form.controls['colaborador'].setValue('Beltrano');
     comp.form.controls['colunaInicial'].setValue('C');
     comp.rotulosForm.controls['colaborador'].setValue('Nome');
     comp.projetos.set(['ABC']);
@@ -85,14 +84,20 @@ describe('SettingsDialogComponent', () => {
 
     salvar().click();
     await vi.waitFor(() =>
-      expect(ref.close).toHaveBeenCalledWith(
-        expect.objectContaining({ colaborador: expect.any(String) }),
-      ),
+      expect(ref.close).toHaveBeenCalledWith(expect.objectContaining({ colunaInicial: 'C' })),
     );
 
+    // O colaborador é da aba Colaborador e grava antes do padrão (RN43).
+    expect(api.salvarColaborador).toHaveBeenCalledWith({
+      nome: 'Fulano de Tal',
+      email: 'fulano@exemplo.test',
+    });
+    expect(api.salvarColaborador.mock.invocationCallOrder[0]).toBeLessThan(
+      api.salvarPadrao.mock.invocationCallOrder[0],
+    );
     const enviado = api.salvarPadrao.mock.calls[0][0] as ConfigPadrao;
+    expect(enviado).not.toHaveProperty('colaborador');
     expect(enviado).toMatchObject({
-      colaborador: 'Beltrano',
       colunaInicial: 'C',
       logo: 'data:image/png;base64,AAAA',
       projetosSistemas: ['ABC'],
@@ -100,6 +105,39 @@ describe('SettingsDialogComponent', () => {
     expect(enviado.rotulos.find((r) => r.chave === 'colaborador')?.valor).toBe('Nome');
     expect(TestBed.inject(PeriodStore).projetosSistemas()).toEqual(['ABC']);
     expect(api.painel).toHaveBeenCalledTimes(2); // jornada pode ter mudado: painel recalculado
+  });
+
+  it('aba Colaborador: nome vazio volta para ela sem salvar; recusa do Go fica nela (RF33)', async () => {
+    const api = apiFalsa();
+    api.colaborador.mockResolvedValue({ nome: '', email: '' });
+    const { fixture, el, ref, salvar } = await montar(api);
+    salvar().click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+        'Preencha o nome do colaborador',
+      );
+    });
+    expect(el.querySelector('app-colaborador-form #form-colaborador')).not.toBeNull();
+    expect(api.salvarColaborador).not.toHaveBeenCalled();
+    expect(api.salvarPadrao).not.toHaveBeenCalled();
+
+    const nome = el.querySelector<HTMLInputElement>('[formcontrolname="nome"]')!;
+    nome.value = 'Beltrano';
+    nome.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="previa-cabecalho"]')?.textContent).toContain('Beltrano');
+
+    api.salvarColaborador.mockRejectedValueOnce(new Error('e-mail inválido'));
+    salvar().click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('app-colaborador-form mat-error')?.textContent).toContain(
+        'e-mail inválido',
+      );
+    });
+    expect(api.salvarPadrao).not.toHaveBeenCalled();
+    expect(ref.close).not.toHaveBeenCalled();
   });
 
   it('dia de início do período vai para o Go e mostra o período que gera (RN28)', async () => {

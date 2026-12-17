@@ -133,6 +133,9 @@ func TestCriarClienteCopiaPadrao(t *testing.T) {
 	if err := abc.SalvarPadrao(ctx, p); err != nil { // salvar o padrão não mexe na escolha do modal
 		t.Fatal(err)
 	}
+	if _, err := abc.SalvarColaborador(ctx, domain.Colaborador{Nome: "Fulano"}, dia("2099-01-01")); err != nil {
+		t.Fatal(err)
+	}
 	copia, err := abc.CriarCliente(ctx, "Cópia", abc.Cliente())
 	if err != nil {
 		t.Fatal(err)
@@ -145,7 +148,7 @@ func TestCriarClienteCopiaPadrao(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if q, _ := abc.DoCliente(vazio).Padrao(ctx); q.Titulo != "Timesheet" || q.Colaborador != "" || q.DiaInicio != 16 || q.Logo != nil ||
+	if q, _ := abc.DoCliente(vazio).Padrao(ctx); q.Titulo != "Timesheet" || q.Colaborador != "Fulano" || q.Projeto != "" || q.DiaInicio != 16 || q.Logo != nil ||
 		q.ModeloArquivo != "" || q.ExportarAno {
 		t.Errorf("padrão em branco = %+v", q)
 	}

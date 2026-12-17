@@ -8,6 +8,7 @@ import {
   criarPrimeiraPlanilha,
   escolherCliente,
   exportarXlsx,
+  preencherColaborador,
 } from './painel';
 
 /** Mês cheio de hoje, no formato do título (dia de início 1, RN28). */
@@ -19,13 +20,13 @@ function mesCheio(hoje = new Date()): string {
   return `${f(inicio)} a ${f(fim)}`;
 }
 
-/** Abre Configurações e preenche o cabeçalho (campos de #form-padrao; Rótulos repete os nomes). */
+/** Abre Configurações, nomeia o colaborador (do app, RN43) e preenche o cabeçalho do cliente. */
 async function salvarPadrao(page: Page, colaborador: string, diaInicio?: string): Promise<void> {
   await page.getByRole('button', { name: 'Configurações' }).first().click();
   const dialogo = page.locator('app-settings-dialog');
   const form = dialogo.locator('#form-padrao');
   await expect(form.getByLabel('Título')).toHaveValue('Timesheet');
-  await form.getByLabel('Colaborador').fill(colaborador);
+  await preencherColaborador(dialogo, colaborador);
   await form.getByLabel(/^Projeto\W*$/).fill('Projeto X');
   await form.getByLabel('Perfil').fill('Analista');
   if (diaInicio) {
@@ -60,13 +61,11 @@ test('clientes: cada um com padrão, período e planilhas; lembrado ao reabrir; 
   await expect(page.getByText('Nenhuma planilha ainda')).toBeVisible();
   await expect(comboCliente(page)).toContainText('XYZ');
 
-  // O padrão do XYZ veio copiado do Cliente 1; muda colaborador e período sem mexer no outro.
+  // O padrão do XYZ veio copiado do Cliente 1; muda o período sem mexer no outro.
   await page.getByRole('button', { name: 'Configurações' }).first().click();
   const config = page.locator('app-settings-dialog');
   await expect(config.getByTestId('cliente-configuracoes')).toContainText('XYZ');
-  await expect(config.locator('#form-padrao').getByLabel('Colaborador')).toHaveValue(
-    'Beltrano da Silva',
-  );
+  await expect(config.locator('#form-padrao').getByLabel(/^Projeto\W*$/)).toHaveValue('Projeto X');
   await config.getByRole('button', { name: 'Cancelar' }).click();
   await salvarPadrao(page, 'Fulana de Tal', '1');
 
@@ -74,10 +73,11 @@ test('clientes: cada um com padrão, período e planilhas; lembrado ao reabrir; 
   await expect(page.getByTestId('titulo-planilha')).toHaveText(mesCheio());
   await expect(page.locator('app-period-header')).toContainText('Fulana de Tal');
 
-  // Voltar ao Cliente 1 mostra só a planilha dele.
+  // Voltar ao Cliente 1 mostra só a planilha dele; o colaborador é do app e a
+  // planilha em aberto dele também levou o nome novo (RN43).
   await escolherCliente(page, 'Cliente 1');
   await expect(page.getByTestId('titulo-planilha')).toHaveText(tituloDoPeriodo());
-  await expect(page.locator('app-period-header')).toContainText('Beltrano da Silva');
+  await expect(page.locator('app-period-header')).toContainText('Fulana de Tal');
   await page.locator('app-period-select mat-select').click();
   await expect(page.getByRole('option')).toHaveCount(1);
   await page.keyboard.press('Escape');

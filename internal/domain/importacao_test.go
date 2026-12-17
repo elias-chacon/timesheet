@@ -129,7 +129,8 @@ func TestJuntarProjetos(t *testing.T) {
 }
 
 func TestPadraoVazio(t *testing.T) {
-	if !PadraoVazio(Padrao{Cabecalho: Cabecalho{Titulo: "Timesheet"}}) || PadraoVazio(Padrao{Cabecalho: Cabecalho{Perfil: "Dev"}}) {
+	if !PadraoVazio(Padrao{Cabecalho: Cabecalho{Titulo: "Timesheet"}}) || PadraoVazio(Padrao{Cabecalho: Cabecalho{Perfil: "Dev"}}) ||
+		!PadraoVazio(Padrao{Cabecalho: Cabecalho{Colaborador: "Fulano"}}) {
 		t.Error("PadraoVazio")
 	}
 }

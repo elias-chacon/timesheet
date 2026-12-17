@@ -26,6 +26,8 @@ import {
   ConfigNotificacoes,
   ConfigPadrao as ConfigPadraoGo,
   ConfigSistema,
+  Colaborador,
+  ColaboradorService,
   DesktopService,
   DiaDeHoje,
   Destinatario as DestinatarioGo,
@@ -55,6 +57,7 @@ import {
 } from '../../../bindings/github.com/elias-chacon/timesheet/internal/app';
 
 export type {
+  Colaborador,
   ChaveFeriados,
   SituacaoChave,
   DeteccaoTela,
@@ -346,6 +349,16 @@ export class TimesheetApi {
   /** Valida e grava o padrão e a lista juntos (RF11). */
   async salvarPadrao(config: ConfigPadrao): Promise<ConfigPadrao> {
     return padraoDoGo(await PadraoService.SalvarPadrao(config));
+  }
+
+  /** Colaborador do app: nome e e-mail (RF33, RN43). */
+  colaborador(): Promise<Colaborador> {
+    return ColaboradorService.Colaborador();
+  }
+
+  /** Grava nome e e-mail; o nome vai às planilhas em aberto de todos os clientes. */
+  salvarColaborador(colaborador: Colaborador): Promise<Colaborador> {
+    return ColaboradorService.SalvarColaborador(colaborador);
   }
 
   /** Todos os destinatários do app por nome, com os clientes amarrados (RF07, DT-24). */

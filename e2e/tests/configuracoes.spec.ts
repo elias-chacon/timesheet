@@ -1,7 +1,14 @@
 import { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './app';
-import { COL, celula, criarPrimeiraPlanilha, linhaDaData, primeiroDiaPendente } from './painel';
+import {
+  COL,
+  celula,
+  criarPrimeiraPlanilha,
+  linhaDaData,
+  primeiroDiaPendente,
+  preencherColaborador,
+} from './painel';
 
 /** PNG 1×1 válido (assinatura conferida no Go). */
 const PNG_1X1 = Buffer.from(
@@ -34,7 +41,12 @@ test('Padrão da planilha: cabeçalho, logo e Projetos/Sistemas valem para a nov
   const { page } = app;
   const dialogo = await abrirConfiguracoes(page);
 
-  await campos(dialogo).getByLabel('Colaborador').fill('Beltrano da Silva');
+  await preencherColaborador(
+    dialogo,
+    'Beltrano da Silva',
+    'Padrão da planilha',
+    'beltrano@exemplo.test',
+  );
   await campos(dialogo)
     .getByLabel(/^Projeto\W*$/)
     .fill('Projeto X');
@@ -66,7 +78,12 @@ test('Padrão da planilha: cabeçalho, logo e Projetos/Sistemas valem para a nov
 
   // Reabre com o que foi gravado.
   const deNovo = await abrirConfiguracoes(page);
-  await expect(campos(deNovo).getByLabel('Colaborador')).toHaveValue('Beltrano da Silva');
+  await deNovo.getByRole('tab', { name: 'Colaborador' }).click();
+  const colaborador = deNovo.locator('#form-colaborador');
+  await expect(colaborador.getByLabel('Nome do colaborador')).toHaveValue('Beltrano da Silva');
+  await expect(colaborador.getByLabel('E-mail do colaborador')).toHaveValue(
+    'beltrano@exemplo.test',
+  );
   await expect(deNovo.locator('ts-list-editor .nome')).toHaveCount(2);
 });
 
@@ -78,7 +95,25 @@ test('Padrão recusado: campo obrigatório na tela e jornada inválida pelo Go',
   await salvar.click();
   await expect(dialogo.getByRole('alert')).toContainText('Corrija os campos destacados');
 
-  await campos(dialogo).getByLabel('Colaborador').fill('Fulano');
+  // Aba Colaborador visitada com o nome vazio: o Salvar volta para ela; e-mail inválido,
+  // recusa do Go no campo (RF33).
+  await campos(dialogo)
+    .getByLabel(/^Projeto\W*$/)
+    .fill('P');
+  await campos(dialogo).getByLabel('Perfil').fill('Dev');
+  await dialogo.getByRole('tab', { name: 'Colaborador' }).click();
+  const colaborador = dialogo.locator('#form-colaborador');
+  await expect(colaborador.getByLabel('Nome do colaborador')).toBeVisible();
+  await dialogo.getByRole('tab', { name: 'Padrão da planilha' }).click();
+  await salvar.click();
+  await expect(dialogo.getByRole('alert')).toContainText('Preencha o nome do colaborador');
+  await expect(colaborador.getByLabel('Nome do colaborador')).toBeVisible();
+  await colaborador.getByLabel('Nome do colaborador').fill('Fulano');
+  await colaborador.getByLabel('E-mail do colaborador').fill('fulano@');
+  await salvar.click();
+  await expect(colaborador.locator('mat-error')).toContainText('e-mail');
+  await colaborador.getByLabel('E-mail do colaborador').fill('');
+  await dialogo.getByRole('tab', { name: 'Padrão da planilha' }).click();
   await campos(dialogo)
     .getByLabel(/^Projeto\W*$/)
     .fill('P');
@@ -188,7 +223,7 @@ test('logo colada com Ctrl+V, célula do tamanho da logo e cor de fundo na plani
   expect(Math.round((await imagem.boundingBox())!.height)).toBe(100);
 
   // Texto colado num campo continua sendo texto.
-  await campos(dialogo).getByLabel('Colaborador').fill('Fulano');
+  await preencherColaborador(dialogo, 'Fulano');
   await campos(dialogo)
     .getByLabel(/^Projeto\W*$/)
     .fill('P');

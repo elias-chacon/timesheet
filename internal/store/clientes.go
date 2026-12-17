@@ -58,10 +58,10 @@ func (s *Store) CriarCliente(ctx context.Context, nome string, copiarDe int64) (
 			return err
 		}
 		if copiarDe != 0 {
-			res, err = tx.ExecContext(ctx, `INSERT INTO padrao (cliente_id, logo_id, titulo, colaborador, projeto,
+			res, err = tx.ExecContext(ctx, `INSERT INTO padrao (cliente_id, logo_id, titulo, projeto,
 				perfil, coluna_inicial, rotulos, jornada_min, dir_exportacao, logo_fundo, dia_inicio, modelo_arquivo, exportar_ano,
 				feriados_locais, ibge_cliente, incluir_facultativos)
-				SELECT ?, logo_id, titulo, colaborador, projeto, perfil, coluna_inicial, rotulos, jornada_min,
+				SELECT ?, logo_id, titulo, projeto, perfil, coluna_inicial, rotulos, jornada_min,
 				dir_exportacao, logo_fundo, dia_inicio, modelo_arquivo, exportar_ano, feriados_locais, ibge_cliente,
 				incluir_facultativos FROM padrao WHERE cliente_id = ?`, id, copiarDe)
 			if err != nil {

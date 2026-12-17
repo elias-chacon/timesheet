@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 
 import {
+  Colaborador,
   AnaliseImportacao,
   ConfigJira,
   ConfigNotificacoes,
@@ -118,7 +119,6 @@ export function clientes(
 export function configPadrao(parcial: Partial<ConfigPadrao> = {}): ConfigPadrao {
   return {
     titulo: 'Timesheet',
-    colaborador: 'Fulano de Tal',
     projeto: 'XYZ',
     perfil: 'Dev',
     colunaInicial: 'B',
@@ -339,6 +339,10 @@ export function apiFalsa(planilhas: ResumoPlanilha[] = [planilhaOutubro]) {
     dividirDia: vi.fn().mockResolvedValue(painel()),
     excluirLinha: vi.fn().mockResolvedValue(painel()),
     padrao: vi.fn().mockResolvedValue(configPadrao()),
+    colaborador: vi
+      .fn()
+      .mockResolvedValue({ nome: 'Fulano de Tal', email: 'fulano@exemplo.test' } as Colaborador),
+    salvarColaborador: vi.fn().mockImplementation(async (c: Colaborador) => c),
     salvarPadrao: vi.fn().mockImplementation(async (c: ConfigPadrao) => c),
     salvarProjetosSistemas: vi.fn().mockImplementation(async (nomes: string[]) => nomes),
     destinatarios: vi.fn().mockResolvedValue([] as Destinatario[]),

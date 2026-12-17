@@ -68,6 +68,11 @@ func (s *Store) Importar(ctx context.Context, imp Importacao) error {
 			}
 		}
 		if imp.Padrao != nil {
+			// Banco novo: o nome do colaborador vem da aba importada (RN43).
+			if _, err := tx.ExecContext(ctx, `UPDATE colaborador SET nome = ? WHERE id = 1 AND trim(nome) = ''`,
+				imp.Padrao.Colaborador); err != nil {
+				return traduzir(err)
+			}
 			return salvarPadrao(ctx, tx, s.cliente, *imp.Padrao)
 		}
 		return nil

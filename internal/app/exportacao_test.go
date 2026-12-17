@@ -34,7 +34,8 @@ func novaExportacao(t *testing.T) (*ExportacaoService, *PlanilhaService, *escolh
 	ctx := context.Background()
 	padrao := NewPadraoService(banco, agoraTeste)
 	c, _ := padrao.Padrao(ctx)
-	c.Colaborador, c.Projeto, c.Perfil, c.Logo, c.LogoFundo = "Fulano de Tal", "XYZ", "Dev", pngReal(), "#F58220"
+	nomearColaborador(t, banco, "Fulano de Tal")
+	c.Projeto, c.Perfil, c.Logo, c.LogoFundo = "XYZ", "Dev", pngReal(), "#F58220"
 	c.ProjetosSistemas = []string{"ABC"}
 	if _, err := padrao.SalvarPadrao(ctx, c); err != nil {
 		t.Fatal(err)

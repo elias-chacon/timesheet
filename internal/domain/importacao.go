@@ -197,8 +197,9 @@ func JuntarProjetos(lista []string, novos ...[]string) (resultado, incluidos []s
 	return resultado, incluidos
 }
 
-// PadraoVazio diz se o cabeçalho do padrão ainda não foi preenchido (banco novo):
-// só então a importação o completa com o da aba mais recente.
+// PadraoVazio diz se o cabeçalho do padrão do cliente ainda não foi preenchido
+// (banco ou cliente novo): só então a importação o completa com o da aba mais
+// recente. O colaborador não conta: é do app (RN43).
 func PadraoVazio(p Padrao) bool {
-	return strings.TrimSpace(p.Colaborador+p.Projeto+p.Perfil) == ""
+	return strings.TrimSpace(p.Projeto+p.Perfil) == ""
 }

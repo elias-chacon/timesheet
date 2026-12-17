@@ -1,6 +1,7 @@
 import { Locator, Page } from '@playwright/test';
 
 import { expect, test, tituloDoPeriodo } from './app';
+import { preencherColaborador } from './painel';
 
 /** Hoje como a tela mostra (dd/MM/aaaa). */
 function hojeBr(hoje = new Date()): string {
@@ -18,8 +19,7 @@ async function abrirNotificacoes(page: Page): Promise<Locator> {
 async function preencherPadrao(dialogo: Locator): Promise<void> {
   // O Salvar grava as duas abas; o padrão de um banco novo exige estes campos.
   const campos = dialogo.locator('#form-padrao');
-  await dialogo.getByRole('tab', { name: 'Padrão da planilha' }).click();
-  await campos.getByLabel('Colaborador').fill('Fulano');
+  await preencherColaborador(dialogo, 'Fulano');
   await campos.getByLabel(/^Projeto\W*$/).fill('Projeto X');
   await campos.getByLabel('Perfil').fill('Analista');
   await dialogo.getByRole('tab', { name: 'Notificações' }).click();

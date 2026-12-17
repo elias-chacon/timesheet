@@ -10,8 +10,8 @@
 <mat-dialog-content class="corpo">
   @if (clientes.varios()) {
     <p class="dica escopo">
-      Padrão da planilha e Jira são de {{ clientes.nomeSelecionado() }}; Notificações, Sistema,
-      Feriados e Destinatários valem para todos os clientes.
+      Padrão da planilha e Jira são de {{ clientes.nomeSelecionado() }}; Colaborador, Notificações,
+      Sistema, Feriados e Destinatários valem para todos os clientes.
     </p>
   }
   <mat-tab-group
@@ -21,6 +21,9 @@
     [selectedIndex]="aba()"
     (selectedIndexChange)="aba.set($event)"
   >
+    <mat-tab label="Colaborador">
+      <app-colaborador-form />
+    </mat-tab>
     <mat-tab label="Padrão da planilha">
       @if (carregando()) {
         <p class="carregando">Carregando…</p>
@@ -105,11 +108,6 @@
             <mat-form-field appearance="outline" class="inteira">
               <mat-label>Título</mat-label>
               <input matInput formControlName="titulo" autocomplete="off" maxlength="100" />
-              <mat-error>Obrigatório, até 100 caracteres</mat-error>
-            </mat-form-field>
-            <mat-form-field appearance="outline">
-              <mat-label>Colaborador</mat-label>
-              <input matInput formControlName="colaborador" autocomplete="off" maxlength="100" />
               <mat-error>Obrigatório, até 100 caracteres</mat-error>
             </mat-form-field>
             <mat-form-field appearance="outline">

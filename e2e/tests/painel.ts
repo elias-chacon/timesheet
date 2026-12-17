@@ -7,6 +7,25 @@ import { AppEmExecucao, expect, tituloDoPeriodo } from './app';
 /** Colunas da tabela do dashboard (RF04). */
 export const COL = { data: 0, dia: 1, horas: 2, projeto: 3, ticket: 4, atividade: 5 } as const;
 
+/**
+ * Aba Colaborador de Configurações (RF33): preenche nome (e e-mail) e volta à
+ * aba indicada; o nome vale para todos os clientes (RN43).
+ */
+export async function preencherColaborador(
+  dialogo: Locator,
+  nome: string,
+  voltar = 'Padrão da planilha',
+  email?: string,
+): Promise<void> {
+  await dialogo.getByRole('tab', { name: 'Colaborador' }).click();
+  const form = dialogo.locator('#form-colaborador');
+  await form.getByLabel('Nome do colaborador').fill(nome);
+  if (email !== undefined) {
+    await form.getByLabel('E-mail do colaborador').fill(email);
+  }
+  await dialogo.getByRole('tab', { name: voltar }).click();
+}
+
 export function linhas(page: Page): Locator {
   return page.locator('tr.mat-mdc-row');
 }

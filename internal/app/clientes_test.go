@@ -24,7 +24,8 @@ func TestClientesSeparamTudo(t *testing.T) {
 	}
 	// Cliente 1 com padrão, planilha com ticket e Jira ligado.
 	c, _ := padrao.Padrao(ctx)
-	c.Colaborador, c.Projeto, c.Perfil, c.ProjetosSistemas = "Fulano", "ABC", "Dev", []string{"ABC"}
+	nomearColaborador(t, jt.banco, "Fulano")
+	c.Projeto, c.Perfil, c.ProjetosSistemas = "ABC", "Dev", []string{"ABC"}
 	if _, err := padrao.SalvarPadrao(ctx, c); err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +49,7 @@ func TestClientesSeparamTudo(t *testing.T) {
 	}
 
 	// No XYZ: padrão copiado, mas sem planilhas, Projetos/Sistemas, Recentes nem Jira.
-	if c, _ := padrao.Padrao(ctx); c.Colaborador != "Fulano" || len(c.ProjetosSistemas) != 0 {
+	if c, _ := padrao.Padrao(ctx); c.Projeto != "ABC" || len(c.ProjetosSistemas) != 0 {
 		t.Errorf("padrão do XYZ = %+v", c)
 	}
 	if ps, _ := jt.planil.Planilhas(ctx); len(ps) != 0 {

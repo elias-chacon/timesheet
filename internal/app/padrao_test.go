@@ -46,7 +46,8 @@ func TestSalvarPadrao(t *testing.T) {
 	s := NewPadraoService(banco, agoraTeste)
 	ctx := context.Background()
 	c, _ := s.Padrao(ctx)
-	c.Colaborador, c.Projeto, c.Perfil, c.ColunaInicial, c.Jornada = "Fulano", "ABC", "Dev", "c", "07:30"
+	nomearColaborador(t, banco, "Fulano")
+	c.Projeto, c.Perfil, c.ColunaInicial, c.Jornada = "ABC", "Dev", "c", "07:30"
 	c.Logo, c.LogoFundo = pngMinimo, "#f58220"
 	c.Rotulos[0].Valor = "Nome"
 	c.ProjetosSistemas = []string{" ABC ", "XYZ"}
@@ -78,13 +79,13 @@ func TestSalvarPadrao(t *testing.T) {
 	}
 
 	// Planilha em aberto recebe o cabeçalho salvo depois de criada (RN05).
-	salvo.Colaborador = "Beltrano"
+	salvo.Perfil = "Analista"
 	salvo.Logo = ""
 	semLogo, err := s.SalvarPadrao(ctx, salvo)
 	if err != nil || semLogo.Logo != "" || semLogo.PlanilhasAtualizadas != 1 {
 		t.Fatalf("sem logo = %q, %d, %v", semLogo.Logo, semLogo.PlanilhasAtualizadas, err)
 	}
-	if painel := painelDe(t, planilhas, nova.ID); painel.Cabecalho.Colaborador != "Beltrano" || painel.Logo != "" {
+	if painel := painelDe(t, planilhas, nova.ID); painel.Cabecalho.Perfil != "Analista" || painel.Logo != "" {
 		t.Fatalf("planilha em aberto não atualizou: %+v", painel.Cabecalho)
 	}
 	if lido, _ := s.Padrao(ctx); lido.PlanilhasAtualizadas != 0 {
@@ -97,7 +98,7 @@ func TestSalvarPadraoRecusa(t *testing.T) {
 	s := NewPadraoService(banco, agoraTeste)
 	ctx := context.Background()
 	base, _ := s.Padrao(ctx)
-	base.Colaborador, base.Projeto, base.Perfil = "Fulano", "ABC", "Dev"
+	base.Projeto, base.Perfil = "ABC", "Dev"
 
 	casos := []struct {
 		nome  string
@@ -122,7 +123,7 @@ func TestSalvarPadraoRecusa(t *testing.T) {
 			t.Errorf("%s: erro = %v", caso.nome, err)
 		}
 	}
-	if atual, _ := s.Padrao(ctx); atual.Colaborador != "" {
+	if atual, _ := s.Padrao(ctx); atual.Projeto != "" {
 		t.Fatalf("recusas não podem gravar: %+v", atual)
 	}
 }

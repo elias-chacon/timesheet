@@ -288,7 +288,7 @@ func TestPadraoComLogo(t *testing.T) {
 		t.Fatalf("padrão inicial = %+v", p)
 	}
 
-	p.Colaborador, p.Rotulos, p.LogoFundo = "Fulano", map[string]string{"perfil": "Função"}, "#F58220"
+	p.Projeto, p.Rotulos, p.LogoFundo = "Fulano", map[string]string{"perfil": "Função"}, "#F58220"
 	p.Logo = &domain.Logo{Conteudo: []byte("png"), Mime: "image/png"}
 	if err := s.SalvarPadrao(ctx, p); err != nil {
 		t.Fatal(err)
@@ -300,7 +300,7 @@ func TestPadraoComLogo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if lido.Colaborador != "Fulano" || lido.Rotulos["perfil"] != "Função" || lido.Logo == nil || string(lido.Logo.Conteudo) != "png" ||
+	if lido.Projeto != "Fulano" || lido.Rotulos["perfil"] != "Função" || lido.Logo == nil || string(lido.Logo.Conteudo) != "png" ||
 		lido.LogoFundo != "#F58220" {
 		t.Fatalf("padrão salvo = %+v", lido)
 	}
@@ -369,23 +369,23 @@ func TestSalvarPadraoEProjetos(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p.Colaborador = "Fulano"
+	p.Projeto = "Fulano"
 	if _, err := s.SalvarPadraoEProjetos(ctx, p, []string{"ABC", "XYZ"}, dia("2026-10-20")); err != nil {
 		t.Fatal(err)
 	}
 	lido, _ := s.Padrao(ctx)
 	nomes, _ := s.ProjetosSistemas(ctx)
-	if lido.Colaborador != "Fulano" || strings.Join(nomes, ",") != "ABC,XYZ" {
+	if lido.Projeto != "Fulano" || strings.Join(nomes, ",") != "ABC,XYZ" {
 		t.Fatalf("padrão = %+v, lista = %v", lido, nomes)
 	}
 
 	// Lista inválida desfaz também o padrão.
-	p.Colaborador = "Outro"
+	p.Projeto = "Outro"
 	if _, err := s.SalvarPadraoEProjetos(ctx, p, []string{"A", "A"}, dia("2026-10-20")); !errors.Is(err, ErrDuplicado) {
 		t.Fatalf("duplicado = %v", err)
 	}
 	lido, _ = s.Padrao(ctx)
-	if lido.Colaborador != "Fulano" {
+	if lido.Projeto != "Fulano" {
 		t.Fatalf("padrão gravado mesmo com a lista recusada: %+v", lido)
 	}
 }
@@ -399,6 +399,10 @@ func TestSalvarPadraoAtualizaPlanilhasEmAberto(t *testing.T) {
 	}
 	aberta, err := s.CriarPlanilha(ctx, planilha("2026-10-16", "2026-11-15"), nil)
 	if err != nil {
+		t.Fatal(err)
+	}
+	// O nome vem da aba Colaborador (RN43); gravado antes, sem mexer nas planilhas.
+	if _, err := s.SalvarColaborador(ctx, domain.Colaborador{Nome: "Beltrano"}, dia("2099-01-01")); err != nil {
 		t.Fatal(err)
 	}
 	p, _ := s.Padrao(ctx)
@@ -455,5 +459,44 @@ func TestLancamentosDaData(t *testing.T) {
 	}
 	if vazio, err := s.LancamentosDaData(ctx, dia("2026-12-25")); err != nil || len(vazio) != 0 {
 		t.Fatalf("sem linhas = %+v, %v", vazio, err)
+	}
+}
+
+// Colaborador é do app: o nome vai ao padrão de todos os clientes e às
+// planilhas em aberto de todos eles; as encerradas ficam (RF33, RN43).
+func TestColaborador(t *testing.T) {
+	s, _ := abrir(t)
+	if c, err := s.Colaborador(ctx); err != nil || c != (domain.Colaborador{}) {
+		t.Fatalf("banco novo = %+v, %v", c, err)
+	}
+	beta, err := s.CriarCliente(ctx, "Beta", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fechada, _ := s.CriarPlanilha(ctx, planilha("2026-09-16", "2026-10-15"), nil)
+	aberta, _ := s.CriarPlanilha(ctx, planilha("2026-10-16", "2026-11-15"), nil)
+	abertaBeta, _ := s.DoCliente(beta).CriarPlanilha(ctx, planilha("2026-10-16", "2026-11-15"), nil)
+	n, err := s.SalvarColaborador(ctx, domain.Colaborador{Nome: "Beltrano", Email: "b@exemplo.test"}, dia("2026-10-20"))
+	if err != nil || n != 2 {
+		t.Fatalf("atualizadas = %d, %v", n, err)
+	}
+	if c, _ := s.Colaborador(ctx); c.Nome != "Beltrano" || c.Email != "b@exemplo.test" {
+		t.Fatalf("lido = %+v", c)
+	}
+	for _, caso := range []struct {
+		st   *Store
+		id   int64
+		nome string
+	}{{s, aberta, "Beltrano"}, {s.DoCliente(beta), abertaBeta, "Beltrano"}, {s, fechada, "Fulano"}} {
+		if p, _ := caso.st.Planilha(ctx, caso.id); p.Cabecalho.Colaborador != caso.nome {
+			t.Errorf("planilha %d: colaborador %q, quer %q", caso.id, p.Cabecalho.Colaborador, caso.nome)
+		}
+	}
+	if p, _ := s.DoCliente(beta).Padrao(ctx); p.Colaborador != "Beltrano" {
+		t.Errorf("padrão do Beta = %+v", p.Cabecalho)
+	}
+	// Mesmo nome de novo: nada a atualizar.
+	if n, _ := s.SalvarColaborador(ctx, domain.Colaborador{Nome: "Beltrano"}, dia("2026-10-20")); n != 0 {
+		t.Errorf("sem mudança = %d", n)
 	}
 }

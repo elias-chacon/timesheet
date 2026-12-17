@@ -1,6 +1,7 @@
 import { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './app';
+import { preencherColaborador } from './painel';
 
 /**
  * O menu da bandeja é nativo e o e2e não o alcança (DT-14): aqui o pedido
@@ -27,8 +28,7 @@ async function abrirAba(page: Page, aba: string): Promise<Locator> {
 async function preencherPadrao(dialogo: Locator): Promise<void> {
   // O Salvar grava todas as abas; o padrão de um banco novo exige estes campos.
   const campos = dialogo.locator('#form-padrao');
-  await dialogo.getByRole('tab', { name: 'Padrão da planilha' }).click();
-  await campos.getByLabel('Colaborador').fill('Fulano');
+  await preencherColaborador(dialogo, 'Fulano');
   await campos.getByLabel(/^Projeto\W*$/).fill('Projeto X');
   await campos.getByLabel('Perfil').fill('Analista');
 }

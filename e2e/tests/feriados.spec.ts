@@ -9,6 +9,7 @@ import {
   escolherCliente,
   linhaDaData,
   primeiroDiaPendente,
+  preencherColaborador,
 } from './painel';
 
 /** "17/12/2026" → "2026-12-17". */
@@ -232,8 +233,7 @@ test('chave da feriadosapi: testar, salvar no cofre, Buscar na API preenche e re
   // padrão de um banco novo exige estes campos; a chave digitada continua na aba Feriados.
   const dialogo = page.locator('app-settings-dialog');
   const padrao = dialogo.locator('#form-padrao');
-  await dialogo.getByRole('tab', { name: 'Padrão da planilha' }).click();
-  await padrao.getByLabel('Colaborador').fill('Fulano');
+  await preencherColaborador(dialogo, 'Fulano');
   await padrao.getByLabel(/^Projeto\W*$/).fill('Projeto X');
   await padrao.getByLabel('Perfil').fill('Analista');
   await page

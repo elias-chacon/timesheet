@@ -27,6 +27,7 @@ import { ConfigPadrao, RotuloPadrao, TimesheetApi, mensagemDeErro } from '../../
 import { corDoCanto, imagemDaAreaDeTransferencia, logoComoDataUrl } from '../../shared/imagem';
 import { TsListEditorComponent } from '../../shared/ui/ts-list-editor';
 import { ClienteStore } from '../clientes/cliente-store';
+import { ColaboradorFormComponent } from './colaborador-form';
 import { DestinatariosFormComponent } from '../destinatarios/destinatarios-form';
 import { PeriodStore } from '../dashboard/period-store';
 import { HeaderPreviewComponent } from './header-preview';
@@ -37,11 +38,13 @@ import { SistemaFormComponent } from './sistema-form';
 
 /** Aba inicial do diálogo (a bandeja abre direto em Notificações, RF16). */
 export interface DadosConfiguracoes {
-  aba?: 'padrao' | 'notificacoes' | 'sistema' | 'jira' | 'feriados' | 'destinatarios';
+  aba?:
+    'colaborador' | 'padrao' | 'notificacoes' | 'sistema' | 'jira' | 'feriados' | 'destinatarios';
 }
 
 /** Ordem das abas no diálogo. */
 const ABAS: readonly NonNullable<DadosConfiguracoes['aba']>[] = [
+  'colaborador',
   'padrao',
   'notificacoes',
   'sistema',
@@ -94,7 +97,8 @@ export function corHex(texto: string): string | null {
 }
 
 /**
- * Editar > Configurações (Design do Dashboard): abas Padrão da planilha
+ * Editar > Configurações (Design do Dashboard): abas Colaborador (RF33),
+ * Padrão da planilha
  * (RF11), Notificações (RF13), Sistema (RF17), Jira (RF18), Feriados (RF23) e
  * Destinatários (RF07; grava na hora, DT-24). Validação final e normalização
  * no Go; o padrão vale para as próximas planilhas e as em aberto (RN05).
@@ -112,6 +116,7 @@ export function corHex(texto: string): string | null {
     MatTabsModule,
     TsListEditorComponent,
     HeaderPreviewComponent,
+    ColaboradorFormComponent,
     NotificacoesFormComponent,
     SistemaFormComponent,
     JiraFormComponent,
@@ -126,6 +131,7 @@ export class SettingsDialogComponent {
   private readonly store = inject(PeriodStore);
   private readonly ref = inject<MatDialogRef<SettingsDialogComponent, ConfigPadrao>>(MatDialogRef);
   private readonly dados = inject<DadosConfiguracoes | null>(MAT_DIALOG_DATA, { optional: true });
+  private readonly colaborador = viewChild(ColaboradorFormComponent);
   private readonly notificacoes = viewChild(NotificacoesFormComponent);
   private readonly sistema = viewChild(SistemaFormComponent);
   private readonly jira = viewChild(JiraFormComponent);
@@ -146,7 +152,6 @@ export class SettingsDialogComponent {
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     titulo: ['', [Validators.required, Validators.maxLength(100)]],
-    colaborador: ['', [Validators.required, Validators.maxLength(100)]],
     projeto: ['', [Validators.required, Validators.maxLength(100)]],
     perfil: ['', [Validators.required, Validators.maxLength(100)]],
     colunaInicial: ['B'],
@@ -183,7 +188,7 @@ export class SettingsDialogComponent {
     const rotulo = (chave: string) =>
       r[chave] || this.rotulos().find((x) => x.chave === chave)?.padrao || '';
     return [
-      { rotulo: rotulo('colaborador'), valor: v.colaborador ?? '' },
+      { rotulo: rotulo('colaborador'), valor: this.colaborador()?.nome() ?? '' },
       { rotulo: rotulo('projeto'), valor: v.projeto ?? '' },
       { rotulo: rotulo('perfil'), valor: v.perfil ?? '' },
     ];
@@ -285,19 +290,26 @@ export class SettingsDialogComponent {
 
   /**
    * Salva as abas: Jira primeiro (a que mais recusa: URL, token), a chave da
-   * feriadosapi (aba Feriados; o resto dela grava na hora), Notificações,
-   * Sistema (depois, pois o modo logon liga o início, RN11) e Padrão.
+   * feriadosapi (aba Feriados; o resto dela grava na hora), Colaborador,
+   * Notificações, Sistema (depois, pois o modo logon liga o início, RN11) e
+   * Padrão (o cabeçalho das planilhas em aberto leva o nome já gravado).
    */
   protected async salvar(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      this.aba.set(0);
+      this.aba.set(ABAS.indexOf('padrao'));
       this.erro.set('Corrija os campos destacados.');
+      return;
+    }
+    const colaborador = this.colaborador();
+    if (colaborador && !colaborador.valido()) {
+      this.aba.set(ABAS.indexOf('colaborador'));
+      this.erro.set('Preencha o nome do colaborador.');
       return;
     }
     const notificacoes = this.notificacoes();
     if (notificacoes && !notificacoes.valido()) {
-      this.aba.set(1);
+      this.aba.set(ABAS.indexOf('notificacoes'));
       this.erro.set('Corrija o horário do lembrete.');
       return;
     }
@@ -325,6 +337,12 @@ export class SettingsDialogComponent {
         this.aba.set(ABAS.indexOf('feriados'));
         throw e;
       }
+      try {
+        await colaborador?.salvar();
+      } catch (e) {
+        this.aba.set(ABAS.indexOf('colaborador'));
+        throw e;
+      }
       await notificacoes?.salvar();
       await this.sistema()?.salvar();
       const salvo = await this.api.salvarPadrao(config);
@@ -340,7 +358,6 @@ export class SettingsDialogComponent {
   private preencher(config: ConfigPadrao): void {
     this.form.setValue({
       titulo: config.titulo,
-      colaborador: config.colaborador,
       projeto: config.projeto,
       perfil: config.perfil,
       colunaInicial: config.colunaInicial,

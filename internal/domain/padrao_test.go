@@ -59,7 +59,7 @@ func TestPrepararPadraoRecusa(t *testing.T) {
 	}{
 		{"título vazio", func(p *Padrao) { p.Titulo = "  " }, ErrCampoObrigatorio, "título"},
 		{"perfil vazio", func(p *Padrao) { p.Perfil = "" }, ErrCampoObrigatorio, "perfil"},
-		{"colaborador longo", func(p *Padrao) { p.Colaborador = strings.Repeat("a", 101) }, ErrTextoLongo, "colaborador"},
+		{"projeto longo", func(p *Padrao) { p.Projeto = strings.Repeat("a", 101) }, ErrTextoLongo, "projeto"},
 		{"coluna dupla", func(p *Padrao) { p.ColunaInicial = "AA" }, ErrColunaInvalida, ""},
 		{"coluna número", func(p *Padrao) { p.ColunaInicial = "1" }, ErrColunaInvalida, ""},
 		{"jornada zero", func(p *Padrao) { p.JornadaMin = 0 }, ErrJornadaInvalida, ""},

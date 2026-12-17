@@ -113,7 +113,7 @@ func TestMigracaoClientesPreservaDados(t *testing.T) {
 			FROM lancamento ORDER BY id`,
 		"planilha": `SELECT id, inicio, fim, titulo, cab_titulo, cab_colaborador, cab_projeto, cab_perfil, coluna_inicial,
 			logo_id, origem, criada_em, logo_fundo FROM planilha ORDER BY id`,
-		"padrao": `SELECT logo_id, titulo, colaborador, projeto, perfil, coluna_inicial, rotulos, jornada_min,
+		"padrao": `SELECT logo_id, titulo, projeto, perfil, coluna_inicial, rotulos, jornada_min,
 			dir_exportacao, logo_fundo FROM padrao`,
 		"projeto_sistema": `SELECT id, nome, ordem FROM projeto_sistema ORDER BY id`,
 		"cache":           `SELECT chave, resumo, situacao, categoria, tipo, atualizado_em, consultado_em FROM jira_tarefa_cache`,
@@ -150,6 +150,10 @@ func TestMigracaoClientesPreservaDados(t *testing.T) {
 		UNION ALL SELECT DISTINCT cliente_id FROM projeto_sistema UNION ALL SELECT cliente_id FROM padrao
 		UNION ALL SELECT DISTINCT cliente_id FROM jira_tarefa_cache`); !reflect.DeepEqual(got, []string{"1", "1", "1", "1", "1"}) {
 		t.Errorf("tudo deveria ser do cliente 1: %v", got)
+	}
+	// Colaborador saiu do padrão para a tabela do app (0010, RN44).
+	if got := dump(t, s.db, `SELECT nome FROM colaborador`); !reflect.DeepEqual(got, []string{"Fulano"}) {
+		t.Errorf("colaborador = %v", got)
 	}
 	if got := dump(t, s.db, `SELECT id, nome FROM cliente`); !reflect.DeepEqual(got, []string{"1Cliente 1"}) {
 		t.Errorf("cliente = %v (nome neutro, não o Projeto do padrão)", got)
@@ -307,5 +311,44 @@ func TestMigracaoDestinatarioCliente(t *testing.T) {
 	}
 	if got := dump(t, s.db, `PRAGMA foreign_key_check`); len(got) != 0 {
 		t.Errorf("foreign_key_check: %v", got)
+	}
+}
+
+// A 0010 leva o nome do colaborador do padrão do cliente selecionado; vazio
+// nele, o primeiro preenchido; a coluna sai do padrão (RN44).
+func TestMigracaoColaborador(t *testing.T) {
+	for _, caso := range []struct {
+		nome  string
+		ativo int
+		nomes [3]string
+		quer  string
+	}{
+		{"do selecionado", 3, [3]string{"Ana", "", "Caio"}, "Caio"},
+		{"selecionado vazio", 2, [3]string{"", "", "Caio"}, "Caio"},
+		{"todos vazios", 1, [3]string{"", " ", ""}, ""},
+	} {
+		t.Run(caso.nome, func(t *testing.T) {
+			caminho := filepath.Join(t.TempDir(), "timesheet.db")
+			antigo := bancoAte(t, caminho, "0009_destinatario_cliente")
+			exec(t, antigo,
+				`INSERT INTO cliente (id, nome) VALUES (2, 'B'), (3, 'C')`,
+				`INSERT INTO padrao (cliente_id, titulo) VALUES (2, 'Timesheet'), (3, 'Timesheet')`,
+				fmt.Sprintf(`UPDATE preferencia SET cliente_ativo = %d`, caso.ativo))
+			for i, n := range caso.nomes {
+				exec(t, antigo, fmt.Sprintf(`UPDATE padrao SET colaborador = '%s' WHERE cliente_id = %d`, n, i+1))
+			}
+			antigo.Close()
+			s, err := Abrir(ctx, caminho)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Fechar()
+			if c, _ := s.Colaborador(ctx); c.Nome != caso.quer {
+				t.Errorf("nome = %q, quer %q", c.Nome, caso.quer)
+			}
+			if got := dump(t, s.db, `SELECT name FROM pragma_table_info('padrao') WHERE name = 'colaborador'`); len(got) != 0 {
+				t.Errorf("coluna ficou: %v", got)
+			}
+		})
 	}
 }

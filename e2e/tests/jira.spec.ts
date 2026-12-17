@@ -1,6 +1,7 @@
 import { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './app';
+import { preencherColaborador } from './painel';
 
 // No e2e o Jira é um dublê sem rede (DT-14): "token-e2e" responde como a conta
 // "Pessoa E2E" com três tasks; "token-e2e-vencido" dá 401. O token fica em
@@ -15,9 +16,8 @@ async function abrirConfiguracoes(page: Page): Promise<Locator> {
 
 /** Banco novo: o Salvar grava todas as abas e o padrão exige estes campos; ABC entra na lista (RN18). */
 async function preencherPadrao(dialogo: Locator): Promise<void> {
-  await dialogo.getByRole('tab', { name: 'Padrão da planilha' }).click();
+  await preencherColaborador(dialogo, 'Fulano');
   const campos = dialogo.locator('#form-padrao');
-  await campos.getByLabel('Colaborador').fill('Fulano');
   await campos.getByLabel(/^Projeto\W*$/).fill('Projeto X');
   await campos.getByLabel('Perfil').fill('Analista');
   const novo = dialogo.getByTestId('novo-item');

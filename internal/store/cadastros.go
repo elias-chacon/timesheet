@@ -143,7 +143,8 @@ func (s *Store) Padrao(ctx context.Context) (domain.Padrao, error) {
 	var p domain.Padrao
 	var logoID sql.NullInt64
 	var rotulos string
-	err := s.db.QueryRowContext(ctx, `SELECT logo_id, titulo, colaborador, projeto, perfil, coluna_inicial,
+	// O colaborador é do app (RN43): o cabeçalho do padrão traz o nome da aba Colaborador.
+	err := s.db.QueryRowContext(ctx, `SELECT logo_id, titulo, `+nomeDoColaborador+`, projeto, perfil, coluna_inicial,
 		rotulos, jornada_min, dir_exportacao, logo_fundo, dia_inicio, modelo_arquivo, exportar_ano FROM padrao WHERE cliente_id = ?`,
 		s.cliente).Scan(&logoID, &p.Titulo, &p.Colaborador, &p.Projeto, &p.Perfil, &p.ColunaInicial, &rotulos,
 		&p.JornadaMin, &p.DirExportacao, &p.LogoFundo, &p.DiaInicio, &p.ModeloArquivo, &p.ExportarAno)
@@ -187,9 +188,9 @@ func (s *Store) SalvarPadraoEProjetos(ctx context.Context, p domain.Padrao, nome
 		if err := tx.QueryRowContext(ctx, `SELECT logo_id FROM padrao WHERE cliente_id = ?`, s.cliente).Scan(&logoID); err != nil {
 			return err
 		}
-		res, err := tx.ExecContext(ctx, `UPDATE planilha SET cab_titulo = ?, cab_colaborador = ?, cab_projeto = ?,
-			cab_perfil = ?, coluna_inicial = ?, logo_id = ?, logo_fundo = ? WHERE fim >= ? AND cliente_id = ?`,
-			p.Titulo, p.Colaborador, p.Projeto, p.Perfil, p.ColunaInicial, logoID, p.LogoFundo, formatarData(abertasDesde),
+		res, err := tx.ExecContext(ctx, `UPDATE planilha SET cab_titulo = ?, cab_colaborador = `+nomeDoColaborador+`,
+			cab_projeto = ?, cab_perfil = ?, coluna_inicial = ?, logo_id = ?, logo_fundo = ? WHERE fim >= ? AND cliente_id = ?`,
+			p.Titulo, p.Projeto, p.Perfil, p.ColunaInicial, logoID, p.LogoFundo, formatarData(abertasDesde),
 			s.cliente)
 		if err != nil {
 			return traduzir(err)
@@ -220,10 +221,10 @@ func salvarPadrao(ctx context.Context, tx *sql.Tx, cliente int64, p domain.Padra
 	if dia == 0 {
 		dia = domain.DiaInicioPadrao
 	}
-	res, err := tx.ExecContext(ctx, `UPDATE padrao SET logo_id = ?, titulo = ?, colaborador = ?, projeto = ?,
+	res, err := tx.ExecContext(ctx, `UPDATE padrao SET logo_id = ?, titulo = ?, projeto = ?,
 		perfil = ?, coluna_inicial = ?, rotulos = ?, jornada_min = ?, dir_exportacao = ?, logo_fundo = ?, dia_inicio = ?,
 		modelo_arquivo = ? WHERE cliente_id = ?`,
-		logoID, p.Titulo, p.Colaborador, p.Projeto, p.Perfil, p.ColunaInicial, string(rotulos), p.JornadaMin,
+		logoID, p.Titulo, p.Projeto, p.Perfil, p.ColunaInicial, string(rotulos), p.JornadaMin,
 		p.DirExportacao, p.LogoFundo, dia, p.ModeloArquivo, cliente)
 	if err != nil {
 		return traduzir(err)

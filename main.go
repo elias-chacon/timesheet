@@ -82,6 +82,7 @@ func main() {
 		application.NewService(app.NewSistemaService(version)),
 		application.NewService(servicoPlanilhas),
 		application.NewService(app.NewPadraoService(banco, time.Now)),
+		application.NewService(app.NewColaboradorService(banco, time.Now)),
 		application.NewService(app.NewFeriadoService(banco, time.Now)),
 		application.NewService(servicoLocalizacao),
 		application.NewService(app.NewChaveFeriadosService(banco, carga, time.Now, abrirURL)),

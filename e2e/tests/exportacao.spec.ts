@@ -9,6 +9,7 @@ import {
   editarInline,
   exportarXlsx,
   primeiroDiaPendente,
+  preencherColaborador,
 } from './painel';
 import { partesDoXlsx } from './xlsx';
 
@@ -33,7 +34,7 @@ test('Exportar xlsx grava o período selecionado com o nome da RN08 (RF09)', asy
   await page.getByRole('button', { name: 'Configurações' }).first().click();
   const dialogo = page.locator('app-settings-dialog');
   const campos = dialogo.locator('#form-padrao');
-  await campos.getByLabel('Colaborador').fill('Beltrano Conceição');
+  await preencherColaborador(dialogo, 'Beltrano Conceição');
   await campos.getByLabel(/^Projeto\W*$/).fill('Projeto X');
   await campos.getByLabel('Perfil').fill('Analista');
   await dialogo

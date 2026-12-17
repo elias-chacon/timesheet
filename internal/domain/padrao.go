@@ -73,8 +73,8 @@ func (p Padrao) Rotulo(chave string) string {
 	return ""
 }
 
-// PrepararPadrao normaliza e valida o padrão antes de gravar (RF11): campos do
-// cabeçalho obrigatórios, coluna inicial A–Z, jornada positiva até 24h, dia de
+// PrepararPadrao normaliza e valida o padrão antes de gravar (RF11): título,
+// projeto e perfil obrigatórios (o colaborador vem da aba Colaborador, RN43), coluna inicial A–Z, jornada positiva até 24h, dia de
 // início do período 1–28 (0 = 16, RN28), rótulos
 // conhecidos (só guarda os trocados), logo PNG/JPG e modelo do nome do
 // arquivo (RN30).
@@ -83,8 +83,10 @@ func PrepararPadrao(p Padrao) (Padrao, error) {
 		nome  string
 		valor *string
 	}{
-		{"título", &p.Titulo}, {"colaborador", &p.Colaborador}, {"projeto", &p.Projeto}, {"perfil", &p.Perfil},
+		{"título", &p.Titulo}, {"projeto", &p.Projeto}, {"perfil", &p.Perfil},
 	}
+	// O colaborador é da aba Colaborador (RN43): o padrão só o repassa ao cabeçalho.
+	p.Colaborador = strings.TrimSpace(p.Colaborador)
 	for _, c := range campos {
 		*c.valor = strings.TrimSpace(*c.valor)
 		if *c.valor == "" {
